@@ -759,20 +759,39 @@ function analyticsView() {
       <span class="badge danger">${e.count} 人错</span>
     </div>`).join('');
 
-  const insightRowsHtml = qaData.rows.map((row, index) => `
+  const questionRows = qaData.rows
+    .filter(row => row.askCount > 0)
+    .sort((a, b) => b.askStudentCount - a.askStudentCount || b.askCount - a.askCount);
+  const questionRowsHtml = questionRows.map((row, index) => `
     <div class="ws-row ${index < 3 ? 'priority' : ''}">
       <span class="ws-rank">${index + 1}</span>
       <div class="ws-main">
         <div class="ws-title">
           <b>${esc(row.point.title)}</b>
           <span>课件第 ${row.point.page} 页</span>
-          ${row.askCount ? `<span class="badge ai">${row.askStudentCount} 人问 · ${row.askCount} 次</span>` : ''}
-          ${row.wrong ? `<span class="badge danger">${row.wrongStudents} 人 · ${row.wrong} 次错</span><span class="badge">错误率 ${row.rate}%</span>` : ''}
+          <span class="badge ai">${row.askStudentCount} 人问 · ${row.askCount} 次</span>
+          ${index < 3 ? '<span class="badge ai">高频提问</span>' : ''}
+        </div>
+        <div class="ws-source">私信 ${row.privateCount} · 问答广场 ${row.publicCount} · AI 提问 ${row.aiCount}</div>
+        ${row.askStems.length ? `<div class="ws-stems">${row.askStems.map(stem => `<span>提问：${esc(stem.length > 44 ? stem.slice(0, 44) + '…' : stem)}</span>`).join('')}</div>` : ''}
+      </div>
+      <div class="ws-actions">
+        <button class="btn btn-sm btn-ghost" data-act="open-point" data-id="${row.id}">查看知识点</button>
+      </div>
+    </div>`).join('');
+
+  const wrongPointsHtml = data.wrongPoints.map((row, index) => `
+    <div class="ws-row ${index < 3 ? 'priority' : ''}">
+      <span class="ws-rank">${index + 1}</span>
+      <div class="ws-main">
+        <div class="ws-title">
+          <b>${esc(row.title)}</b>
+          <span>课件第 ${row.page} 页</span>
+          <span class="badge danger">${row.students} 人 · ${row.wrong} 次错</span>
+          <span class="badge">错误率 ${row.rate}%</span>
           ${index < 3 ? '<span class="badge warning">建议优先讲评</span>' : ''}
         </div>
-        ${row.askCount ? `<div class="ws-source">私信 ${row.privateCount} · 问答广场 ${row.publicCount} · AI 提问 ${row.aiCount}</div>` : ''}
-        ${row.askStems.length ? `<div class="ws-stems">${row.askStems.map(stem => `<span>提问：${esc(stem.length > 44 ? stem.slice(0, 44) + '…' : stem)}</span>`).join('')}</div>` : ''}
-        ${row.wrong && row.stems.length ? `<div class="ws-stems">${row.stems.slice(0, 1).map(stem => `<span>错题：${esc(stem.length > 44 ? stem.slice(0, 44) + '…' : stem)}</span>`).join('')}</div>` : ''}
+        <div class="ws-stems">${row.stems.map(stem => `<span>错题：${esc(stem.length > 44 ? stem.slice(0, 44) + '…' : stem)}</span>`).join('')}</div>
       </div>
       <div class="ws-actions">
         <button class="btn btn-sm ${inReviewList(row.id) ? 'btn-primary' : 'btn-ghost'}" data-act="toggle-review-point" data-id="${row.id}">${inReviewList(row.id) ? '已加入讲评' : '加入讲评'}</button>
@@ -890,21 +909,36 @@ function analyticsView() {
 
   <div class="card" style="margin-top:16px">
     <div class="card-head">
-      <div><h2>提问与错题汇总 · 下节课讲评</h2><div class="sub">汇总学生私信、问答广场、AI 提问和客观题失分，按「问的人数＋错题人数」确定优先级</div></div>
+      <div><h2>提问与错题汇总 · 下节课讲评</h2><div class="sub">同一板块分区展示：提问区看学生问什么，错题区看哪些知识点错得多</div></div>
       <div class="tag-row">
         <span class="badge ai">${qaData.totalAsks} 条提问</span>
         <span class="badge ${data.wrongPoints.length ? 'danger' : 'success'}">${data.wrongPoints.length} 个错题知识点</span>
       </div>
     </div>
     <div class="card-body">
-      <div class="tag-row analytics-qa-summary">
-        <span class="badge">学生私信 ${qaData.privateTotal}</span>
-        <span class="badge">问答广场 ${qaData.publicTotal}</span>
-        <span class="badge">AI 提问 ${qaData.aiTotal}</span>
-        ${qaData.pendingMessages ? `<span class="badge warning">${qaData.pendingMessages} 条待回答</span>` : ''}
-        ${qaData.pendingAi ? `<span class="badge warning">${qaData.pendingAi} 条 AI 提问待讲评</span>` : ''}
+      <div class="analytics-split">
+        <section class="analytics-pane analytics-questions">
+          <div class="analytics-pane-head">
+            <div><h3>提问汇总</h3><p>私信、问答广场和 AI 提问按提问热度独立排序</p></div>
+            <span class="badge ai">${questionRows.length} 个知识点</span>
+          </div>
+          <div class="tag-row analytics-qa-summary">
+            <span class="badge">学生私信 ${qaData.privateTotal}</span>
+            <span class="badge">问答广场 ${qaData.publicTotal}</span>
+            <span class="badge">AI 提问 ${qaData.aiTotal}</span>
+            ${qaData.pendingMessages ? `<span class="badge warning">${qaData.pendingMessages} 条待回答</span>` : ''}
+            ${qaData.pendingAi ? `<span class="badge warning">${qaData.pendingAi} 条 AI 提问待讲评</span>` : ''}
+          </div>
+          ${questionRowsHtml || unlinkedHtml ? questionRowsHtml + unlinkedHtml : '<div class="empty">暂无提问，学生提问后会在这里汇总</div>'}
+        </section>
+        <section class="analytics-pane analytics-wrongs">
+          <div class="analytics-pane-head">
+            <div><h3>错题汇总</h3><p>按错题人数、次数和错误率独立排序</p></div>
+            <span class="badge danger">${data.wrongPoints.length} 个知识点</span>
+          </div>
+          ${wrongPointsHtml || '<div class="empty">暂无错题数据，学生作答后在这里汇总</div>'}
+        </section>
       </div>
-      ${insightRowsHtml || unlinkedHtml ? insightRowsHtml + unlinkedHtml : '<div class="empty">暂无提问与错题数据，学生提问或作答后这里会自动汇总</div>'}
     </div>
   </div>
 
