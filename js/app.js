@@ -38,12 +38,14 @@ function quizWatchdogTick() {
     const data = db.courses[c.courseId];
     if (!data) continue;
     for (const a of (data.assignments || [])) {
-      if (!a || a.mode !== 'quiz' || !a.duration) continue;
+      if (!a || a.mode !== 'quiz' || (!a.duration && !a.qDuration)) continue;
       if (!(db.quizStart && db.quizStart[a.id])) continue;
       if (mySubmission(a.id)) continue;
       const r = quizRemaining(a);
-      if (r === null || r > 0) continue;
-      /* 到点：切到对应课程后自动交卷判分 */
+      const wholeOver = r !== null && r <= 0;
+      const allLocked = quizAllQuestionsLocked(a);
+      if (!wholeOver && !allLocked) continue;
+      /* 到点 / 全部题目锁定：切到对应课程后自动交卷判分 */
       if (c.courseId !== db.courseId) {
         const cls = classOfCourseForStudent(c.courseId);
         if (cls) { useCourse(db, c.courseId); db.studentClassId = cls.id; }
@@ -167,8 +169,14 @@ function render() {
   if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
   if (db.session.role === 'student' && page === 'practice' && param) {
     const a = A(param);
-    if (a && a.mode === 'quiz' && !mySubmission(param) && quizRemaining(a) !== null) {
+    if (a && a.mode === 'quiz' && !mySubmission(param) && (quizRemaining(a) !== null || a.qDuration)) {
+      let lockedCount = a.questionIds.filter(qid => quizQuestionLocked(a, qid)).length;
+      const expectedHash = `#/student/practice/${param}`;
       const paint = () => {
+        if (location.hash !== expectedHash) {
+          if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+          return;
+        }
         const cur = A(param);
         if (!cur) return;
         if (mySubmission(param)) {
@@ -180,6 +188,20 @@ function render() {
         const txt = el && el.querySelector('.qt-text');
         if (txt && r !== null) txt.textContent = formatClock(r);
         if (el) el.classList.toggle('urgent', r !== null && r <= 30);
+
+        document.querySelectorAll('[data-qleft]').forEach(node => {
+          const qid = node.getAttribute('data-qleft');
+          const qr = quizQuestionRemaining(cur, qid);
+          const qt = node.querySelector('.qt-text');
+          if (qt && qr !== null) qt.textContent = formatClock(qr);
+          node.classList.toggle('urgent', qr !== null && qr <= 15);
+        });
+
+        const nowLocked = cur.questionIds.filter(qid => quizQuestionLocked(cur, qid)).length;
+        if (nowLocked !== lockedCount) {
+          lockedCount = nowLocked;
+          render();
+        }
       };
       paint();
       countdownTimer = setInterval(paint, 1000);
@@ -518,8 +540,33 @@ document.addEventListener('click', event => {
     case 'publish-set-duration': {
       const input = document.getElementById('publish-duration');
       if (input) input.value = target.dataset.min;
+      const on = document.getElementById('publish-whole-on');
+      if (on) on.checked = true;
       break;
     }
+
+    case 'publish-set-qduration': {
+      const input = document.getElementById('publish-qduration');
+      if (input) input.value = target.dataset.sec;
+      const on = document.getElementById('publish-per-on');
+      if (on) on.checked = true;
+      break;
+    }
+
+    case 'publish-qtype':
+      if (ui.publishDraft) {
+        ui.publishDraft.builderType = target.dataset.type || 'single';
+        render();
+      }
+      break;
+
+    case 'publish-add-question':
+      addPublishCustomQuestion();
+      break;
+
+    case 'publish-remove-question':
+      removePublishCustomQuestion(target.dataset.index);
+      break;
 
     case 'publish-due-shift': {
       const input = document.getElementById('publish-due');
@@ -544,12 +591,16 @@ document.addEventListener('click', event => {
       const mode = isEdit ? (assignment && assignment.mode) : draft.mode;
 
       if (mode === 'quiz') {
-        const duration = Number(document.getElementById('publish-duration')?.value);
-        if (!duration || duration < 1) { toast('请输入有效的做题时长'); break; }
+        const wholeOn = !!document.getElementById('publish-whole-on')?.checked;
+        const perOn = !!document.getElementById('publish-per-on')?.checked;
+        const duration = wholeOn ? Number(document.getElementById('publish-duration')?.value) : null;
+        const qDuration = perOn ? Number(document.getElementById('publish-qduration')?.value) : null;
+        if (wholeOn && (!duration || duration < 1)) { toast('请输入有效的整场时长'); break; }
+        if (perOn && (!qDuration || qDuration < 5)) { toast('每题限时至少 5 秒'); break; }
         if (isEdit) {
-          if (updateAssignmentSchedule(draft.assignmentId, { duration }) !== false) closePublishModal();
+          if (updateAssignmentSchedule(draft.assignmentId, { duration, qDuration }) !== false) closePublishModal();
         } else {
-          publishQuestion(draft.qid, mode, { duration });
+          publishQuestion(draft.qid, mode, { duration, qDuration, customQuestions: draft.customQuestions });
           closePublishModal();
         }
       } else {
@@ -563,7 +614,7 @@ document.addEventListener('click', event => {
         if (isEdit) {
           if (updateAssignmentSchedule(draft.assignmentId, { noDue, dueAt }) !== false) closePublishModal();
         } else {
-          publishQuestion(draft.qid, mode, { noDue, dueAt });
+          publishQuestion(draft.qid, mode, { noDue, dueAt, customQuestions: draft.customQuestions });
           closePublishModal();
         }
       }
@@ -857,8 +908,9 @@ document.addEventListener('input', event => {
   if (el.dataset && el.dataset.act === 'redo-short' && el.dataset.id) {
     setRedoShort(el.dataset.id, el.value);
   }
-  if (el.dataset && el.dataset.act === 'short-input' && el.dataset.id) {
-    setShortAnswer(el.dataset.id, el.value);
+  if (el.dataset && (el.dataset.act === 'short-input' || el.dataset.act === 'fill-input') && el.dataset.id) {
+    if (el.dataset.act === 'fill-input') setFillAnswer(el.dataset.id, el.value);
+    else setShortAnswer(el.dataset.id, el.value);
     const assignmentId = parseHash()[2];
     const assignment = A(assignmentId);
     if (assignment) {

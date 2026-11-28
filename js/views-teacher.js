@@ -28,7 +28,7 @@ function studioView() {
         <div style="min-width:0">
           <div class="q-stem"><span class="q-no">Q${index + 1}</span> ${esc(q.stem)}</div>
           <div class="q-meta">
-            <span>${q.type === 'single' ? '单选题' : '简答题'}</span>
+            <span>${questionTypeLabel(q)}</span>
             <span>·</span><span>${q.score} 分</span>
             <span>·</span><span>${esc(point?.title || '')}</span>
             <span>·</span><span>第 ${point?.page} 页</span>
@@ -37,14 +37,14 @@ function studioView() {
         </div>
         <button class="btn btn-sm" data-act="edit-question" data-id="${q.id}">编辑</button>
       </div>
-      ${q.type === 'single' ? `
+      ${q.type === 'single' || q.type === 'judge' ? `
         <div>
-          ${q.options.map((opt, i) => `
+          ${(q.options && q.options.length ? q.options : JUDGE_OPTIONS).map((opt, i) => `
             <div class="option ${q.answer === i ? 'correct' : ''}">
-              <span class="key">${String.fromCharCode(65 + i)}</span>
+              <span class="key">${q.type === 'judge' ? (i === 0 ? '✓' : '✗') : String.fromCharCode(65 + i)}</span>
               <span>${esc(opt)}</span>
             </div>`).join('')}
-        </div>` : `<div class="privacy-note">简答题将由 AI 按评分要点给出建议分数与评语，教师可复核调整。</div>`}
+        </div>` : q.type === 'fill' ? `<div class="privacy-note">标准答案：<b>${esc(q.answer)}</b>（学生答案归一化后比对）</div>` : `<div class="privacy-note">大题支持学生拍照上传，AI 识别照片内容并按步骤给出建议分数，教师可复核调整。</div>`}
       <div class="q-actions">
         <button class="btn btn-sm" data-act="publish" data-mode="quiz" data-id="${q.id}">发布为课堂问答</button>
         <button class="btn btn-sm" data-act="publish" data-mode="homework" data-id="${q.id}">发布为课后作业</button>
@@ -101,10 +101,10 @@ function studioView() {
               <span class="badge ${a.mode === 'quiz' ? 'brand' : 'ai'}">${a.mode === 'quiz' ? '课堂问答' : '课后作业'}</span>
             </div>
             <div class="q-meta"><span>${a.questionIds.length} 题</span><span>·</span><span>${totalScore(a.questionIds)} 分</span><span>·</span><span>${esc(a.publishedAt)}</span></div>
-            ${a.mode === 'quiz' && a.duration ? `
+            ${a.mode === 'quiz' && (a.duration || a.qDuration) ? `
               <div class="deadline" style="margin-top:6px">
-                <span>⏱ 限时 ${a.duration} 分钟</span>
-                <span>学生首次进入开始计时，到点自动交卷</span>
+                <span>⏱ ${a.qDuration ? `每题限时 ${a.qDuration} 秒` : ''}${a.duration && a.qDuration ? ' · ' : ''}${a.duration ? `整场限时 ${a.duration} 分钟` : ''}</span>
+                <span>${a.qDuration ? '超时锁定单题，' : ''}学生首次进入开始计时，到点自动交卷</span>
               </div>` : ''}
             ${a.mode === 'homework' && a.dueAt ? `
               <div class="deadline ${isExpired(a) ? 'danger' : ''}" style="margin-top:6px">
@@ -362,6 +362,76 @@ function reviewView() {
   </div>`;
 }
 
+function qaTabsHtml(active) {
+  const courseId = db.courseId;
+  const classId = teacherClassId();
+  const aiCount = (db.aiQuestions || []).filter(q => q.courseId === courseId && q.classId === classId).length;
+  const privateCount = db.messages.filter(m => m.courseId === courseId && m.classId === classId && m.visibility === 'private').length;
+  const publicCount = db.messages.filter(m => m.courseId === courseId && m.classId === classId && m.visibility === 'public').length;
+  const summaryCount = aiCount + privateCount + publicCount;
+  const tab = (key, label, count) => `<button class="tab ${active === key ? 'active' : ''}" data-act="qa-tab" data-tab="${key}">${label}${count != null ? ` ${count}` : ''}</button>`;
+  return `<div class="tabs" style="max-width:560px;margin-bottom:16px">
+    ${tab('summary', '汇总', summaryCount)}
+    ${tab('private', '学生私信', privateCount)}
+    ${tab('public', '问答广场', publicCount)}
+    ${tab('ai', 'AI 提问', aiCount)}
+  </div>`;
+}
+
+function qaSummaryView() {
+  const data = qaSummaryData();
+  const rows = data.rows;
+
+  const rowsHtml = rows.map((row, index) => {
+    const hot = (row.askStudentCount + row.wrongStudents) >= 3 || index < 3;
+    return `
+    <div class="ws-row ${hot ? 'priority' : ''}">
+      <span class="ws-rank">${index + 1}</span>
+      <div class="ws-main">
+        <div class="ws-title">
+          <b>${esc(row.point.title)}</b>
+          <span>课件第 ${row.point.page} 页</span>
+          ${row.askStudentCount > 0 ? `<span class="badge ai">${row.askStudentCount} 人问 · ${row.askCount} 次</span>` : ''}
+          ${row.wrongStudents > 0 ? `<span class="badge danger">${row.wrongStudents} 人错 · ${row.wrong} 次</span>` : ''}
+          ${row.rate > 0 ? `<span class="badge">错误率 ${row.rate}%</span>` : ''}
+        </div>
+        ${row.stems && row.stems.length ? `<div class="ws-stems">${row.stems.map(stem => `<span>${esc(stem.length > 40 ? stem.slice(0, 40) + '…' : stem)}</span>`).join('')}</div>` : ''}
+      </div>
+      <div class="ws-actions">
+        <button class="btn btn-sm ${inReviewList(row.id) ? 'btn-primary' : 'btn-ghost'}" data-act="toggle-review-point" data-id="${row.id}">${inReviewList(row.id) ? '已加入讲评' : '加入讲评'}</button>
+        <button class="btn btn-sm btn-ghost" data-act="open-point" data-id="${row.id}">查看知识点</button>
+      </div>
+    </div>`;
+  }).join('');
+
+  const footHint = [];
+  if (data.pendingMessages > 0) footHint.push(`${data.pendingMessages} 条提问待回答`);
+  if (data.pendingAi > 0) footHint.push(`${data.pendingAi} 条 AI 提问待讲评`);
+  if (data.unlinked > 0) footHint.push(`${data.unlinked} 条提问未关联知识点`);
+
+  return `
+  <div class="notice">
+    <span>📊</span>
+    <div><b>知识点提问与错题汇总</b>：把学生私信、问答广场、AI 提问按知识点合并，同时关联本班错题人数，快速定位「问得多、错得多」的共性难点，优先安排课堂讲评。</div>
+  </div>
+  ${qaTabsHtml('summary')}
+
+  <div class="grid-4" style="margin-bottom:16px">
+    <div class="metric"><div class="label">总提问数</div><div class="value">${data.totalAsks}</div></div>
+    <div class="metric"><div class="label">提问学生</div><div class="value">${data.askStudents}</div></div>
+    <div class="metric"><div class="label">涉及知识点</div><div class="value">${rows.length}</div></div>
+    <div class="metric"><div class="label">错题知识点</div><div class="value">${data.wrongPointCount}</div></div>
+  </div>
+  ${footHint.length ? `<div class="sub" style="margin:-8px 0 16px">${footHint.join(' · ')}</div>` : ''}
+
+  <div class="card">
+    <div class="card-head"><h2>按知识点汇总</h2><span class="badge">${rows.length} 个知识点</span></div>
+    <div class="card-body">
+      ${rowsHtml || '<div class="empty">暂无提问与错题数据，学生作答或提问后这里会自动汇总</div>'}
+    </div>
+  </div>`;
+}
+
 function aiQuestionsView() {
   const list = (db.aiQuestions || []).filter(q => q.courseId === db.courseId && q.classId === teacherClassId());
   const active = ui.activeAiQuestionId ? list.find(q => q.id === ui.activeAiQuestionId) : null;
@@ -422,6 +492,7 @@ function aiQuestionsView() {
     <span>🤖</span>
     <div><b>这里汇总学生向 AI 助教提出的问题</b>，用于发现共性难点、安排课堂讲评。为保护学生隐私，提问均以匿名展示。</div>
   </div>
+  ${qaTabsHtml('ai')}
 
   <div class="grid-4" style="margin-bottom:16px">
     <div class="metric"><div class="label">AI 提问总数</div><div class="value">${list.length}</div></div>
@@ -453,6 +524,7 @@ function aiQuestionsView() {
 }
 
 function qaView() {
+  if (ui.qaTab === 'summary') return qaSummaryView();
   if (ui.qaTab === 'ai') return aiQuestionsView();
 
   const isPrivate = ui.qaTab === 'private';
@@ -523,13 +595,7 @@ function qaView() {
     <span>🔒</span>
     <div><b>隐私与协作：</b>学生可勾选「匿名公开」把问题分享到课程问答广场。公开问题由师生共同回答，教师实名、学生匿名；姓名、头像和学号不会出现在学生公共发言中。</div>
   </div>
-  <div style="max-width:480px;margin-bottom:16px">
-    <div class="tabs">
-      <button class="tab ${isPrivate ? 'active' : ''}" data-act="qa-tab" data-tab="private">学生私信</button>
-      <button class="tab ${!isPrivate ? 'active' : ''}" data-act="qa-tab" data-tab="public">问答广场</button>
-      <button class="tab" data-act="qa-tab" data-tab="ai">AI 提问 ${aiCount}</button>
-    </div>
-  </div>
+  ${qaTabsHtml(isPrivate ? 'private' : 'public')}
   <div class="master-detail">
     <div class="card">
       <div class="card-head"><h2>${isPrivate ? '私信收件箱' : '公开问答'}</h2><span class="badge">${list.length} 条</span></div>
@@ -542,7 +608,7 @@ function qaView() {
 }
 
 function liveView() {
-  const quizzes = db.assignments.filter(a => a.mode === 'quiz');
+  const quizzes = db.assignments.filter(a => a.mode === 'quiz').slice().reverse();
   const subsAll = db.submissions.filter(s => s.courseId === db.courseId && s.classId === teacherClassId());
   const time = new Date().toLocaleTimeString('zh-CN', { hour12: false });
 
@@ -553,14 +619,20 @@ function liveView() {
       const values = subs.map(s => s.answers[qid]).filter(v => answerHasContent(v));
       const total = values.length;
       const withPhoto = values.filter(v => answerImages(v).length).length;
-      const letter = q.type === 'single' ? String.fromCharCode(65 + q.answer) : '—';
-      const correct = q.type === 'single' ? values.filter(v => Number(answerText(v)) === q.answer).length : 0;
+      const objective = q.type === 'single' || q.type === 'judge';
+      const optionList = q.options && q.options.length ? q.options : JUDGE_OPTIONS;
+      const letter = q.type === 'single' ? String.fromCharCode(65 + q.answer)
+        : q.type === 'judge' ? optionList[q.answer]
+          : q.type === 'fill' ? String(q.answer) : '—';
+      const correct = objective
+        ? values.filter(v => Number(answerText(v)) === q.answer).length
+        : q.type === 'fill' ? values.filter(v => fillAnswerCorrect(q, v)).length : 0;
       const rate = total ? Math.round((correct / total) * 100) : 0;
-      const dist = q.type === 'single' ? q.options.map((opt, i) => {
+      const dist = objective ? optionList.map((opt, i) => {
         const n = values.filter(v => Number(answerText(v)) === i).length;
         const pct = total ? Math.round((n / total) * 100) : 0;
         return `<div class="dist-row">
-          <span class="dist-key ${i === q.answer ? 'ok' : ''}">${String.fromCharCode(65 + i)}</span>
+          <span class="dist-key ${i === q.answer ? 'ok' : ''}">${q.type === 'judge' ? (i === 0 ? '✓' : '✗') : String.fromCharCode(65 + i)}</span>
           <div class="dist-bar"><i class="${i === q.answer ? 'ok' : ''}" style="width:${pct}%"></i></div>
           <span class="dist-val">${n} 人</span>
         </div>`;
@@ -587,7 +659,7 @@ function liveView() {
     return `
     <div class="card">
       <div class="card-head">
-        <div><h2>${esc(a.title)}</h2><div class="sub">${a.questionIds.length} 题 · 满分 ${totalScore(a.questionIds)} 分</div></div>
+        <div><h2>${esc(a.title)}</h2><div class="sub">${esc(a.publishedAt || '未记录时间')} 发布 · ${a.questionIds.length} 题 · 满分 ${totalScore(a.questionIds)} 分</div></div>
         <span class="badge brand">${subs.length} 人已提交</span>
       </div>
       <div class="card-body">${rows}</div>
@@ -598,7 +670,7 @@ function liveView() {
   <div class="page-head">
     <div>
       <h1>课上问答 · 实时正答率</h1>
-      <p>学生在课堂提交后，正答率与选项分布会随页面刷新同步更新</p>
+      <p>按老师每次发布分场展示；学生提交后，正答率与选项分布会随页面刷新同步更新</p>
     </div>
     <span class="badge success">🔄 每 4 秒自动刷新</span>
   </div>
@@ -1424,5 +1496,65 @@ function analyticsData() {
     errors,
     wrongPoints,
     recent
+  };
+}
+
+/* 汇总本班所有提问（AI提问 + 公开问答 + 私信），按知识点聚合，并关联错题人数 */
+function qaSummaryData() {
+  const courseId = db.courseId;
+  const classId = teacherClassId();
+  const aiQs = (db.aiQuestions || []).filter(q => q.courseId === courseId && q.classId === classId);
+  const msgs = db.messages.filter(m => m.courseId === courseId && m.classId === classId);
+
+  const map = {};
+  const ensure = kid => {
+    if (!kid) return null;
+    if (!map[kid]) {
+      const p = P(kid);
+      map[kid] = { id: kid, point: p, askCount: 0, askStudents: new Set(), wrong: 0, wrongStudents: 0, rate: 0, stems: [] };
+    }
+    return map[kid];
+  };
+
+  let unlinked = 0;
+  aiQs.forEach(q => {
+    const g = ensure(q.knowledgeId);
+    if (g) { g.askCount++; g.askStudents.add(q.studentId); }
+    else unlinked++;
+  });
+  msgs.forEach(m => {
+    const q = m.questionId ? Q(m.questionId) : null;
+    const g = ensure(q ? q.knowledgeId : null);
+    if (g) { g.askCount++; g.askStudents.add(m.authorId); }
+    else unlinked++;
+  });
+
+  const wrongPoints = analyticsData().wrongPoints || [];
+  wrongPoints.forEach(w => {
+    const g = ensure(w.id);
+    if (g) { g.wrong = w.wrong; g.wrongStudents = w.students; g.rate = w.rate; g.stems = w.stems || []; }
+  });
+
+  const allStudents = new Set();
+  aiQs.forEach(q => allStudents.add(q.studentId));
+  msgs.forEach(m => allStudents.add(m.authorId));
+
+  const rows = Object.values(map)
+    .filter(g => g.point)
+    .map(g => ({ ...g, askStudentCount: g.askStudents.size }))
+    .sort((a, b) => (b.askStudentCount + b.wrongStudents) - (a.askStudentCount + a.wrongStudents) || b.askCount - a.askCount);
+
+  const pendingMessages = msgs.filter(m => messageAnswers(m).length === 0).length;
+  const pendingAi = aiQs.filter(q => !q.reviewed).length;
+
+  return {
+    rows,
+    totalAsks: aiQs.length + msgs.length,
+    askStudents: allStudents.size,
+    pendingMessages,
+    pendingAi,
+    unlinked,
+    wrongPointCount: wrongPoints.length,
+    wrongStudents: wrongPoints.reduce((s, w) => s + w.students, 0)
   };
 }

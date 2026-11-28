@@ -289,6 +289,10 @@ window.SUBJECTS.physics = {
     {
       id: 'p-a2', mode: 'homework', title: '课后作业 · 电势与电介质',
       questionIds: ['p-q3', 'p-q4'], publishedAt: '11-27 16:40', note: '教材 P157—164 例题后可完成'
+    },
+    {
+      id: 'p-a3', mode: 'quiz', title: '第 2 次课堂问答 · 电势与电介质',
+      questionIds: ['p-q3', 'p-q4'], publishedAt: '11-28 10:20', note: '讲完电势与电介质后课堂检测', duration: 10
     }
   ],
   /* 自主练习真题库：基于课件知识点编制的考试风格题，供学生课下自主练习 */

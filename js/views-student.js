@@ -808,7 +808,7 @@ function practiceView() {
   courses.forEach(c => {
     const data = db.courses[c.courseId];
     if (!data) return;
-    data.assignments.filter(a => a.mode === mode).forEach(a => {
+    data.assignments.filter(a => a.mode === mode).slice().reverse().forEach(a => {
       const sub = db.submissions.find(s => s.assignmentId === a.id && s.studentId === 's1');
       const max = a.questionIds.reduce((sum, qid) => sum + ((data.questions.find(q => q.id === qid) || {}).score || 0), 0);
       const quizLeft = a.mode === 'quiz' && !sub ? quizRemaining(a) : null;
@@ -816,7 +816,7 @@ function practiceView() {
         kind: 'assignment', id: a.id, title: a.title, course: c, sub,
         expired: !sub && isExpired(a),
         quizLeft,
-        meta: `${a.questionIds.length} 题 · ${max} 分${a.note ? ` · ${a.note}` : ''}`,
+        meta: `${a.publishedAt ? `${esc(a.publishedAt)} 发布 · ` : ''}${a.questionIds.length} 题 · ${max} 分${a.note ? ` · ${a.note}` : ''}`,
         dueAt: a.mode === 'homework' ? a.dueAt : null
       });
     });
@@ -929,7 +929,7 @@ function practiceView() {
     <span class="badge warning">待完成 ${pending.length}</span>
     <span class="badge success">已完成 ${done.length}</span>
     ${expiredItems.length ? `<span class="badge danger">已截止 ${expiredItems.length}</span>` : ''}
-    <span class="practice-summary-hint">共 ${items.length} 项 · 覆盖 ${courses.length} 门课程</span>
+    <span class="practice-summary-hint">${mode === 'quiz' ? `共 ${items.length} 场` : `共 ${items.length} 项`} · 覆盖 ${courses.length} 门课程</span>
   </div>
 
   <div class="practice-board">
@@ -1296,6 +1296,17 @@ function singleAnswerLineHtml(value, answer) {
   return `你的答案：<b>${ok ? '✓' : '✗'} ${letter}</b>${u.images.length ? `（附 ${u.images.length} 张照片）` : ''}${imgs}`;
 }
 
+/* 客观题（选择/判断）作答结果行 */
+function objectiveAnswerLineHtml(q, value) {
+  const idx = pickedIndex(value);
+  const ok = idx === q.answer;
+  if (q.type === 'judge') {
+    const opts = q.options && q.options.length ? q.options : JUDGE_OPTIONS;
+    return `你的答案：<b>${idx >= 0 ? esc(opts[idx]) : '未作答'} ${ok ? '✓' : '✗'}</b>`;
+  }
+  return singleAnswerLineHtml(value, q.answer);
+}
+
 /* 单选题已选序号：未作答返回 -1，避免空值被 Number('')===0 误判为选中 A */
 function pickedIndex(value) {
   const t = answerText(value).trim();
@@ -1390,28 +1401,43 @@ function playerView(assignmentId) {
 
   const questionsHtml = assignment.questionIds.map((qid, index) => {
     const q = Q(qid);
+    if (!q) return '';
     const value = ui.draft[qid];
+    const locked = quizQuestionLocked(assignment, qid);
+    const qLeft = quizQuestionRemaining(assignment, qid);
+    const timerHtml = (assignment.mode === 'quiz' && assignment.qDuration && qLeft !== null)
+      ? `<span class="quiz-timer ${qLeft <= 15 ? 'urgent' : ''}" data-qleft="${qid}">⏱ <span class="qt-text">${formatClock(qLeft)}</span></span>`
+      : '';
+
+    let answerHtml = '';
+    if (q.type === 'single' || q.type === 'judge') {
+      const options = (q.options && q.options.length ? q.options : JUDGE_OPTIONS);
+      answerHtml = options.map((opt, i) => `
+        <div class="option ${pickedIndex(value) === i ? 'selected' : ''}" data-act="select-option" data-id="${q.id}" data-index="${i}">
+          <span class="key">${q.type === 'judge' ? (i === 0 ? '✓' : '✗') : String.fromCharCode(65 + i)}</span>
+          <span>${esc(opt)}</span>
+        </div>`).join('');
+    } else if (q.type === 'fill') {
+      answerHtml = `<input class="input" data-act="fill-input" data-id="${q.id}" value="${esc(answerText(value))}" placeholder="填写答案…" ${locked ? 'disabled' : ''}>`;
+    } else {
+      answerHtml = `<textarea class="textarea" data-act="short-input" data-id="${q.id}" placeholder="写下你的理解和计算步骤…" ${locked ? 'disabled' : ''}>${esc(answerText(value) || '')}</textarea>
+        ${locked ? '' : answerImageBarHtml('draft', q.id, ui.draft[q.id])}`;
+    }
+
     return `
-    <div class="q-card" id="q-${qid}">
+    <div class="q-card ${locked ? 'locked' : ''}" id="q-${qid}"${locked ? ' style="opacity:.72"' : ''}>
       <div class="q-head">
         <div>
           <div class="q-stem"><span class="q-no">Q${index + 1}</span> ${esc(q.stem)}</div>
           <div class="q-meta">
-            <span>${q.type === 'single' ? '单选题' : '简答题'}</span><span>·</span>
+            <span>${questionTypeLabel(q)}</span><span>·</span>
             <span>${q.score} 分</span><span>·</span>
             <span>${esc(P(q.knowledgeId)?.title || '')}</span>
           </div>
         </div>
+        ${locked ? '<span class="badge warning">本题已锁定</span>' : timerHtml}
       </div>
-      ${q.type === 'single'
-        ? `${q.options.map((opt, i) => `
-          <div class="option ${pickedIndex(value) === i ? 'selected' : ''}" data-act="select-option" data-id="${q.id}" data-index="${i}">
-            <span class="key">${String.fromCharCode(65 + i)}</span>
-            <span>${esc(opt)}</span>
-          </div>`).join('')}
-          <div class="answer-images">${answerImageBarHtml('draft', q.id, value, '可附上手写解题过程照片（选填，不影响选项判分）')}</div>`
-        : `<textarea class="textarea" data-act="short-input" data-id="${q.id}" placeholder="写下你的理解和计算步骤…">${esc(answerText(value) || '')}</textarea>
-          ${answerImageBarHtml('draft', q.id, ui.draft[q.id])}`}
+      ${answerHtml}
       <div class="q-actions">
         <button class="btn btn-sm btn-ai" data-act="open-tutor" data-id="${q.id}">🤖 问 AI 助教</button>
         <span class="form-hint" style="margin:0;align-self:center">提交前 AI 只给提示，不直接给答案</span>
@@ -1435,7 +1461,7 @@ function playerView(assignmentId) {
         <div class="divider"></div>
         <div class="privacy-note">
           <span>📌</span>
-          <div>${assignment.mode === 'quiz' ? '课堂问答：计时从首次进入开始，刷新页面或切到其他页面都不会重置；倒计时归零将自动交卷并判分，未作答题目计 0 分。' : '提交后客观题立即判分，简答题由 AI 按评分要点给出建议分数，教师确认后为最终成绩。'}</div>
+          <div>${assignment.mode === 'quiz' ? `课堂问答：${assignment.qDuration ? `每题限时 ${assignment.qDuration} 秒，超时自动锁定该题；` : ''}${assignment.duration ? `整场限时 ${assignment.duration} 分钟；` : ''}计时从首次进入开始，刷新页面或切到其他页面都不会重置，到点自动交卷并判分，未作答题目计 0 分。` : '提交后客观题立即判分，大题由 AI 识别照片并按步骤给出建议分数，教师确认后为最终成绩。'}</div>
         </div>
         <button class="btn btn-primary btn-block" style="margin-top:14px" data-act="submit-assignment" data-id="${assignment.id}">${assignment.mode === 'quiz' ? '交卷' : '提交作业'}</button>
       </div>
@@ -1451,31 +1477,38 @@ function resultView(assignment, sub) {
   const percent = Math.round((sub.total / sub.max) * 100);
   const questionsHtml = assignment.questionIds.map((qid, index) => {
     const q = Q(qid);
+    if (!q) return '';
     const score = sub.scores[qid] || 0;
     const correct = score === q.score;
-    const wrong = q.type === 'single' && !correct;
+    const wrong = (q.type === 'single' || q.type === 'judge' || q.type === 'fill') && !correct;
     const review = sub.aiReviews?.[qid];
     const teacherReview = sub.teacherReview && q.type === 'short' ? sub.teacherReview : null;
+    const optionList = (q.options && q.options.length ? q.options : JUDGE_OPTIONS);
 
     return `
     <div class="q-card">
       <div class="q-head">
         <div>
           <div class="q-stem"><span class="q-no">Q${index + 1}</span> ${esc(q.stem)}</div>
-          <div class="q-meta"><span>${q.type === 'single' ? '单选题' : '简答题'}</span><span>·</span><span>得分 ${score} / ${q.score}</span></div>
+          <div class="q-meta"><span>${questionTypeLabel(q)}</span><span>·</span><span>得分 ${score} / ${q.score}</span></div>
         </div>
         <span class="badge ${correct ? 'success' : score > 0 ? 'warning' : 'danger'}">${correct ? '正确' : score > 0 ? '部分得分' : '需订正'}</span>
       </div>
 
-      ${q.type === 'single' ? `${q.options.map((opt, i) => {
+      ${q.type === 'single' || q.type === 'judge' ? `${optionList.map((opt, i) => {
         let cls = '';
         if (i === q.answer) cls = 'correct';
         else if (i === pickedIndex(sub.answers[qid])) cls = 'wrong';
-        return `<div class="option ${cls}"><span class="key">${String.fromCharCode(65 + i)}</span><span>${esc(opt)}</span></div>`;
+        const key = q.type === 'judge' ? (i === 0 ? '✓' : '✗') : String.fromCharCode(65 + i);
+        return `<div class="option ${cls}"><span class="key">${key}</span><span>${esc(opt)}</span></div>`;
       }).join('')}
         <div class="review-card" style="background:var(--surface-2)">
           <div class="review-head"><b>我的答案</b></div>
-          <div class="review-text">${singleAnswerLineHtml(sub.answers[qid], q.answer)}</div>
+          <div class="review-text">${objectiveAnswerLineHtml(q, sub.answers[qid])}</div>
+        </div>` : q.type === 'fill' ? `
+        <div class="review-card" style="background:var(--surface-2)">
+          <div class="review-head"><b>我的答案</b></div>
+          <div class="review-text">${esc(answerText(sub.answers[qid]) || '未作答')} <b>${correct ? '✓' : '✗'}</b></div>
         </div>` : `
         <div class="review-card" style="background:var(--surface-2)">
           <div class="review-head"><b>我的答案</b></div>
@@ -1546,10 +1579,13 @@ function resultView(assignment, sub) {
 function answerAndStepsHtml(q) {
   const point = P(q.knowledgeId);
   const solution = mockAi.solutionSteps(q);
-  const letter = String.fromCharCode(65 + q.answer);
   const standard = q.type === 'single'
-    ? `<div class="std-answer"><span class="std-key">${letter}</span><span>${esc(q.options[q.answer])}</span></div>`
-    : `<div class="std-answer"><span class="std-key">要点</span><span>${esc((q.keywords || []).join('、'))}</span></div>`;
+    ? `<div class="std-answer"><span class="std-key">${String.fromCharCode(65 + q.answer)}</span><span>${esc((q.options || [])[q.answer] || '')}</span></div>`
+    : q.type === 'judge'
+      ? `<div class="std-answer"><span class="std-key">${q.answer === 0 ? '✓' : '✗'}</span><span>${esc((q.options && q.options.length ? q.options : JUDGE_OPTIONS)[q.answer])}</span></div>`
+      : q.type === 'fill'
+        ? `<div class="std-answer"><span class="std-key">答案</span><span>${esc(q.answer)}</span></div>`
+        : `<div class="std-answer"><span class="std-key">要点</span><span>${esc((q.keywords || []).join('、') || q.reference || '见参考答案')}</span></div>`;
 
   return `
   <div class="review-card">

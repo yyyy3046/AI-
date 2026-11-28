@@ -781,7 +781,7 @@ function questionModal() {
     <div class="drawer-head">
       <div>
         <h3>编辑题目</h3>
-        <div class="sub">${q.type === 'single' ? '单选题' : '简答题'} · 关联知识点「${esc(P(q.knowledgeId)?.title || '')}」</div>
+        <div class="sub">${questionTypeLabel(q)} · 关联知识点「${esc(P(q.knowledgeId)?.title || '')}」</div>
       </div>
       <button class="close-btn" data-act="close-modal">×</button>
     </div>
@@ -806,6 +806,7 @@ function questionModal() {
 /* ---------------- 发布任务 / 修改时间弹窗 ---------------- */
 
 const DURATION_PRESETS = [5, 10, 15, 20, 30, 45, 60];
+const QDURATION_PRESETS = [30, 60, 90, 120, 180, 300];
 
 function publishModal() {
   if (!ui.publishDraft) return '';
@@ -823,27 +824,47 @@ function publishModal() {
   const sub = isEdit
     ? (mode === 'quiz' ? '调整本次课堂问答的做题时长，学生端倒计时同步更新' : '调整本次作业的截止时间，到期后学生无法再提交')
     : (mode === 'quiz'
-      ? '设置做题时长：计时从学生首次进入开始，刷新/切页不重置，到点自动交卷判分'
-      : '设置截止时间：到期后学生端将无法作答和提交；也可以选择不设截止');
+      ? '可发布已有题目，也可现场新建选择题 / 判断题 / 填空题 / 大题；限时方式自由组合'
+      : '可发布已有题目，也可现场新建题目；设置截止时间后到期无法提交');
 
   /* 字段默认值 */
+  const wholeOn = isEdit ? !!assignment.duration : mode === 'quiz';
+  const perOn = isEdit ? !!assignment.qDuration : false;
+  const durVal = isEdit ? (assignment.duration || 10) : 10;
+  const qDurVal = isEdit ? (assignment.qDuration || 60) : 60;
+
   const defaultDue = Date.now() + 3 * 24 * 3600 * 1000;
   const dueVal = isEdit
     ? (assignment.dueAt ? toLocalInputValue(assignment.dueAt) : '')
     : toLocalInputValue(defaultDue);
   const noDueChecked = isEdit ? !assignment.dueAt : false;
-  const durVal = isEdit ? (assignment.duration || 10) : 10;
 
   const body = mode === 'quiz'
     ? `
       <div class="field">
-        <label>做题时长（分钟）</label>
-        <input class="input" type="number" id="publish-duration" min="1" max="240" value="${durVal}" style="max-width:180px">
+        <div class="llm-row">
+          <span>整场限时</span>
+          <label class="switch"><input type="checkbox" id="publish-whole-on" ${wholeOn ? 'checked' : ''}><span class="slider"></span></label>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
+          <input class="input" type="number" id="publish-duration" min="1" max="240" value="${durVal}" style="max-width:140px">
+          <span class="form-hint" style="margin:0">分钟（1-240），到点自动交卷</span>
+        </div>
+        <div class="chip-row" style="margin-top:8px">
+          ${DURATION_PRESETS.map(m => `<button type="button" class="chip-btn" data-act="publish-set-duration" data-min="${m}">${m} 分钟</button>`).join('')}
+        </div>
       </div>
       <div class="field">
-        <label>快捷选择</label>
-        <div class="chip-row">
-          ${DURATION_PRESETS.map(m => `<button type="button" class="chip-btn" data-act="publish-set-duration" data-min="${m}">${m} 分钟</button>`).join('')}
+        <div class="llm-row">
+          <span>每题限时</span>
+          <label class="switch"><input type="checkbox" id="publish-per-on" ${perOn ? 'checked' : ''}><span class="slider"></span></label>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
+          <input class="input" type="number" id="publish-qduration" min="5" max="600" value="${qDurVal}" style="max-width:140px">
+          <span class="form-hint" style="margin:0">秒（5-600），超时自动锁定该题</span>
+        </div>
+        <div class="chip-row" style="margin-top:8px">
+          ${QDURATION_PRESETS.map(s => `<button type="button" class="chip-btn" data-act="publish-set-qduration" data-sec="${s}">${s % 60 === 0 ? `${s / 60} 分钟` : `${s} 秒`}</button>`).join('')}
         </div>
       </div>`
     : `
@@ -870,7 +891,7 @@ function publishModal() {
   const questionPreview = (q && !isEdit) ? `
     <div class="privacy-note" style="margin-bottom:12px">
       <span>📝</span>
-      <div><b>${esc(q.stem)}</b><br><span class="muted">${q.type === 'single' ? '单选题' : '简答题'} · ${q.score} 分 · ${esc(P(q.knowledgeId)?.title || '')}</span></div>
+      <div><b>${esc(q.stem)}</b><br><span class="muted">${questionTypeLabel(q)} · ${q.score} 分 · ${esc(P(q.knowledgeId)?.title || '')}</span></div>
     </div>` : '';
 
   return `
@@ -886,12 +907,96 @@ function publishModal() {
     <form class="modal-body" id="publish-form">
       ${questionPreview}
       ${body}
+      ${isEdit ? '' : publishBuilderHtml(draft)}
     </form>
     <div class="modal-foot">
       <button class="btn" data-act="close-publish">取消</button>
       <button class="btn btn-primary" data-act="confirm-publish">${isEdit ? '保存修改' : '确认发布'}</button>
     </div>
   </div>`;
+}
+
+/** 发布弹窗内的「现场新建题目」区块 */
+function publishBuilderHtml(draft) {
+  const type = draft.builderType || 'single';
+  const types = [
+    ['single', '选择题'],
+    ['judge', '判断题'],
+    ['fill', '填空题'],
+    ['short', '大题']
+  ];
+  const defaultScore = type === 'short' ? 10 : 5;
+
+  let fields = '';
+  if (type === 'single') {
+    fields = `
+      <div class="field">
+        <label>选项（勾选正确答案，固定 4 项）</label>
+        ${[0, 1, 2, 3].map(i => `
+          <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+            <input type="radio" name="cq-answer" value="${i}" style="accent-color:#315EFB">
+            <span class="key">${String.fromCharCode(65 + i)}</span>
+            <input class="input" name="cq-option-${i}" placeholder="选项 ${String.fromCharCode(65 + i)}">
+          </div>`).join('')}
+      </div>`;
+  } else if (type === 'judge') {
+    fields = `
+      <div class="field">
+        <label>正确答案</label>
+        <div style="display:flex;gap:16px">
+          <label style="display:flex;gap:6px;align-items:center"><input type="radio" name="cq-answer" value="0"> 正确</label>
+          <label style="display:flex;gap:6px;align-items:center"><input type="radio" name="cq-answer" value="1"> 错误</label>
+        </div>
+      </div>`;
+  } else if (type === 'fill') {
+    fields = `
+      <div class="field">
+        <label>标准答案</label>
+        <input class="input" name="cq-fill-answer" placeholder="多个可接受答案用 ； 分隔，例如：0.5；1/2">
+      </div>`;
+  } else {
+    fields = `
+      <div class="field">
+        <label>参考答案 / 得分要点</label>
+        <textarea class="textarea" name="cq-reference" style="min-height:70px" placeholder="写出标准解答或分步得分点；提交后 AI 会对照照片逐步比对"></textarea>
+      </div>
+      <div class="field">
+        <label>关键词（选填，用顿号或逗号分隔）</label>
+        <input class="input" name="cq-keywords" placeholder="例如：求导、驻点、单调递增">
+      </div>`;
+  }
+
+  const list = (draft.customQuestions || []).map((cq, i) => `
+    <div class="privacy-note" style="margin-top:8px">
+      <span>🆕</span>
+      <div style="flex:1;min-width:0">
+        <b>${esc(cq.stem)}</b><br>
+        <span class="muted">${questionTypeLabel(cq)} · ${cq.score} 分</span>
+      </div>
+      <button type="button" class="btn btn-sm btn-ghost" data-act="publish-remove-question" data-index="${i}">移除</button>
+    </div>`).join('');
+
+  return `
+    <div class="divider"></div>
+    <div class="field">
+      <label>现场新建题目</label>
+      <div class="tabs">
+        ${types.map(([key, label]) => `<button type="button" class="tab ${type === key ? 'active' : ''}" data-act="publish-qtype" data-type="${key}">${label}</button>`).join('')}
+      </div>
+    </div>
+    <div id="publish-cq-form">
+      <div class="field">
+        <label>题干</label>
+        <textarea class="textarea" name="cq-stem" style="min-height:64px" placeholder="输入题目内容"></textarea>
+      </div>
+      ${fields}
+      <div class="field">
+        <label>分值</label>
+        <input class="input" type="number" name="cq-score" min="1" max="50" value="${defaultScore}" style="max-width:140px">
+      </div>
+      <button type="button" class="btn btn-block" data-act="publish-add-question">＋ 加入本次发布</button>
+    </div>
+    ${list ? `<div class="form-hint" style="margin-top:12px">已加入 ${(draft.customQuestions || []).length} 道新题</div>${list}` : ''}`;
 }
 
 /* ---------------- AI 思考中动画 ---------------- */

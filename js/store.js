@@ -17,7 +17,7 @@ const ui = {
   mmScale: 1,
   editingNode: null,
   activeQuestionId: 'q1',
-  qaTab: 'private',
+  qaTab: 'summary',
   practiceTab: 'quiz',
   activeMessageId: null,
   activeSubmissionId: null,
@@ -130,7 +130,7 @@ function resetDb() {
   ui.mmCollapsed = {};
   ui.mmScope = 'all';
   ui.activeQuestionId = 'q1';
-  ui.qaTab = 'private';
+  ui.qaTab = 'summary';
   ui.practiceTab = 'quiz';
   ui.activeMessageId = null;
   ui.activeSubmissionId = null;
@@ -277,6 +277,79 @@ function quizRemaining(assignment) {
   const startedAt = db.quizStart && db.quizStart[assignment.id];
   if (!startedAt) return null;
   return Math.round(assignment.duration * 60 - (Date.now() - startedAt) / 1000);
+}
+
+/* ---------------- 题型与判分辅助 ---------------- */
+
+const JUDGE_OPTIONS = ['正确', '错误'];
+
+/** 题型统一中文标签 */
+function questionTypeLabel(q) {
+  if (!q) return '';
+  if (q.type === 'judge') return '判断题';
+  if (q.type === 'fill') return '填空题';
+  if (q.type === 'short') return '大题';
+  return '选择题';
+}
+
+/** 客观题（可自动判分）：选择 / 判断 / 填空 */
+function isObjectiveQuestion(q) {
+  return !!q && (q.type === 'single' || q.type === 'judge' || q.type === 'fill');
+}
+
+/** 填空答案归一化：去空白、转半角、忽略大小写与首尾标点 */
+function normalizeFillAnswer(v) {
+  return String(v == null ? '' : v)
+    .replace(/[\uFF01-\uFF5E]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+    .replace(/\u3000/g, '')
+    .replace(/\s+/g, '')
+    .toLowerCase()
+    .replace(/^[\s,，。.；;：:！!？?、]+|[\s,，。.；;：:！!？?、]+$/g, '');
+}
+
+/** 填空题可接受答案：支持用 ；或 | 分隔多个写法 */
+function fillAcceptedAnswers(q) {
+  const raw = typeof q.answer === 'string' ? q.answer : String(q.answer == null ? '' : q.answer);
+  return raw.split(/[；;|｜]/).map(s => normalizeFillAnswer(s)).filter(Boolean);
+}
+
+/** 学生填空题答案是否命中任一标准答案 */
+function fillAnswerCorrect(q, value) {
+  const got = normalizeFillAnswer(answerText(value));
+  if (!got) return false;
+  const accepted = fillAcceptedAnswers(q);
+  if (!accepted.length) return false;
+  return accepted.includes(got);
+}
+
+/* ---------------- 每题限时 ---------------- */
+
+function quizQStartMap(assignmentId) {
+  if (!db.quizQStart) db.quizQStart = {};
+  if (!db.quizQStart[assignmentId]) db.quizQStart[assignmentId] = {};
+  return db.quizQStart[assignmentId];
+}
+
+/** 某题剩余秒数；未开始 / 未配置返回 null */
+function quizQuestionRemaining(assignment, qid) {
+  if (!assignment || assignment.mode !== 'quiz' || !assignment.qDuration) return null;
+  const map = db.quizQStart && db.quizQStart[assignment.id];
+  const startedAt = map && map[qid];
+  if (!startedAt) return null;
+  return Math.round(assignment.qDuration - (Date.now() - startedAt) / 1000);
+}
+
+/** 该题是否已超时锁定 */
+function quizQuestionLocked(assignment, qid) {
+  if (!assignment || !assignment.qDuration) return false;
+  const r = quizQuestionRemaining(assignment, qid);
+  return r !== null && r <= 0;
+}
+
+/** 是否所有题目都已锁定（用于自动交卷） */
+function quizAllQuestionsLocked(assignment) {
+  if (!assignment || !assignment.qDuration || !assignment.questionIds.length) return false;
+  return assignment.questionIds.every(qid => quizQuestionLocked(assignment, qid));
 }
 
 /* 从课程真题库按知识点 / 难度过滤并随机抽样 */

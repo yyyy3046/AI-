@@ -5009,6 +5009,10 @@ window.SUBJECTS.physics = {
     {
       id: 'p-a2', mode: 'homework', title: '课后作业 · 电势与电介质',
       questionIds: ['p-q3', 'p-q4'], publishedAt: '11-27 16:40', note: '教材 P157—164 例题后可完成'
+    },
+    {
+      id: 'p-a3', mode: 'quiz', title: '第 2 次课堂问答 · 电势与电介质',
+      questionIds: ['p-q3', 'p-q4'], publishedAt: '11-28 10:20', note: '讲完电势与电介质后课堂检测', duration: 10
     }
   ],
   /* 自主练习真题库：基于课件知识点编制的考试风格题，供学生课下自主练习 */
@@ -5195,7 +5199,7 @@ window.SUBJECTS.physics = {
 const STORAGE_KEY = 'zhike-ai-demo:v13';
 /* 课程内容（教材/知识点/题目）的版本号：更新 SUBJECTS 数据后递增此值，
    loadDb 会检测到变化并自动刷新本地缓存的课程内容，同时保留学生答题进度与错题。 */
-const SEED_VERSION = '2026-11-29-real-exam-bank';
+const SEED_VERSION = '2026-11-29-live-class-sessions';
 const SUBJECT_ORDER = ['math', 'physics'];
 const SUBJECTS = window.SUBJECTS;
 
@@ -7549,12 +7553,14 @@ function publishQuestion(qid, mode, opts) {
     note = dueAt ? `截止 ${formatDue(dueAt)} 前提交` : '不设截止';
   }
 
+  const publishedAt = formatToday();
+  const sessionNo = db.assignments.filter(a => a.mode === 'quiz').length + 1;
   db.assignments.push({
     id: `${db.courseId}-a${stamp}`,
     mode,
-    title: mode === 'quiz' ? '课堂问答 · 新增题目' : '课后作业 · 新增题目',
+    title: mode === 'quiz' ? `第 ${sessionNo} 次课堂问答` : '课后作业 · 新增题目',
     questionIds: ids,
-    publishedAt: formatToday(),
+    publishedAt,
     note,
     dueAt,
     duration,
@@ -11191,6 +11197,76 @@ function reviewView() {
   </div>`;
 }
 
+function qaTabsHtml(active) {
+  const courseId = db.courseId;
+  const classId = teacherClassId();
+  const aiCount = (db.aiQuestions || []).filter(q => q.courseId === courseId && q.classId === classId).length;
+  const privateCount = db.messages.filter(m => m.courseId === courseId && m.classId === classId && m.visibility === 'private').length;
+  const publicCount = db.messages.filter(m => m.courseId === courseId && m.classId === classId && m.visibility === 'public').length;
+  const summaryCount = aiCount + privateCount + publicCount;
+  const tab = (key, label, count) => `<button class="tab ${active === key ? 'active' : ''}" data-act="qa-tab" data-tab="${key}">${label}${count != null ? ` ${count}` : ''}</button>`;
+  return `<div class="tabs" style="max-width:560px;margin-bottom:16px">
+    ${tab('summary', '汇总', summaryCount)}
+    ${tab('private', '学生私信', privateCount)}
+    ${tab('public', '问答广场', publicCount)}
+    ${tab('ai', 'AI 提问', aiCount)}
+  </div>`;
+}
+
+function qaSummaryView() {
+  const data = qaSummaryData();
+  const rows = data.rows;
+
+  const rowsHtml = rows.map((row, index) => {
+    const hot = (row.askStudentCount + row.wrongStudents) >= 3 || index < 3;
+    return `
+    <div class="ws-row ${hot ? 'priority' : ''}">
+      <span class="ws-rank">${index + 1}</span>
+      <div class="ws-main">
+        <div class="ws-title">
+          <b>${esc(row.point.title)}</b>
+          <span>课件第 ${row.point.page} 页</span>
+          ${row.askStudentCount > 0 ? `<span class="badge ai">${row.askStudentCount} 人问 · ${row.askCount} 次</span>` : ''}
+          ${row.wrongStudents > 0 ? `<span class="badge danger">${row.wrongStudents} 人错 · ${row.wrong} 次</span>` : ''}
+          ${row.rate > 0 ? `<span class="badge">错误率 ${row.rate}%</span>` : ''}
+        </div>
+        ${row.stems && row.stems.length ? `<div class="ws-stems">${row.stems.map(stem => `<span>${esc(stem.length > 40 ? stem.slice(0, 40) + '…' : stem)}</span>`).join('')}</div>` : ''}
+      </div>
+      <div class="ws-actions">
+        <button class="btn btn-sm ${inReviewList(row.id) ? 'btn-primary' : 'btn-ghost'}" data-act="toggle-review-point" data-id="${row.id}">${inReviewList(row.id) ? '已加入讲评' : '加入讲评'}</button>
+        <button class="btn btn-sm btn-ghost" data-act="open-point" data-id="${row.id}">查看知识点</button>
+      </div>
+    </div>`;
+  }).join('');
+
+  const footHint = [];
+  if (data.pendingMessages > 0) footHint.push(`${data.pendingMessages} 条提问待回答`);
+  if (data.pendingAi > 0) footHint.push(`${data.pendingAi} 条 AI 提问待讲评`);
+  if (data.unlinked > 0) footHint.push(`${data.unlinked} 条提问未关联知识点`);
+
+  return `
+  <div class="notice">
+    <span>📊</span>
+    <div><b>知识点提问与错题汇总</b>：把学生私信、问答广场、AI 提问按知识点合并，同时关联本班错题人数，快速定位「问得多、错得多」的共性难点，优先安排课堂讲评。</div>
+  </div>
+  ${qaTabsHtml('summary')}
+
+  <div class="grid-4" style="margin-bottom:16px">
+    <div class="metric"><div class="label">总提问数</div><div class="value">${data.totalAsks}</div></div>
+    <div class="metric"><div class="label">提问学生</div><div class="value">${data.askStudents}</div></div>
+    <div class="metric"><div class="label">涉及知识点</div><div class="value">${rows.length}</div></div>
+    <div class="metric"><div class="label">错题知识点</div><div class="value">${data.wrongPointCount}</div></div>
+  </div>
+  ${footHint.length ? `<div class="sub" style="margin:-8px 0 16px">${footHint.join(' · ')}</div>` : ''}
+
+  <div class="card">
+    <div class="card-head"><h2>按知识点汇总</h2><span class="badge">${rows.length} 个知识点</span></div>
+    <div class="card-body">
+      ${rowsHtml || '<div class="empty">暂无提问与错题数据，学生作答或提问后这里会自动汇总</div>'}
+    </div>
+  </div>`;
+}
+
 function aiQuestionsView() {
   const list = (db.aiQuestions || []).filter(q => q.courseId === db.courseId && q.classId === teacherClassId());
   const active = ui.activeAiQuestionId ? list.find(q => q.id === ui.activeAiQuestionId) : null;
@@ -11251,13 +11327,7 @@ function aiQuestionsView() {
     <span>🤖</span>
     <div><b>这里汇总学生向 AI 助教提出的问题</b>，用于发现共性难点、安排课堂讲评。为保护学生隐私，提问均以匿名展示。</div>
   </div>
-  <div style="max-width:480px;margin-bottom:16px">
-    <div class="tabs">
-      <button class="tab" data-act="qa-tab" data-tab="private">学生私信</button>
-      <button class="tab" data-act="qa-tab" data-tab="public">问答广场</button>
-      <button class="tab active" data-act="qa-tab" data-tab="ai">AI 提问 ${list.length}</button>
-    </div>
-  </div>
+  ${qaTabsHtml('ai')}
 
   <div class="grid-4" style="margin-bottom:16px">
     <div class="metric"><div class="label">AI 提问总数</div><div class="value">${list.length}</div></div>
@@ -11289,6 +11359,7 @@ function aiQuestionsView() {
 }
 
 function qaView() {
+  if (ui.qaTab === 'summary') return qaSummaryView();
   if (ui.qaTab === 'ai') return aiQuestionsView();
 
   const isPrivate = ui.qaTab === 'private';
@@ -11359,13 +11430,7 @@ function qaView() {
     <span>🔒</span>
     <div><b>隐私与协作：</b>学生可勾选「匿名公开」把问题分享到课程问答广场。公开问题由师生共同回答，教师实名、学生匿名；姓名、头像和学号不会出现在学生公共发言中。</div>
   </div>
-  <div style="max-width:480px;margin-bottom:16px">
-    <div class="tabs">
-      <button class="tab ${isPrivate ? 'active' : ''}" data-act="qa-tab" data-tab="private">学生私信</button>
-      <button class="tab ${!isPrivate ? 'active' : ''}" data-act="qa-tab" data-tab="public">问答广场</button>
-      <button class="tab" data-act="qa-tab" data-tab="ai">AI 提问 ${aiCount}</button>
-    </div>
-  </div>
+  ${qaTabsHtml(isPrivate ? 'private' : 'public')}
   <div class="master-detail">
     <div class="card">
       <div class="card-head"><h2>${isPrivate ? '私信收件箱' : '公开问答'}</h2><span class="badge">${list.length} 条</span></div>
@@ -11378,7 +11443,7 @@ function qaView() {
 }
 
 function liveView() {
-  const quizzes = db.assignments.filter(a => a.mode === 'quiz');
+  const quizzes = db.assignments.filter(a => a.mode === 'quiz').slice().reverse();
   const subsAll = db.submissions.filter(s => s.courseId === db.courseId && s.classId === teacherClassId());
   const time = new Date().toLocaleTimeString('zh-CN', { hour12: false });
 
@@ -11429,7 +11494,7 @@ function liveView() {
     return `
     <div class="card">
       <div class="card-head">
-        <div><h2>${esc(a.title)}</h2><div class="sub">${a.questionIds.length} 题 · 满分 ${totalScore(a.questionIds)} 分</div></div>
+        <div><h2>${esc(a.title)}</h2><div class="sub">${esc(a.publishedAt || '未记录时间')} 发布 · ${a.questionIds.length} 题 · 满分 ${totalScore(a.questionIds)} 分</div></div>
         <span class="badge brand">${subs.length} 人已提交</span>
       </div>
       <div class="card-body">${rows}</div>
@@ -11440,7 +11505,7 @@ function liveView() {
   <div class="page-head">
     <div>
       <h1>课上问答 · 实时正答率</h1>
-      <p>学生在课堂提交后，正答率与选项分布会随页面刷新同步更新</p>
+      <p>按老师每次发布分场展示；学生提交后，正答率与选项分布会随页面刷新同步更新</p>
     </div>
     <span class="badge success">🔄 每 4 秒自动刷新</span>
   </div>
@@ -13142,7 +13207,7 @@ function practiceView() {
   courses.forEach(c => {
     const data = db.courses[c.courseId];
     if (!data) return;
-    data.assignments.filter(a => a.mode === mode).forEach(a => {
+    data.assignments.filter(a => a.mode === mode).slice().reverse().forEach(a => {
       const sub = db.submissions.find(s => s.assignmentId === a.id && s.studentId === 's1');
       const max = a.questionIds.reduce((sum, qid) => sum + ((data.questions.find(q => q.id === qid) || {}).score || 0), 0);
       const quizLeft = a.mode === 'quiz' && !sub ? quizRemaining(a) : null;
@@ -13150,7 +13215,7 @@ function practiceView() {
         kind: 'assignment', id: a.id, title: a.title, course: c, sub,
         expired: !sub && isExpired(a),
         quizLeft,
-        meta: `${a.questionIds.length} 题 · ${max} 分${a.note ? ` · ${a.note}` : ''}`,
+        meta: `${a.publishedAt ? `${esc(a.publishedAt)} 发布 · ` : ''}${a.questionIds.length} 题 · ${max} 分${a.note ? ` · ${a.note}` : ''}`,
         dueAt: a.mode === 'homework' ? a.dueAt : null
       });
     });
@@ -13263,7 +13328,7 @@ function practiceView() {
     <span class="badge warning">待完成 ${pending.length}</span>
     <span class="badge success">已完成 ${done.length}</span>
     ${expiredItems.length ? `<span class="badge danger">已截止 ${expiredItems.length}</span>` : ''}
-    <span class="practice-summary-hint">共 ${items.length} 项 · 覆盖 ${courses.length} 门课程</span>
+    <span class="practice-summary-hint">${mode === 'quiz' ? `共 ${items.length} 场` : `共 ${items.length} 项`} · 覆盖 ${courses.length} 门课程</span>
   </div>
 
   <div class="practice-board">
