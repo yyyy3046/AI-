@@ -171,26 +171,36 @@ const TITLES = {
   'student/messages': ['私信与问答', '向老师提问，或匿名分享给全班']
 };
 
-/* 幻灯片原图浏览模态层（学生/教师共用），图集见 js/slide-decks.js */
+/* 幻灯片原图浏览模态层（学生/教师共用），图集见 js/slide-decks.js。
+   ui.slideDeck 可带 pageStart/pageEnd/title，限定浏览范围（课件发放场景）。 */
 function slideDeckModal() {
   if (!ui || !ui.slideDeck) return '';
   const deck = SLIDE_DECKS[ui.slideDeck.id];
   if (!deck) return '';
-  const total = deck.count;
-  const page = Math.max(1, Math.min(total, Number(ui.slideDeck.page) || 1));
+  const fullTotal = deck.count;
+  const start = Math.max(1, Number(ui.slideDeck.pageStart) || 1);
+  const end = Math.min(fullTotal, Number(ui.slideDeck.pageEnd) || fullTotal);
+  const lo = Math.min(start, end);
+  const hi = Math.max(start, end);
+  const ranged = lo > 1 || hi < fullTotal;
+  const rangeTitle = ui.slideDeck.title || deck.title;
+  let page = Number(ui.slideDeck.page) || lo;
+  page = Math.max(lo, Math.min(hi, page));
   const thumbs = [];
-  for (let n = 1; n <= total; n++) {
+  for (let n = lo; n <= hi; n++) {
     thumbs.push(`<button class="sd-thumb ${n === page ? 'active' : ''}" data-act="slide-deck-page" data-page="${n}" title="第 ${n} 页">
       <img src="${esc(slideImgSrc(deck, n))}" alt="第 ${n} 页" loading="lazy"><span>${n}</span>
     </button>`);
   }
+  const rangeHint = ranged ? ` · 发放范围 第 ${lo}-${hi} 页` : '';
+  const rangeNote = ranged ? ` <span style="color:#94a3b8;font-weight:400">(全册第 ${lo}-${hi} 页)</span>` : '';
   return `
   <div class="modal-mask sd-mask" data-act="close-slide-deck">
     <div class="sd-modal" data-act="slide-deck-content">
       <div class="sd-head">
         <div class="sd-title">
-          <h3>${esc(deck.title)}</h3>
-          <div class="sub">${esc(deck.sub || '')} · 共 ${total} 页</div>
+          <h3>${esc(rangeTitle)}</h3>
+          <div class="sub">${esc(deck.sub || '')}${rangeHint} · 共 ${hi - lo + 1} 页</div>
         </div>
         <div class="sd-actions">
           <a class="btn btn-sm" href="${esc(deck.file)}" download>⬇ 下载 PPT</a>
@@ -202,7 +212,7 @@ function slideDeckModal() {
         <img class="sd-slide" src="${esc(slideImgSrc(deck, page))}" alt="第 ${page} 页">
         <button class="sd-nav prev" data-act="slide-deck-prev" aria-label="上一页">‹</button>
         <button class="sd-nav next" data-act="slide-deck-next" aria-label="下一页">›</button>
-        <div class="sd-counter"><b>${page}</b> / ${total}</div>
+        <div class="sd-counter"><b>${page}</b> / ${hi - lo + 1}${rangeNote}</div>
       </div>
       <div class="sd-thumbs">${thumbs.join('')}</div>
       <div class="sd-hint">← → 翻页 · 点击缩略图跳转 · 空格下一页 · Esc 关闭</div>
@@ -305,6 +315,7 @@ function shellView(pageKey, content) {
     ${mindmapModal()}
     ${tutorDrawer()}
     ${slideDeckModal()}
+    ${deckReleaseModal()}
   </div>`;
 }
 
@@ -827,11 +838,11 @@ function publishModal() {
       ? '可发布已有题目，也可现场新建选择题 / 判断题 / 填空题 / 大题；限时方式自由组合'
       : '可发布已有题目，也可现场新建题目；设置截止时间后到期无法提交');
 
-  /* 字段默认值 */
-  const wholeOn = isEdit ? !!assignment.duration : mode === 'quiz';
-  const perOn = isEdit ? !!assignment.qDuration : false;
-  const durVal = isEdit ? (assignment.duration || 10) : 10;
-  const qDurVal = isEdit ? (assignment.qDuration || 60) : 60;
+  /* 字段默认值（新发布时读草稿，避免新增题目/切换题型后重置限时设置） */
+  const wholeOn = isEdit ? !!assignment.duration : draft.wholeOn !== false;
+  const perOn = isEdit ? !!assignment.qDuration : !!draft.perOn;
+  const durVal = isEdit ? (assignment.duration || 10) : (draft.duration != null ? draft.duration : 10);
+  const qDurVal = isEdit ? (assignment.qDuration || 60) : (draft.qDuration != null ? draft.qDuration : 60);
 
   const defaultDue = Date.now() + 3 * 24 * 3600 * 1000;
   const dueVal = isEdit
@@ -914,6 +925,164 @@ function publishModal() {
       <button class="btn btn-primary" data-act="confirm-publish">${isEdit ? '保存修改' : '确认发布'}</button>
     </div>
   </div>`;
+}
+
+/* ---------------- 课件发放：日期/状态辅助与弹窗 ---------------- */
+
+/** 智能格式化发放时间：今天/昨天/明天显示相对日期，其余显示 MM-DD HH:mm */
+function formatReleaseTime(ts) {
+  const d = new Date(ts);
+  const pad = n => String(n).padStart(2, '0');
+  const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  const today = new Date();
+  const yesterday = new Date(today.getTime() - 86400000);
+  const tomorrow = new Date(today.getTime() + 86400000);
+  const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  if (sameDay(d, today)) return `今天 ${hm}`;
+  if (sameDay(d, yesterday)) return `昨天 ${hm}`;
+  if (sameDay(d, tomorrow)) return `明天 ${hm}`;
+  return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${hm}`;
+}
+
+/** 计算发放记录的展示状态：未发放 / 今日已发放 / 历史课件 */
+function releaseStatusInfo(r) {
+  const now = Date.now();
+  const diff = r.scheduledAt - now;
+  if (diff > 0) {
+    const hours = Math.ceil(diff / 3600000);
+    const label = hours < 24 ? `${hours} 小时后发放` : `${Math.ceil(hours / 24)} 天后发放`;
+    return { label, released: false, today: false, style: 'background:#fff4e5;color:#d97706' };
+  }
+  const d = new Date(r.scheduledAt), t = new Date();
+  const today = d.getFullYear() === t.getFullYear() && d.getMonth() === t.getMonth() && d.getDate() === t.getDate();
+  return today
+    ? { label: '今日已发放', released: true, today: true, style: 'background:#ecfdf5;color:#059669' }
+    : { label: '历史课件', released: true, today: false, style: 'background:#f1f5f9;color:#64748b' };
+}
+
+/** 教师端：新增 / 编辑课件发放弹窗 */
+function deckReleaseModal() {
+  if (!ui.deckReleaseDraft) return '';
+  const draft = ui.deckReleaseDraft;
+  const isEdit = !!draft.id;
+  const item = isEdit ? (currentDeckReleases().find(r => r.id === draft.id) || null) : null;
+  if (isEdit && !item) return '';
+  const deck = slideDeckOf(db.courseId);
+  if (!deck) {
+    return `<div class="backdrop" data-act="close-deck-release"></div>
+      <div class="modal"><div class="drawer-head"><h3>课件发放</h3><button class="close-btn" data-act="close-deck-release">×</button></div>
+      <div class="modal-body"><div class="empty">当前课程暂无课件图集，无法发放</div></div></div>`;
+  }
+  const title = item ? item.title : '';
+  const pageStart = item ? item.pageStart : 1;
+  const pageEnd = item ? item.pageEnd : deck.count;
+  const scheduledAt = item ? item.scheduledAt : (Date.now() + 3600 * 1000);
+  const note = item ? (item.note || '') : '';
+  return `
+  <div class="backdrop" data-act="close-deck-release"></div>
+  <div class="modal">
+    <div class="drawer-head">
+      <div>
+        <h3>${isEdit ? '编辑课件发放' : '新增课件发放'}</h3>
+        <div class="sub">选择本次发放的课件页码范围与发放时间，到点自动对学生可见</div>
+      </div>
+      <button class="close-btn" data-act="close-deck-release">×</button>
+    </div>
+    <form class="modal-body" id="deck-release-form" onsubmit="return false">
+      <div class="field">
+        <label>课件标题</label>
+        <input class="input" id="dr-title" value="${esc(title)}" placeholder="例如：第3讲 导数与微分">
+      </div>
+      <div class="field">
+        <label>页码范围（当前课件共 ${deck.count} 页）</label>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <input class="input" type="number" id="dr-page-start" min="1" max="${deck.count}" value="${pageStart}" style="max-width:120px">
+          <span class="muted">至</span>
+          <input class="input" type="number" id="dr-page-end" min="1" max="${deck.count}" value="${pageEnd}" style="max-width:120px">
+          <span class="form-hint" style="margin:0">将发放 ${Math.max(1, Math.abs(pageEnd - pageStart) + 1)} 页</span>
+        </div>
+      </div>
+      <div class="field">
+        <label>发放时间</label>
+        <input class="input" type="datetime-local" id="dr-scheduled" value="${toLocalInputValue(scheduledAt)}">
+        <div class="chip-row" style="margin-top:8px">
+          <button type="button" class="chip-btn" data-act="dr-quick" data-mode="now">立即发放</button>
+          <button type="button" class="chip-btn" data-act="dr-quick" data-mode="today18">今天 18:00</button>
+          <button type="button" class="chip-btn" data-act="dr-quick" data-mode="tomorrow08">明天 08:00</button>
+          <button type="button" class="chip-btn" data-act="dr-quick" data-mode="tomorrow">明天此时</button>
+          <button type="button" class="chip-btn" data-act="dr-quick" data-mode="plus1d">+1 天</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>备注（可选）</label>
+        <input class="input" id="dr-note" value="${esc(note)}" placeholder="例如：今天上课用">
+      </div>
+    </form>
+    <div class="modal-foot">
+      <button class="btn" data-act="close-deck-release">取消</button>
+      <button class="btn btn-primary" data-act="confirm-deck-release" data-edit="${isEdit ? draft.id : ''}">${isEdit ? '保存修改' : '确认发放'}</button>
+    </div>
+  </div>`;
+}
+
+/** 教师端：课件发放管理列表（含预览/编辑/删除），按发放时间倒序 */
+function deckReleaseManageListHtml() {
+  const list = currentDeckReleases().slice().sort((a, b) => b.scheduledAt - a.scheduledAt);
+  if (!list.length) return '<div class="empty">暂无发放记录，点击「新增发放」创建</div>';
+  return list.map(r => {
+    const st = releaseStatusInfo(r);
+    return `<div style="padding:12px 0;border-bottom:1px solid var(--border)">
+      <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
+        <div style="flex:1;min-width:0">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <b style="font-size:13px">${esc(r.title)}</b>
+            <span class="badge" style="${st.style}">${st.label}</span>
+          </div>
+          <div class="q-meta" style="margin-top:4px">
+            <span>第 ${r.pageStart}-${r.pageEnd} 页</span><span>·</span>
+            <span>发放 ${formatReleaseTime(r.scheduledAt)}</span>
+            ${r.note ? `<span>·</span><span>${esc(r.note)}</span>` : ''}
+          </div>
+        </div>
+        <div class="q-actions" style="margin-top:0;flex-shrink:0">
+          <button class="btn btn-sm" data-act="open-slide-deck" data-id="${r.deckId}" data-page-start="${r.pageStart}" data-page-end="${r.pageEnd}" data-title="${esc(r.title)}">预览</button>
+          <button class="btn btn-sm btn-ghost" data-act="edit-deck-release" data-id="${r.id}">编辑</button>
+          <button class="btn btn-sm btn-ghost" style="color:#ef4444" data-act="delete-deck-release" data-id="${r.id}">删除</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+/** 学生端：已发放课件列表（仅显示到发放时间的记录），今日高亮，历史可查 */
+function deckReleaseStudentListHtml() {
+  const now = Date.now();
+  const list = currentDeckReleases()
+    .filter(r => r.scheduledAt <= now)
+    .slice()
+    .sort((a, b) => b.scheduledAt - a.scheduledAt);
+  if (!list.length) {
+    return `<div class="empty">老师还没有发放课件，请稍后再来查看</div>`;
+  }
+  return list.map(r => {
+    const st = releaseStatusInfo(r);
+    return `<div class="card" style="padding:14px;margin-bottom:10px;border-left:3px solid ${st.today ? '#059669' : '#cbd5e1'}">
+      <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
+        <div style="flex:1;min-width:0">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <b style="font-size:14px">${esc(r.title)}</b>
+            <span class="badge" style="${st.style}">${st.label}</span>
+          </div>
+          <div class="q-meta" style="margin-top:5px">
+            <span>第 ${r.pageStart}-${r.pageEnd} 页</span><span>·</span>
+            <span>发放于 ${formatReleaseTime(r.scheduledAt)}</span>
+            ${r.note ? `<span>·</span><span>${esc(r.note)}</span>` : ''}
+          </div>
+        </div>
+        <button class="btn btn-sm btn-primary" data-act="open-slide-deck" data-id="${r.deckId}" data-page-start="${r.pageStart}" data-page-end="${r.pageEnd}" data-title="${esc(r.title)}" style="flex-shrink:0">查看 PPT</button>
+      </div>
+    </div>`;
+  }).join('');
 }
 
 /** 发布弹窗内的「现场新建题目」区块 */

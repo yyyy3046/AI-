@@ -7560,28 +7560,39 @@ function slideImgSrc(deck, page) {
   return `${deck.dir}/slide_${String(n).padStart(2, '0')}.png`;
 }
 
+/** 当前幻灯片浏览的有效页码上下界（支持发放范围限定） */
+function slideDeckBounds() {
+  if (typeof ui === 'undefined' || !ui || !ui.slideDeck) return null;
+  const deck = SLIDE_DECKS[ui.slideDeck.id];
+  if (!deck) return null;
+  const total = deck.count;
+  const a = Math.max(1, Number(ui.slideDeck.pageStart) || 1);
+  const b = Math.min(total, Number(ui.slideDeck.pageEnd) || total);
+  return { total, lo: Math.min(a, b), hi: Math.max(a, b) };
+}
+
 /* 键盘控制：← → 翻页、Esc 关闭、空格下一页 */
 document.addEventListener('keydown', e => {
   if (typeof ui === 'undefined' || !ui || !ui.slideDeck) return;
   const tag = (e.target && e.target.tagName) || '';
   if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-  const deck = SLIDE_DECKS[ui.slideDeck.id];
-  if (!deck) return;
+  const b = slideDeckBounds();
+  if (!b) return;
   if (e.key === 'Escape') {
     ui.slideDeck = null;
     render();
   } else if (e.key === 'ArrowRight' || e.key === ' ') {
     e.preventDefault();
-    ui.slideDeck.page = Math.min(deck.count, (ui.slideDeck.page || 1) + 1);
+    ui.slideDeck.page = Math.min(b.hi, (ui.slideDeck.page || b.lo) + 1);
     render();
   } else if (e.key === 'ArrowLeft') {
     e.preventDefault();
-    ui.slideDeck.page = Math.max(1, (ui.slideDeck.page || 1) - 1);
+    ui.slideDeck.page = Math.max(b.lo, (ui.slideDeck.page || b.lo) - 1);
     render();
   } else if (e.key === 'Home') {
-    ui.slideDeck.page = 1; render();
+    ui.slideDeck.page = b.lo; render();
   } else if (e.key === 'End') {
-    ui.slideDeck.page = deck.count; render();
+    ui.slideDeck.page = b.hi; render();
   }
 });
 
@@ -8362,6 +8373,71 @@ function submitJoinForm() {
   toast(`已加入 ${myClass() ? myClass().name : '班级'}`, 2600);
 }
 
+/* ---------------- 课件发放 ---------------- */
+
+function currentDeckReleases() {
+  if (!Array.isArray(db.deckReleases)) db.deckReleases = [];
+  return db.deckReleases;
+}
+
+function createDeckRelease(opts) {
+  const deck = slideDeckOf(db.courseId);
+  if (!deck) { toast('当前课程暂无课件图集'); return false; }
+  const title = String(opts.title || '').trim();
+  if (!title) { toast('请填写课件标题'); return false; }
+  const lo = Math.max(1, Math.min(deck.count, Number(opts.pageStart) || 1));
+  const hi = Math.max(1, Math.min(deck.count, Number(opts.pageEnd) || deck.count));
+  const pageStart = Math.min(lo, hi), pageEnd = Math.max(lo, hi);
+  const scheduledAt = Number(opts.scheduledAt) || Date.now();
+  const list = currentDeckReleases();
+  list.unshift({
+    id: `${db.courseId}-rel-${Date.now()}`,
+    courseId: db.courseId,
+    deckId: db.courseId,
+    title,
+    pageStart,
+    pageEnd,
+    scheduledAt,
+    createdAt: Date.now(),
+    note: String(opts.note || '').trim()
+  });
+  saveDb(); render();
+  toast('课件发放已创建');
+  return true;
+}
+
+function updateDeckRelease(id, opts) {
+  const list = currentDeckReleases();
+  const item = list.find(r => r.id === id);
+  if (!item) { toast('记录不存在'); return false; }
+  const deck = SLIDE_DECKS[item.deckId] || slideDeckOf(db.courseId);
+  const max = deck ? deck.count : (item.pageEnd || 1);
+  if (opts.title != null) {
+    const t = String(opts.title).trim();
+    if (t) item.title = t; else { toast('标题不能为空'); return false; }
+  }
+  if (opts.pageStart != null || opts.pageEnd != null) {
+    const lo = opts.pageStart != null ? Math.max(1, Math.min(max, Number(opts.pageStart) || 1)) : item.pageStart;
+    const hi = opts.pageEnd != null ? Math.max(1, Math.min(max, Number(opts.pageEnd) || max)) : item.pageEnd;
+    item.pageStart = Math.min(lo, hi);
+    item.pageEnd = Math.max(lo, hi);
+  }
+  if (opts.scheduledAt != null) item.scheduledAt = Number(opts.scheduledAt) || item.scheduledAt;
+  if (opts.note != null) item.note = String(opts.note).trim();
+  saveDb(); render();
+  toast('已更新课件发放');
+  return true;
+}
+
+function deleteDeckRelease(id) {
+  const list = currentDeckReleases();
+  const idx = list.findIndex(r => r.id === id);
+  if (idx < 0) return;
+  list.splice(idx, 1);
+  saveDb(); render();
+  toast('已删除课件发放');
+}
+
 /* ---------------- 扫码加入班级 ---------------- */
 
 let scanStream = null;
@@ -8814,7 +8890,11 @@ function openPublishModal(qid, mode) {
     qid,
     mode,
     customQuestions: [],
-    builderType: 'single'
+    builderType: 'single',
+    wholeOn: true,
+    perOn: false,
+    duration: 10,
+    qDuration: 60
   };
   render();
 }
@@ -11013,6 +11093,7 @@ function shellView(pageKey, content) {
     ${mindmapModal()}
     ${tutorDrawer()}
     ${slideDeckModal()}
+    ${deckReleaseModal()}
   </div>`;
 }
 
@@ -11535,11 +11616,11 @@ function publishModal() {
       ? '可发布已有题目，也可现场新建选择题 / 判断题 / 填空题 / 大题；限时方式自由组合'
       : '可发布已有题目，也可现场新建题目；设置截止时间后到期无法提交');
 
-  /* 字段默认值 */
-  const wholeOn = isEdit ? !!assignment.duration : mode === 'quiz';
-  const perOn = isEdit ? !!assignment.qDuration : false;
-  const durVal = isEdit ? (assignment.duration || 10) : 10;
-  const qDurVal = isEdit ? (assignment.qDuration || 60) : 60;
+  /* 字段默认值（新发布时读草稿，避免新增题目/切换题型后重置限时设置） */
+  const wholeOn = isEdit ? !!assignment.duration : draft.wholeOn !== false;
+  const perOn = isEdit ? !!assignment.qDuration : !!draft.perOn;
+  const durVal = isEdit ? (assignment.duration || 10) : (draft.duration != null ? draft.duration : 10);
+  const qDurVal = isEdit ? (assignment.qDuration || 60) : (draft.qDuration != null ? draft.qDuration : 60);
 
   const defaultDue = Date.now() + 3 * 24 * 3600 * 1000;
   const dueVal = isEdit
@@ -16117,6 +16198,7 @@ document.addEventListener('click', event => {
       if (input) input.value = target.dataset.min;
       const on = document.getElementById('publish-whole-on');
       if (on) on.checked = true;
+      if (ui.publishDraft) { ui.publishDraft.wholeOn = true; ui.publishDraft.duration = target.dataset.min; }
       break;
     }
 
@@ -16125,6 +16207,7 @@ document.addEventListener('click', event => {
       if (input) input.value = target.dataset.sec;
       const on = document.getElementById('publish-per-on');
       if (on) on.checked = true;
+      if (ui.publishDraft) { ui.publishDraft.perOn = true; ui.publishDraft.qDuration = target.dataset.sec; }
       break;
     }
 
@@ -16248,28 +16331,40 @@ document.addEventListener('click', event => {
     /* 幻灯片原图浏览 */
     case 'slide-deck-content':
       break;
-    case 'open-slide-deck':
-      ui.slideDeck = { id: target.dataset.id || db.courseId, page: Number(target.dataset.page) || 1 };
+    case 'open-slide-deck': {
+      const ds = target.dataset;
+      const pageStart = ds.pageStart ? Number(ds.pageStart) : undefined;
+      const pageEnd = ds.pageEnd ? Number(ds.pageEnd) : undefined;
+      ui.slideDeck = {
+        id: ds.id || db.courseId,
+        page: pageStart || Number(ds.page) || 1,
+        pageStart, pageEnd,
+        title: ds.title || undefined
+      };
       render();
       break;
+    }
     case 'close-slide-deck':
       ui.slideDeck = null;
       render();
       break;
     case 'slide-deck-page': {
-      if (ui.slideDeck) { ui.slideDeck.page = Number(target.dataset.page) || 1; render(); }
+      if (ui.slideDeck) {
+        const b = slideDeckBounds() || { lo: 1, hi: 1 };
+        ui.slideDeck.page = Math.max(b.lo, Math.min(b.hi, Number(target.dataset.page) || b.lo));
+        render();
+      }
       break;
     }
     case 'slide-deck-prev': {
-      if (ui.slideDeck) { ui.slideDeck.page = Math.max(1, (ui.slideDeck.page || 1) - 1); render(); }
+      if (ui.slideDeck) {
+        const b = slideDeckBounds(); if (b) { ui.slideDeck.page = Math.max(b.lo, (ui.slideDeck.page || b.lo) - 1); render(); }
+      }
       break;
     }
     case 'slide-deck-next': {
       if (ui.slideDeck) {
-        const d = SLIDE_DECKS[ui.slideDeck.id];
-        const t = d ? d.count : 1;
-        ui.slideDeck.page = Math.min(t, (ui.slideDeck.page || 1) + 1);
-        render();
+        const b = slideDeckBounds(); if (b) { ui.slideDeck.page = Math.min(b.hi, (ui.slideDeck.page || b.lo) + 1); render(); }
       }
       break;
     }
@@ -16480,6 +16575,8 @@ document.addEventListener('click', event => {
 /* 主观题输入：保存但不重绘，避免丢失焦点 */
 document.addEventListener('input', event => {
   const el = event.target;
+  if (ui.publishDraft && el.id === 'publish-duration') ui.publishDraft.duration = el.value;
+  if (ui.publishDraft && el.id === 'publish-qduration') ui.publishDraft.qDuration = el.value;
   if (el.dataset && el.dataset.act === 'redo-short' && el.dataset.id) {
     setRedoShort(el.dataset.id, el.value);
   }
@@ -16514,6 +16611,11 @@ document.addEventListener('input', event => {
 /* 照片作答：文件选择后压缩入库，不重绘以保留输入焦点 */
 document.addEventListener('change', event => {
   const el = event.target;
+  if (ui.publishDraft && (el.id === 'publish-whole-on' || el.id === 'publish-per-on')) {
+    if (el.id === 'publish-whole-on') ui.publishDraft.wholeOn = el.checked;
+    else ui.publishDraft.perOn = el.checked;
+    return;
+  }
   if (el.id === 'practice-count') {
     const v = Math.max(1, Math.min(10, Number(el.value) || 5));
     ui.practiceCount = v;

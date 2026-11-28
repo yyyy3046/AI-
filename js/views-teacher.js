@@ -31,7 +31,7 @@ function studioView() {
             <span>${questionTypeLabel(q)}</span>
             <span>·</span><span>${q.score} 分</span>
             <span>·</span><span>${esc(point?.title || '')}</span>
-            <span>·</span><span>第 ${point?.page} 页</span>
+            <span>·</span><span>${point ? `第 ${point.page} 页` : '课堂新建'}</span>
             ${used ? `<span class="badge brand">已用于${used.mode === 'quiz' ? '课堂问答' : '课后作业'}</span>` : '<span class="badge warning">未发布</span>'}
           </div>
         </div>
@@ -118,6 +118,19 @@ function studioView() {
             </div>
           </div>`).join('') || '<div class="empty">暂无任务</div>'}
         <a class="btn btn-block" style="margin-top:14px" href="#/teacher/analytics">查看学情看板</a>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <div class="card-head">
+        <div>
+          <h2>课件发放</h2>
+          <div class="sub">按日期把课件拆成多次发放，到点自动对学生可见，历史可查</div>
+        </div>
+        <button class="btn btn-sm btn-primary" data-act="open-deck-release-modal">＋ 新增发放</button>
+      </div>
+      <div class="card-body">
+        ${deckReleaseManageListHtml()}
       </div>
     </div>
   </div>
@@ -647,7 +660,7 @@ function liveView() {
               <span>${total} 人作答</span><span>·</span>
               <span>答对 ${correct} 人</span><span>·</span>
               <span>正确答案 ${letter}</span><span>·</span>
-              <span>课件第 ${P(q.knowledgeId)?.page} 页</span>${withPhoto ? `<span>·</span><span>📷 附照片 ${withPhoto} 人</span>` : ''}
+              <span>${P(q.knowledgeId) ? `课件第 ${P(q.knowledgeId).page} 页` : '课堂新建'}</span>${withPhoto ? `<span>·</span><span>📷 附照片 ${withPhoto} 人</span>` : ''}
             </div>
           </div>
           <div class="live-rate ${rate >= 60 ? 'ok' : 'low'}"><b>${rate}%</b><small>正答率</small></div>

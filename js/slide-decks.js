@@ -40,27 +40,38 @@ function slideImgSrc(deck, page) {
   return `${deck.dir}/slide_${String(n).padStart(2, '0')}.png`;
 }
 
+/** 当前幻灯片浏览的有效页码上下界（支持发放范围限定） */
+function slideDeckBounds() {
+  if (typeof ui === 'undefined' || !ui || !ui.slideDeck) return null;
+  const deck = SLIDE_DECKS[ui.slideDeck.id];
+  if (!deck) return null;
+  const total = deck.count;
+  const a = Math.max(1, Number(ui.slideDeck.pageStart) || 1);
+  const b = Math.min(total, Number(ui.slideDeck.pageEnd) || total);
+  return { total, lo: Math.min(a, b), hi: Math.max(a, b) };
+}
+
 /* 键盘控制：← → 翻页、Esc 关闭、空格下一页 */
 document.addEventListener('keydown', e => {
   if (typeof ui === 'undefined' || !ui || !ui.slideDeck) return;
   const tag = (e.target && e.target.tagName) || '';
   if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-  const deck = SLIDE_DECKS[ui.slideDeck.id];
-  if (!deck) return;
+  const b = slideDeckBounds();
+  if (!b) return;
   if (e.key === 'Escape') {
     ui.slideDeck = null;
     render();
   } else if (e.key === 'ArrowRight' || e.key === ' ') {
     e.preventDefault();
-    ui.slideDeck.page = Math.min(deck.count, (ui.slideDeck.page || 1) + 1);
+    ui.slideDeck.page = Math.min(b.hi, (ui.slideDeck.page || b.lo) + 1);
     render();
   } else if (e.key === 'ArrowLeft') {
     e.preventDefault();
-    ui.slideDeck.page = Math.max(1, (ui.slideDeck.page || 1) - 1);
+    ui.slideDeck.page = Math.max(b.lo, (ui.slideDeck.page || b.lo) - 1);
     render();
   } else if (e.key === 'Home') {
-    ui.slideDeck.page = 1; render();
+    ui.slideDeck.page = b.lo; render();
   } else if (e.key === 'End') {
-    ui.slideDeck.page = deck.count; render();
+    ui.slideDeck.page = b.hi; render();
   }
 });

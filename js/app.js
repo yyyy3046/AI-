@@ -41,6 +41,7 @@ function quizWatchdogTick() {
       if (!a || a.mode !== 'quiz' || (!a.duration && !a.qDuration)) continue;
       if (!(db.quizStart && db.quizStart[a.id])) continue;
       if (mySubmission(a.id)) continue;
+      if (a.qDuration && advanceQuizQuestions(a)) saveDb();
       const r = quizRemaining(a);
       const wholeOver = r !== null && r <= 0;
       const allLocked = quizAllQuestionsLocked(a);
@@ -542,6 +543,7 @@ document.addEventListener('click', event => {
       if (input) input.value = target.dataset.min;
       const on = document.getElementById('publish-whole-on');
       if (on) on.checked = true;
+      if (ui.publishDraft) { ui.publishDraft.wholeOn = true; ui.publishDraft.duration = target.dataset.min; }
       break;
     }
 
@@ -550,6 +552,7 @@ document.addEventListener('click', event => {
       if (input) input.value = target.dataset.sec;
       const on = document.getElementById('publish-per-on');
       if (on) on.checked = true;
+      if (ui.publishDraft) { ui.publishDraft.perOn = true; ui.publishDraft.qDuration = target.dataset.sec; }
       break;
     }
 
@@ -673,28 +676,40 @@ document.addEventListener('click', event => {
     /* 幻灯片原图浏览 */
     case 'slide-deck-content':
       break;
-    case 'open-slide-deck':
-      ui.slideDeck = { id: target.dataset.id || db.courseId, page: Number(target.dataset.page) || 1 };
+    case 'open-slide-deck': {
+      const ds = target.dataset;
+      const pageStart = ds.pageStart ? Number(ds.pageStart) : undefined;
+      const pageEnd = ds.pageEnd ? Number(ds.pageEnd) : undefined;
+      ui.slideDeck = {
+        id: ds.id || db.courseId,
+        page: pageStart || Number(ds.page) || 1,
+        pageStart, pageEnd,
+        title: ds.title || undefined
+      };
       render();
       break;
+    }
     case 'close-slide-deck':
       ui.slideDeck = null;
       render();
       break;
     case 'slide-deck-page': {
-      if (ui.slideDeck) { ui.slideDeck.page = Number(target.dataset.page) || 1; render(); }
+      if (ui.slideDeck) {
+        const b = slideDeckBounds() || { lo: 1, hi: 1 };
+        ui.slideDeck.page = Math.max(b.lo, Math.min(b.hi, Number(target.dataset.page) || b.lo));
+        render();
+      }
       break;
     }
     case 'slide-deck-prev': {
-      if (ui.slideDeck) { ui.slideDeck.page = Math.max(1, (ui.slideDeck.page || 1) - 1); render(); }
+      if (ui.slideDeck) {
+        const b = slideDeckBounds(); if (b) { ui.slideDeck.page = Math.max(b.lo, (ui.slideDeck.page || b.lo) - 1); render(); }
+      }
       break;
     }
     case 'slide-deck-next': {
       if (ui.slideDeck) {
-        const d = SLIDE_DECKS[ui.slideDeck.id];
-        const t = d ? d.count : 1;
-        ui.slideDeck.page = Math.min(t, (ui.slideDeck.page || 1) + 1);
-        render();
+        const b = slideDeckBounds(); if (b) { ui.slideDeck.page = Math.min(b.hi, (ui.slideDeck.page || b.lo) + 1); render(); }
       }
       break;
     }
@@ -905,6 +920,8 @@ document.addEventListener('click', event => {
 /* 主观题输入：保存但不重绘，避免丢失焦点 */
 document.addEventListener('input', event => {
   const el = event.target;
+  if (ui.publishDraft && el.id === 'publish-duration') ui.publishDraft.duration = el.value;
+  if (ui.publishDraft && el.id === 'publish-qduration') ui.publishDraft.qDuration = el.value;
   if (el.dataset && el.dataset.act === 'redo-short' && el.dataset.id) {
     setRedoShort(el.dataset.id, el.value);
   }
@@ -939,6 +956,11 @@ document.addEventListener('input', event => {
 /* 照片作答：文件选择后压缩入库，不重绘以保留输入焦点 */
 document.addEventListener('change', event => {
   const el = event.target;
+  if (ui.publishDraft && (el.id === 'publish-whole-on' || el.id === 'publish-per-on')) {
+    if (el.id === 'publish-whole-on') ui.publishDraft.wholeOn = el.checked;
+    else ui.publishDraft.perOn = el.checked;
+    return;
+  }
   if (el.id === 'practice-count') {
     const v = Math.max(1, Math.min(10, Number(el.value) || 5));
     ui.practiceCount = v;

@@ -1405,8 +1405,8 @@ function playerView(assignmentId) {
     const value = ui.draft[qid];
     const locked = quizQuestionLocked(assignment, qid);
     const qLeft = quizQuestionRemaining(assignment, qid);
-    const timerHtml = (assignment.mode === 'quiz' && assignment.qDuration && qLeft !== null)
-      ? `<span class="quiz-timer ${qLeft <= 15 ? 'urgent' : ''}" data-qleft="${qid}">⏱ <span class="qt-text">${formatClock(qLeft)}</span></span>`
+    const timerHtml = (assignment.mode === 'quiz' && assignment.qDuration)
+      ? `<span class="quiz-timer ${qLeft !== null && qLeft <= 15 ? 'urgent' : ''}" data-qleft="${qid}">⏱ <span class="qt-text">${qLeft === null ? '待开始' : formatClock(qLeft)}</span></span>`
       : '';
 
     let answerHtml = '';
@@ -1521,7 +1521,7 @@ function resultView(assignment, sub) {
         <div class="review-card ai">
           <div class="review-head"><b>🤖 AI 初评</b><span class="badge ai">${review.score} 分</span>${review.usedLLM ? '<span class="badge" style="margin-left:6px;background:#eef2ff;color:#4f46e5">AI 生成 · 仅供参考</span>' : ''}${review.usedVision ? '<span class="badge" style="margin-left:6px;background:#fff7ed;color:#c2410c">已识别手写照片</span>' : ''}</div>
           <div class="review-text">${esc(review.comment).replace(/\n/g, '<br>')}</div>
-          <button class="btn btn-sm btn-ghost" style="margin-top:8px" data-act="open-point" data-id="${q.knowledgeId}">📖 查看课件第 ${P(q.knowledgeId)?.page} 页原文</button>
+          ${P(q.knowledgeId) ? `<button class="btn btn-sm btn-ghost" style="margin-top:8px" data-act="open-point" data-id="${q.knowledgeId}">📖 查看课件第 ${P(q.knowledgeId).page} 页原文</button>` : ''}
         </div>
         ${latexReviewHtml(review)}` : ''}
 
@@ -1589,7 +1589,7 @@ function answerAndStepsHtml(q) {
 
   return `
   <div class="review-card">
-    <div class="review-head"><b>✅ 标准答案</b><span class="badge outline">课件第 ${point.page} 页</span></div>
+    <div class="review-head"><b>✅ 标准答案</b><span class="badge outline">${point ? `课件第 ${point.page} 页` : '课堂新建题目'}</span></div>
     <div class="review-text">${standard}</div>
   </div>
   <div class="review-card ai">

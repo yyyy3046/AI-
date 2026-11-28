@@ -772,6 +772,71 @@ function submitJoinForm() {
   toast(`已加入 ${myClass() ? myClass().name : '班级'}`, 2600);
 }
 
+/* ---------------- 课件发放 ---------------- */
+
+function currentDeckReleases() {
+  if (!Array.isArray(db.deckReleases)) db.deckReleases = [];
+  return db.deckReleases;
+}
+
+function createDeckRelease(opts) {
+  const deck = slideDeckOf(db.courseId);
+  if (!deck) { toast('当前课程暂无课件图集'); return false; }
+  const title = String(opts.title || '').trim();
+  if (!title) { toast('请填写课件标题'); return false; }
+  const lo = Math.max(1, Math.min(deck.count, Number(opts.pageStart) || 1));
+  const hi = Math.max(1, Math.min(deck.count, Number(opts.pageEnd) || deck.count));
+  const pageStart = Math.min(lo, hi), pageEnd = Math.max(lo, hi);
+  const scheduledAt = Number(opts.scheduledAt) || Date.now();
+  const list = currentDeckReleases();
+  list.unshift({
+    id: `${db.courseId}-rel-${Date.now()}`,
+    courseId: db.courseId,
+    deckId: db.courseId,
+    title,
+    pageStart,
+    pageEnd,
+    scheduledAt,
+    createdAt: Date.now(),
+    note: String(opts.note || '').trim()
+  });
+  saveDb(); render();
+  toast('课件发放已创建');
+  return true;
+}
+
+function updateDeckRelease(id, opts) {
+  const list = currentDeckReleases();
+  const item = list.find(r => r.id === id);
+  if (!item) { toast('记录不存在'); return false; }
+  const deck = SLIDE_DECKS[item.deckId] || slideDeckOf(db.courseId);
+  const max = deck ? deck.count : (item.pageEnd || 1);
+  if (opts.title != null) {
+    const t = String(opts.title).trim();
+    if (t) item.title = t; else { toast('标题不能为空'); return false; }
+  }
+  if (opts.pageStart != null || opts.pageEnd != null) {
+    const lo = opts.pageStart != null ? Math.max(1, Math.min(max, Number(opts.pageStart) || 1)) : item.pageStart;
+    const hi = opts.pageEnd != null ? Math.max(1, Math.min(max, Number(opts.pageEnd) || max)) : item.pageEnd;
+    item.pageStart = Math.min(lo, hi);
+    item.pageEnd = Math.max(lo, hi);
+  }
+  if (opts.scheduledAt != null) item.scheduledAt = Number(opts.scheduledAt) || item.scheduledAt;
+  if (opts.note != null) item.note = String(opts.note).trim();
+  saveDb(); render();
+  toast('已更新课件发放');
+  return true;
+}
+
+function deleteDeckRelease(id) {
+  const list = currentDeckReleases();
+  const idx = list.findIndex(r => r.id === id);
+  if (idx < 0) return;
+  list.splice(idx, 1);
+  saveDb(); render();
+  toast('已删除课件发放');
+}
+
 /* ---------------- 扫码加入班级 ---------------- */
 
 let scanStream = null;
@@ -1224,7 +1289,11 @@ function openPublishModal(qid, mode) {
     qid,
     mode,
     customQuestions: [],
-    builderType: 'single'
+    builderType: 'single',
+    wholeOn: true,
+    perOn: false,
+    duration: 10,
+    qDuration: 60
   };
   render();
 }
@@ -2037,28 +2106,48 @@ function ensureAssignmentDraft(assignmentId) {
     if (q && q.type === 'short' && ui.draft[qid] === undefined) ui.draft[qid] = '';
   });
   ui.draftAssignmentId = assignmentId;
-  if (a.mode === 'quiz' && (a.duration || a.qDuration) && !mySubmission(assignmentId)) {
+  const isTimed = (a.mode === 'quiz' && (a.duration || a.qDuration)) || (a.mode === 'exam' && a.duration);
+  if (isTimed && !mySubmission(assignmentId)) {
     if (!db.quizStart) db.quizStart = {};
     if (!db.quizStart[assignmentId]) { db.quizStart[assignmentId] = Date.now(); saveDb(); }
-    if (a.qDuration) {
+    if (a.mode === 'quiz' && a.qDuration) {
       if (!db.quizQStart) db.quizQStart = {};
       if (!db.quizQStart[assignmentId]) {
-        const ts = Date.now();
         db.quizQStart[assignmentId] = {};
-        a.questionIds.forEach(qid => { db.quizQStart[assignmentId][qid] = ts; });
+        const first = a.questionIds[0];
+        if (first) db.quizQStart[assignmentId][first] = Date.now();
         saveDb();
       }
     }
   }
 }
 
+function startQuizQuestionFor(a, qid) {
+  if (!a || a.mode !== 'quiz' || !a.qDuration) return;
+  if (quizQuestionLocked(a, qid)) return;
+  if (startQuizQuestion(a, qid)) saveDb();
+}
+
+/** 答完当前题后，立即启动下一道未开始题目的计时 */
+function startNextQuizQuestion(afterQid) {
+  const a = ui.draftAssignmentId ? A(ui.draftAssignmentId) : null;
+  if (!a || a.mode !== 'quiz' || !a.qDuration) return;
+  const idx = a.questionIds.indexOf(afterQid);
+  if (idx < 0) return;
+  const map = quizQStartMap(a.id);
+  const next = a.questionIds.slice(idx + 1).find(qid => qid && !map[qid]);
+  if (next) { map[next] = Date.now(); saveDb(); }
+}
+
 function selectOption(qid, index) {
   const a = ui.draftAssignmentId ? A(ui.draftAssignmentId) : null;
   if (a && quizQuestionLocked(a, qid)) { toast('本题已超时锁定'); return; }
+  if (a) startQuizQuestionFor(a, qid);
   const cur = ui.draft[qid];
   ui.draft[qid] = (cur && typeof cur === 'object')
     ? { text: String(index), images: cur.images || [] }
     : { text: String(index), images: [] };
+  startNextQuizQuestion(qid);
   schedulePersistQuizDraft();
   render();
 }
@@ -2066,16 +2155,20 @@ function selectOption(qid, index) {
 function setShortAnswer(qid, value) {
   const a = ui.draftAssignmentId ? A(ui.draftAssignmentId) : null;
   if (a && quizQuestionLocked(a, qid)) return;
+  if (a) startQuizQuestionFor(a, qid);
   const cur = ui.draft[qid];
   ui.draft[qid] = (cur && typeof cur === 'object') ? { text: value, images: cur.images || [] } : { text: value, images: [] };
+  startNextQuizQuestion(qid);
   schedulePersistQuizDraft();
 }
 
 function setFillAnswer(qid, value) {
   const a = ui.draftAssignmentId ? A(ui.draftAssignmentId) : null;
   if (a && quizQuestionLocked(a, qid)) return;
+  if (a) startQuizQuestionFor(a, qid);
   const cur = ui.draft[qid];
   ui.draft[qid] = (cur && typeof cur === 'object') ? { text: value, images: cur.images || [] } : { text: value, images: [] };
+  startNextQuizQuestion(qid);
   schedulePersistQuizDraft();
 }
 
@@ -2142,6 +2235,7 @@ async function handleAnswerFiles(fileList, kind, qid) {
   if (kind === 'draft') {
     const a = ui.draftAssignmentId ? A(ui.draftAssignmentId) : null;
     if (a && quizQuestionLocked(a, qid)) { toast('本题已超时锁定'); return; }
+    if (a) startQuizQuestionFor(a, qid);
   }
   const ref = answerStateRef(kind, qid);
   if (!ref) return;
@@ -2153,7 +2247,7 @@ async function handleAnswerFiles(fileList, kind, qid) {
     try { ref.images.push(await compressImageFile(f)); }
     catch (e) { toast('图片读取失败，请重试'); }
   }
-  if (kind === 'draft') persistQuizDraftNow();
+  if (kind === 'draft') { persistQuizDraftNow(); startNextQuizQuestion(qid); }
   render();
 }
 
@@ -2463,11 +2557,13 @@ function normalizeAiQuestion(raw, idx, courseId, pointId, difficulty) {
   return q;
 }
 
-async function generateAiQuestions(courseId, pointId, difficulty, count) {
+async function generateAiQuestions(courseId, pointId, difficulty, count, focusPointIds) {
   if (!llmReady()) return { ok: false, reason: 'not-configured' };
   const n = Math.max(1, Math.min(5, Number(count) || 3));
   const course = db.courses[courseId] && db.courses[courseId].course;
-  const point = pointId ? P(pointId) : null;
+  const focusIds = Array.isArray(focusPointIds) ? focusPointIds.filter(Boolean) : [];
+  const focusPointId = pointId || (focusIds.length ? focusIds[Math.floor(Math.random() * focusIds.length)] : '');
+  const point = focusPointId ? P(focusPointId) : null;
   const diff = difficulty || '基础';
   const system = `你是高校「${course && course.name ? course.name : ''}」课程的命题专家。请严格只输出一个 JSON 数组，不要输出任何解释、代码块标记或多余文字。数组每个元素结构如下：
 {"type":"single 或 short","stem":"题干文本","options":["选项A","选项B","选项C","选项D"],"answer":单选填正确选项的索引整数(从0开始)，简答填标准答案要点字符串,"score":单选5或简答10,"keywords":["得分关键词1","得分关键词2"],"reference":"简答题的标准答案与要点，单选填空字符串"}`;
@@ -2594,9 +2690,14 @@ function exitPractice() {
 function startAssignment(id) {
   const assignment = A(id);
   if (!assignment) return;
-  if (isExpired(assignment) && !mySubmission(id)) {
-    toast('本次作业已截止，无法开始作答');
-    return;
+  if (!mySubmission(id)) {
+    if (isExpired(assignment)) { toast('本次作业已截止，无法开始作答'); return; }
+    if (assignment.mode === 'exam' && !examCanEnter(assignment)) {
+      const s = examStatus(assignment);
+      if (s === 'scheduled') toast(`未到考试发放时间（${formatDue(assignment.openAt)}），请稍后再试`);
+      else if (s === 'closed') toast('考试已结束，无法作答');
+      return;
+    }
   }
   /* 课堂问答：首次开始时记录起始时刻，刷新不重置，到点自动交卷 */
   ensureAssignmentDraft(id);
@@ -2613,8 +2714,9 @@ async function submitAssignment(assignmentId, opts) {
   if (!assignment) return;
   const auto = !!(opts && opts.auto);
 
-  if (isExpired(assignment)) {
-    toast('本次作业已截止，无法提交');
+  if (!auto && isAssignmentLockedForSubmit(assignment)) {
+    if (assignment.mode === 'exam') toast('考试已到收卷时间，无法提交');
+    else toast('本次作业已截止，无法提交');
     return;
   }
   if (submitLocks[assignmentId]) return;

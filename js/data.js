@@ -6,7 +6,7 @@
 const STORAGE_KEY = 'zhike-ai-demo:v13';
 /* 课程内容（教材/知识点/题目）的版本号：更新 SUBJECTS 数据后递增此值，
    loadDb 会检测到变化并自动刷新本地缓存的课程内容，同时保留学生答题进度与错题。 */
-const SEED_VERSION = '2026-11-29-live-class-sessions';
+const SEED_VERSION = '2026-11-29-deck-releases';
 const SUBJECT_ORDER = ['math', 'physics'];
 const SUBJECTS = window.SUBJECTS;
 
@@ -61,6 +61,35 @@ function useCourse(target, courseId) {
   target.examPapers = course.examPapers;
   target.textbook = course.textbook;
   target.distributed = course.distributed;
+  target.deckReleases = course.deckReleases;
+}
+
+/** 生成课件发放演示数据：历史已发放、今日已发放、明日未发放各一条，日期相对当前动态计算 */
+function buildDeckReleases(courseId) {
+  const now = Date.now();
+  const DAY = 24 * 3600 * 1000;
+  const deck = (typeof SLIDE_DECKS !== 'undefined' && SLIDE_DECKS[courseId]) ? SLIDE_DECKS[courseId] : null;
+  const max = deck ? deck.count : 16;
+  const half = Math.max(1, Math.floor(max / 2));
+  const titles = courseId === 'physics'
+    ? ['第1讲 静电场的基本概念', '第2讲 高斯定理与电势', '第3讲 静电场中的导体']
+    : ['第1讲 极限与连续（上）', '第2讲 极限与连续（下）', '第3讲 导数与微分'];
+  const raw = [
+    { title: titles[0], pageStart: 1, pageEnd: half, scheduledAt: now - 3 * DAY, note: '已讲评' },
+    { title: titles[1], pageStart: half + 1, pageEnd: max, scheduledAt: now - 2 * 3600 * 1000, note: '今天上课用' },
+    { title: titles[2], pageStart: 1, pageEnd: max, scheduledAt: now + 1 * DAY, note: '明天提前发放' }
+  ];
+  return raw.map((r, i) => ({
+    id: `${courseId}-rel-${i + 1}`,
+    courseId,
+    deckId: courseId,
+    title: r.title,
+    pageStart: r.pageStart,
+    pageEnd: r.pageEnd,
+    scheduledAt: r.scheduledAt,
+    createdAt: r.scheduledAt - 3600 * 1000,
+    note: r.note
+  }));
 }
 
 /** 生成一份已由 AI 批注过的整卷 */
@@ -259,7 +288,8 @@ function buildSeed() {  const seed = {
         exerciseIds: textbook.exercises.slice(0, 2).map(e => e.id),
         distributedAt: '11-28 17:10',
         dueAt: Date.now() + 2 * 24 * 3600 * 1000
-      }]
+      }],
+      deckReleases: buildDeckReleases(id)
     };
     /* 课后作业默认 3 天后截止；课堂问答默认限时 10 分钟 */
     seed.courses[id].assignments.forEach(a => {

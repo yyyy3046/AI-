@@ -66,7 +66,11 @@ const ui = {
   /* 发布/修改任务时间弹窗：新建 { qid, mode }，编辑 { assignmentId } */
   publishDraft: null,
   /* 教材习题下发的截止时间（时间戳），null 表示用默认 3 天 */
-  exDueAt: null
+  exDueAt: null,
+  /* 课件发放记录弹窗：新建 {} ，编辑 { id } */
+  deckReleaseDraft: null,
+  /* 考试组卷面板：null=关闭；打开时 { questionIds, pendingOcr, title, openAt, closeAt, duration, pointFilter, generating, ocrBusy } */
+  examBuilder: null
 };
 
 function loadDb() {
@@ -90,8 +94,14 @@ function loadDb() {
           });
           /* 兼容旧数据：缺少真题库或限时字段时补默认值 */
           if (!Array.isArray(data.examQuestions)) data.examQuestions = [];
+          if (!Array.isArray(data.deckReleases)) data.deckReleases = [];
           (data.assignments || []).forEach(a => {
             if (a.mode === 'quiz' && !a.duration) a.duration = 10;
+            if (a.mode === 'exam') {
+              if (a.openAt === undefined) a.openAt = null;
+              if (a.closeAt === undefined) a.closeAt = null;
+              if (a.duration === undefined) a.duration = null;
+            }
           });
         });
         /* 课程内容版本检测：SUBJECTS 数据更新后，自动刷新本地缓存的课程内容，
@@ -161,6 +171,7 @@ function resetDb() {
   ui.courseDraftCode = '';
   ui.publishDraft = null;
   ui.exDueAt = null;
+  ui.deckReleaseDraft = null;
   ui.exRecommendReason = '';
   ui.practiceItem = null;
   ui.learnTab = 'map';
@@ -233,6 +244,44 @@ function totalScore(ids) {
 
 function isExpired(assignment) {
   return assignment.mode === 'homework' && !!assignment.dueAt && Date.now() > assignment.dueAt;
+}
+
+/** 提交门槛：作业已截止 / 考试已到收卷时间 → 不可再提交（auto 收卷除外，由调用方放行） */
+function isAssignmentLockedForSubmit(assignment) {
+  if (!assignment) return false;
+  if (isExpired(assignment)) return true;
+  if (assignment.mode === 'exam') return isExamClosed(assignment);
+  return false;
+}
+
+/* ---------------- 考试（章节小测）状态 ---------------- */
+
+function examStatus(a) {
+  if (!a || a.mode !== 'exam') return '';
+  const now = Date.now();
+  if (a.openAt && now < a.openAt) return 'scheduled';
+  if (a.closeAt && now >= a.closeAt) return 'closed';
+  return 'open';
+}
+function examCanEnter(a) {
+  return examStatus(a) === 'open';
+}
+function isExamClosed(a) {
+  return !!a && a.mode === 'exam' && !!a.closeAt && Date.now() >= a.closeAt;
+}
+/** 考试做题时长剩余秒数；未开始 / 无时长返回 null */
+function examRemaining(a) {
+  if (!a || a.mode !== 'exam' || !a.duration) return null;
+  const startedAt = db.quizStart && db.quizStart[a.id];
+  if (!startedAt) return null;
+  return Math.round(a.duration * 60 - (Date.now() - startedAt) / 1000);
+}
+/** 整场限时剩余秒数（quiz / exam 统一入口） */
+function wholeDurationRemaining(a) {
+  if (!a) return null;
+  if (a.mode === 'quiz') return quizRemaining(a);
+  if (a.mode === 'exam') return examRemaining(a);
+  return null;
 }
 
 function formatDue(ts) {
@@ -350,6 +399,30 @@ function quizQuestionLocked(assignment, qid) {
 function quizAllQuestionsLocked(assignment) {
   if (!assignment || !assignment.qDuration || !assignment.questionIds.length) return false;
   return assignment.questionIds.every(qid => quizQuestionLocked(assignment, qid));
+}
+
+/** 启动某题的计时（首次进入 / 首次作答时调用），已启动返回 false */
+function startQuizQuestion(assignment, qid) {
+  if (!assignment || assignment.mode !== 'quiz' || !assignment.qDuration) return false;
+  const map = quizQStartMap(assignment.id);
+  if (map[qid]) return false;
+  map[qid] = Date.now();
+  return true;
+}
+
+/** 顺序推进：前面的题都锁定后，自动启动下一道未开始的题 */
+function advanceQuizQuestions(assignment) {
+  if (!assignment || assignment.mode !== 'quiz' || !assignment.qDuration) return false;
+  const map = quizQStartMap(assignment.id);
+  for (let i = 0; i < assignment.questionIds.length; i++) {
+    const qid = assignment.questionIds[i];
+    if (map[qid]) continue;
+    const canStart = assignment.questionIds.slice(0, i).every(pid => map[pid] && quizQuestionLocked(assignment, pid));
+    if (!canStart) return false;
+    map[qid] = Date.now();
+    return true;
+  }
+  return false;
 }
 
 /* 从课程真题库按知识点 / 难度过滤并随机抽样 */
@@ -611,7 +684,10 @@ const mockAi = {
   /** 分级提示，每一级都标注课件页码 */
   hint(question, level) {
     const point = P(question.knowledgeId);
-    const base = question.hints[Math.min(level, question.hints.length - 1)];
+    const hints = question.hints && question.hints.length
+      ? question.hints
+      : ['先回到题干条件，圈出已知量与待求量，再尝试写出相关公式。'];
+    const base = hints[Math.min(level, hints.length - 1)];
     return `${base}\n${citePoint(point)}`;
   },
 
@@ -620,9 +696,13 @@ const mockAi = {
     const point = P(question.knowledgeId);
     const cite = citePoint(point, true);
     const t = (text || '').trim();
+    if (!point) {
+      return `${t ? `关于你的问题「${t}」：` : '可以再具体一点描述卡住的地方。'}这道题是课堂新建题目，暂无课件页码。建议先圈出已知条件，再对照教师给出的参考答案逐步核对。`;
+    }
     if (!t) return `可以再具体一点描述卡住的地方，我会结合课件第 ${point.page} 页帮你拆解。`;
+    const hints = question.hints && question.hints.length ? question.hints : ['先回到题干条件，写出相关公式。'];
     if (/答案|选什么|选哪个|结果/.test(t)) {
-      return `直接给答案会削弱判断力。先看这一步：${question.hints[1]}\n对照课件第 ${point.page} 页自己推一遍，再回来看结果。\n${cite}`;
+      return `直接给答案会削弱判断力。先看这一步：${hints[Math.min(1, hints.length - 1)]}\n对照课件第 ${point.page} 页自己推一遍，再回来看结果。\n${cite}`;
     }
     if (/为什么|原因|原理/.test(t)) {
       return `这个问题对应「${point.title}」。${point.summary}\n${cite}`;
@@ -630,28 +710,35 @@ const mockAi = {
     if (/公式|符号|参数|怎么算/.test(t)) {
       return `「${point.title}」的核心公式是 ${point.formulas[0]}。其中 ${point.params.map(p => `${p.sym} 表示${p.name}`).join('，')}。\n${cite}`;
     }
-    return `我按课件内容理解为：${point.summary}\n如果你问的是解题步骤，建议先完成这一步——${question.hints[0]}\n${cite}`;
+    return `我按课件内容理解为：${point.summary}\n如果你问的是解题步骤，建议先完成这一步——${hints[0]}\n${cite}`;
   },
 
   /** 课后讲题步骤：提交后展示，逐步对齐课件 */
   solutionSteps(question) {
     const point = P(question.knowledgeId);
     const formula = point && point.formulas[0] ? point.formulas[0] : '见课件原文';
-    const params = point && point.params.length
+    const params = point && point.params && point.params.length
       ? point.params.map(p => `${p.sym} 表示${p.name}`).join('，')
       : '';
-    const steps = [`定位考点：本题考「${point.title}」，对应课件第 ${point.page} 页。`];
+    const where = point ? `对应课件第 ${point.page} 页。` : '本题为课堂新建题目，暂无课件页码。';
+    const steps = [`定位考点：本题考「${point ? point.title : question.stem}」，${where}`];
 
     if (question.type === 'single') {
       steps.push(`写出依据：${formula}${params ? `，其中 ${params}` : ''}。`);
-      steps.push(`逐项判断：${question.hints[0]}`);
+      steps.push(`逐项判断：${(question.hints && question.hints[0]) || '逐项代入验证，排除错误选项。'}`);
       steps.push(`得出结论：正确选项是 ${String.fromCharCode(65 + question.answer)}（${question.options[question.answer]}）。`);
+    } else if (question.type === 'judge') {
+      steps.push(`判断结论：${(question.options && question.options.length ? question.options : JUDGE_OPTIONS)[question.answer]}。`);
+      steps.push(`判断依据：${(question.keywords || []).join('、') || '结合题干条件逐条核对。'}`);
+    } else if (question.type === 'fill') {
+      steps.push(`标准答案：${question.answer}。`);
+      steps.push('核对写法：忽略空格、大小写与全角半角差异后，与标准答案一致即可。');
     } else {
       steps.push(`写出定义与公式：${formula}。`);
-      steps.push(`组织答案要点：${(question.keywords || []).join('、') || '按课件原文分点作答'}。`);
-      steps.push(`对照原文自检：${point.excerpt}`);
+      steps.push(`组织答案要点：${(question.keywords || []).join('、') || question.reference || '按参考答案分步作答'}。`);
+      steps.push(`对照原文自检：${point ? point.excerpt : (question.reference || '按参考答案逐步核对')}`);
     }
-    return { steps, page: point.page, cite: citePoint(point) };
+    return { steps, page: point ? point.page : null, cite: citePoint(point) };
   },
 
   /** 错题诊断，附带课件原文 */
