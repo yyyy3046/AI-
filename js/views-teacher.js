@@ -369,8 +369,8 @@ function aiQuestionsView() {
     return `
     <div class="msg clickable ${active && active.id === q.id ? 'active' : ''}" data-act="open-ai-question" data-id="${q.id}">
       <div class="msg-head">
-        <span class="avatar">${esc(q.studentName.slice(0, 1))}</span>
-        <span class="msg-author">${esc(q.studentName)}</span>
+        <span class="avatar anon">匿</span>
+        <span class="msg-author">匿名同学</span>
         <span class="badge ${q.reviewed ? 'success' : 'ai'}">${q.reviewed ? '已讲评' : '待讲评'}</span>
         <span class="msg-time">${esc(q.createdAt)}</span>
       </div>
@@ -388,7 +388,7 @@ function aiQuestionsView() {
     <div class="card-head">
       <div>
         <h2>学生向 AI 的提问</h2>
-        <div class="sub">${esc(active.studentName)} · ${esc(active.createdAt)}</div>
+        <div class="sub">匿名同学 · ${esc(active.createdAt)}</div>
       </div>
       <span class="badge ${active.reviewed ? 'success' : 'ai'}">${active.reviewed ? '已讲评' : '待讲评'}</span>
     </div>
@@ -410,7 +410,7 @@ function aiQuestionsView() {
   return `
   <div class="notice">
     <span>🤖</span>
-    <div><b>这里汇总学生向 AI 助教提出的问题</b>，用于发现共性难点、安排课堂讲评。学生姓名仅教师可见，不会公开给其他同学。</div>
+    <div><b>这里汇总学生向 AI 助教提出的问题</b>，用于发现共性难点、安排课堂讲评。为保护学生隐私，提问均以匿名展示。</div>
   </div>
 
   <div class="grid-4" style="margin-bottom:16px">
