@@ -5585,7 +5585,7 @@ const ui = {
   mmScale: 1,
   editingNode: null,
   activeQuestionId: 'q1',
-  qaTab: 'private',
+  qaTab: 'summary',
   practiceTab: 'quiz',
   activeMessageId: null,
   activeSubmissionId: null,
@@ -5698,7 +5698,7 @@ function resetDb() {
   ui.mmCollapsed = {};
   ui.mmScope = 'all';
   ui.activeQuestionId = 'q1';
-  ui.qaTab = 'private';
+  ui.qaTab = 'summary';
   ui.practiceTab = 'quiz';
   ui.activeMessageId = null;
   ui.activeSubmissionId = null;
@@ -5845,6 +5845,79 @@ function quizRemaining(assignment) {
   const startedAt = db.quizStart && db.quizStart[assignment.id];
   if (!startedAt) return null;
   return Math.round(assignment.duration * 60 - (Date.now() - startedAt) / 1000);
+}
+
+/* ---------------- 题型与判分辅助 ---------------- */
+
+const JUDGE_OPTIONS = ['正确', '错误'];
+
+/** 题型统一中文标签 */
+function questionTypeLabel(q) {
+  if (!q) return '';
+  if (q.type === 'judge') return '判断题';
+  if (q.type === 'fill') return '填空题';
+  if (q.type === 'short') return '大题';
+  return '选择题';
+}
+
+/** 客观题（可自动判分）：选择 / 判断 / 填空 */
+function isObjectiveQuestion(q) {
+  return !!q && (q.type === 'single' || q.type === 'judge' || q.type === 'fill');
+}
+
+/** 填空答案归一化：去空白、转半角、忽略大小写与首尾标点 */
+function normalizeFillAnswer(v) {
+  return String(v == null ? '' : v)
+    .replace(/[\uFF01-\uFF5E]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+    .replace(/\u3000/g, '')
+    .replace(/\s+/g, '')
+    .toLowerCase()
+    .replace(/^[\s,，。.；;：:！!？?、]+|[\s,，。.；;：:！!？?、]+$/g, '');
+}
+
+/** 填空题可接受答案：支持用 ；或 | 分隔多个写法 */
+function fillAcceptedAnswers(q) {
+  const raw = typeof q.answer === 'string' ? q.answer : String(q.answer == null ? '' : q.answer);
+  return raw.split(/[；;|｜]/).map(s => normalizeFillAnswer(s)).filter(Boolean);
+}
+
+/** 学生填空题答案是否命中任一标准答案 */
+function fillAnswerCorrect(q, value) {
+  const got = normalizeFillAnswer(answerText(value));
+  if (!got) return false;
+  const accepted = fillAcceptedAnswers(q);
+  if (!accepted.length) return false;
+  return accepted.includes(got);
+}
+
+/* ---------------- 每题限时 ---------------- */
+
+function quizQStartMap(assignmentId) {
+  if (!db.quizQStart) db.quizQStart = {};
+  if (!db.quizQStart[assignmentId]) db.quizQStart[assignmentId] = {};
+  return db.quizQStart[assignmentId];
+}
+
+/** 某题剩余秒数；未开始 / 未配置返回 null */
+function quizQuestionRemaining(assignment, qid) {
+  if (!assignment || assignment.mode !== 'quiz' || !assignment.qDuration) return null;
+  const map = db.quizQStart && db.quizQStart[assignment.id];
+  const startedAt = map && map[qid];
+  if (!startedAt) return null;
+  return Math.round(assignment.qDuration - (Date.now() - startedAt) / 1000);
+}
+
+/** 该题是否已超时锁定 */
+function quizQuestionLocked(assignment, qid) {
+  if (!assignment || !assignment.qDuration) return false;
+  const r = quizQuestionRemaining(assignment, qid);
+  return r !== null && r <= 0;
+}
+
+/** 是否所有题目都已锁定（用于自动交卷） */
+function quizAllQuestionsLocked(assignment) {
+  if (!assignment || !assignment.qDuration || !assignment.questionIds.length) return false;
+  return assignment.questionIds.every(qid => quizQuestionLocked(assignment, qid));
 }
 
 /* 从课程真题库按知识点 / 难度过滤并随机抽样 */
@@ -7437,34 +7510,60 @@ function saveQuestionEditor(form) {
   toast('题目已保存');
 }
 
+/**
+ * 发布一场课堂问答 / 课后作业。
+ * 每次发布新建一场任务，避免多场课堂问答共用同一份限时。
+ * opts.customQuestions 为弹窗内现场新建的题目（尚未写入 db.questions）。
+ */
 function publishQuestion(qid, mode, opts) {
   const o = opts || {};
-  const existing = db.assignments.find(a => a.mode === mode);
-  if (existing && existing.questionIds.includes(qid)) {
-    toast(`该题已在${mode === 'quiz' ? '课堂问答' : '课后作业'}中`);
-    return;
+  const ids = [];
+  if (qid && Q(qid)) ids.push(qid);
+
+  const custom = Array.isArray(o.customQuestions) ? o.customQuestions : [];
+  const stamp = Date.now();
+  custom.forEach((raw, i) => {
+    if (!raw || !String(raw.stem || '').trim()) return;
+    const q = { ...raw, id: `cq-${stamp}-${i}` };
+    if (!q.source) q.source = '课堂新建';
+    db.questions.push(q);
+    ids.push(q.id);
+  });
+
+  if (!ids.length) {
+    toast('请至少选择或新建一道题目');
+    return false;
   }
-  if (existing) {
-    existing.questionIds.push(qid);
+
+  const duration = mode === 'quiz' && o.duration ? clampDuration(o.duration) : null;
+  const qDuration = mode === 'quiz' && o.qDuration ? clampQDuration(o.qDuration) : null;
+  const dueAt = mode === 'homework' ? (o.noDue ? null : Number(o.dueAt) || null) : null;
+
+  let note;
+  if (mode === 'quiz') {
+    const parts = [];
+    if (duration) parts.push(`整场限时 ${duration} 分钟`);
+    if (qDuration) parts.push(`每题限时 ${qDuration} 秒`);
+    note = parts.length ? parts.join(' · ') : '不限时';
   } else {
-    const duration = mode === 'quiz' ? clampDuration(o.duration) : null;
-    const dueAt = mode === 'homework' ? (o.noDue ? null : Number(o.dueAt) || null) : null;
-    db.assignments.push({
-      id: `${db.courseId}-a${db.assignments.length + 1}`,
-      mode,
-      title: mode === 'quiz' ? '课堂问答 · 新增题目' : '课后作业 · 新增题目',
-      questionIds: [qid],
-      publishedAt: formatToday(),
-      note: mode === 'quiz'
-        ? `限时 ${duration} 分钟`
-        : (dueAt ? `截止 ${formatDue(dueAt)} 前提交` : '不设截止'),
-      dueAt,
-      duration
-    });
+    note = dueAt ? `截止 ${formatDue(dueAt)} 前提交` : '不设截止';
   }
+
+  db.assignments.push({
+    id: `${db.courseId}-a${stamp}`,
+    mode,
+    title: mode === 'quiz' ? '课堂问答 · 新增题目' : '课后作业 · 新增题目',
+    questionIds: ids,
+    publishedAt: formatToday(),
+    note,
+    dueAt,
+    duration,
+    qDuration
+  });
   saveDb();
   render();
-  toast(`已发布为${mode === 'quiz' ? '课堂问答' : '课后作业'}`);
+  toast(`已发布为${mode === 'quiz' ? '课堂问答' : '课后作业'}（${ids.length} 题）`);
+  return true;
 }
 
 /** 限制做题时长（分钟）取值范围：1 ~ 240 */
@@ -7474,14 +7573,89 @@ function clampDuration(v) {
   return Math.min(240, n);
 }
 
+/** 每题限时（秒）取值范围：5 ~ 600，非法返回 null */
+function clampQDuration(v) {
+  const n = Math.floor(Number(v));
+  if (!n || n < 5) return null;
+  return Math.min(600, n);
+}
+
+/** 现场新建题目：读取发布弹窗表单，校验后加入待发布列表 */
+function addPublishCustomQuestion() {
+  const draft = ui.publishDraft;
+  if (!draft) return;
+  const form = document.getElementById('publish-cq-form');
+  if (!form) return;
+
+  const type = draft.builderType || 'single';
+  const read = name => {
+    const el = form.querySelector(`[name="${name}"]`);
+    return el ? el.value.trim() : '';
+  };
+  const stem = read('cq-stem');
+  if (!stem) { toast('请填写题干'); return; }
+
+  let score = Math.floor(Number(read('cq-score')));
+  if (!Number.isFinite(score) || score < 1 || score > 50) score = type === 'short' ? 10 : 5;
+
+  const q = { type, stem, score, source: '课堂新建' };
+  if (type === 'single') {
+    const options = [0, 1, 2, 3].map(i => read(`cq-option-${i}`));
+    if (options.some(opt => !opt)) { toast('选择题需要填写 4 个选项'); return; }
+    const ansEl = form.querySelector('[name="cq-answer"]:checked');
+    if (!ansEl) { toast('请勾选正确选项'); return; }
+    q.options = options;
+    q.answer = Number(ansEl.value);
+    q.reference = '';
+    q.keywords = [];
+  } else if (type === 'judge') {
+    const ansEl = form.querySelector('[name="cq-answer"]:checked');
+    if (!ansEl) { toast('请选择正确答案'); return; }
+    q.options = JUDGE_OPTIONS.slice();
+    q.answer = Number(ansEl.value);
+    q.reference = '';
+    q.keywords = [];
+  } else if (type === 'fill') {
+    const answer = read('cq-fill-answer');
+    if (!answer) { toast('请填写填空题标准答案'); return; }
+    q.answer = answer;
+    q.options = [];
+    q.reference = '';
+    q.keywords = [];
+  } else {
+    q.type = 'short';
+    q.reference = read('cq-reference');
+    q.keywords = read('cq-keywords').split(/[，,、;；]/).map(s => s.trim()).filter(Boolean);
+    q.options = [];
+  }
+
+  if (!Array.isArray(draft.customQuestions)) draft.customQuestions = [];
+  draft.customQuestions.push(q);
+  render();
+  toast('已加入本次发布');
+}
+
+function removePublishCustomQuestion(index) {
+  const draft = ui.publishDraft;
+  if (!draft || !Array.isArray(draft.customQuestions)) return;
+  const i = Number(index);
+  if (!Number.isInteger(i) || i < 0 || i >= draft.customQuestions.length) return;
+  draft.customQuestions.splice(i, 1);
+  render();
+}
+
 /** 修改已发布任务的截止时间 / 做题时长 */
 function updateAssignmentSchedule(assignmentId, opts) {
   const a = A(assignmentId);
   if (!a) return;
   const o = opts || {};
   if (a.mode === 'quiz') {
-    a.duration = clampDuration(o.duration);
-    a.note = `限时 ${a.duration} 分钟`;
+    a.duration = o.duration ? clampDuration(o.duration) : null;
+    a.qDuration = o.qDuration ? clampQDuration(o.qDuration) : null;
+    const parts = [];
+    if (a.duration) parts.push(`整场限时 ${a.duration} 分钟`);
+    if (a.qDuration) parts.push(`每题限时 ${a.qDuration} 秒`);
+    a.note = parts.length ? parts.join(' · ') : '不限时';
   } else {
     if (o.noDue) {
       a.dueAt = null;
@@ -7505,7 +7679,12 @@ function updateAssignmentSchedule(assignmentId, opts) {
 
 /** 打开发布配置弹窗（新发布） */
 function openPublishModal(qid, mode) {
-  ui.publishDraft = { qid, mode };
+  ui.publishDraft = {
+    qid,
+    mode,
+    customQuestions: [],
+    builderType: 'single'
+  };
   render();
 }
 
@@ -8317,13 +8496,24 @@ function ensureAssignmentDraft(assignmentId) {
     if (q && q.type === 'short' && ui.draft[qid] === undefined) ui.draft[qid] = '';
   });
   ui.draftAssignmentId = assignmentId;
-  if (a.mode === 'quiz' && a.duration && !mySubmission(assignmentId)) {
+  if (a.mode === 'quiz' && (a.duration || a.qDuration) && !mySubmission(assignmentId)) {
     if (!db.quizStart) db.quizStart = {};
     if (!db.quizStart[assignmentId]) { db.quizStart[assignmentId] = Date.now(); saveDb(); }
+    if (a.qDuration) {
+      if (!db.quizQStart) db.quizQStart = {};
+      if (!db.quizQStart[assignmentId]) {
+        const ts = Date.now();
+        db.quizQStart[assignmentId] = {};
+        a.questionIds.forEach(qid => { db.quizQStart[assignmentId][qid] = ts; });
+        saveDb();
+      }
+    }
   }
 }
 
 function selectOption(qid, index) {
+  const a = ui.draftAssignmentId ? A(ui.draftAssignmentId) : null;
+  if (a && quizQuestionLocked(a, qid)) { toast('本题已超时锁定'); return; }
   const cur = ui.draft[qid];
   ui.draft[qid] = (cur && typeof cur === 'object')
     ? { text: String(index), images: cur.images || [] }
@@ -8333,6 +8523,16 @@ function selectOption(qid, index) {
 }
 
 function setShortAnswer(qid, value) {
+  const a = ui.draftAssignmentId ? A(ui.draftAssignmentId) : null;
+  if (a && quizQuestionLocked(a, qid)) return;
+  const cur = ui.draft[qid];
+  ui.draft[qid] = (cur && typeof cur === 'object') ? { text: value, images: cur.images || [] } : { text: value, images: [] };
+  schedulePersistQuizDraft();
+}
+
+function setFillAnswer(qid, value) {
+  const a = ui.draftAssignmentId ? A(ui.draftAssignmentId) : null;
+  if (a && quizQuestionLocked(a, qid)) return;
   const cur = ui.draft[qid];
   ui.draft[qid] = (cur && typeof cur === 'object') ? { text: value, images: cur.images || [] } : { text: value, images: [] };
   schedulePersistQuizDraft();
@@ -8398,6 +8598,10 @@ function answerStateRef(kind, qid) {
 }
 
 async function handleAnswerFiles(fileList, kind, qid) {
+  if (kind === 'draft') {
+    const a = ui.draftAssignmentId ? A(ui.draftAssignmentId) : null;
+    if (a && quizQuestionLocked(a, qid)) { toast('本题已超时锁定'); return; }
+  }
   const ref = answerStateRef(kind, qid);
   if (!ref) return;
   const files = Array.from(fileList || []).filter(f => f && f.type && f.type.startsWith('image/'));
@@ -8413,6 +8617,10 @@ async function handleAnswerFiles(fileList, kind, qid) {
 }
 
 function removeAnswerImage(kind, qid, idx) {
+  if (kind === 'draft') {
+    const a = ui.draftAssignmentId ? A(ui.draftAssignmentId) : null;
+    if (a && quizQuestionLocked(a, qid)) { toast('本题已超时锁定'); return; }
+  }
   const ref = answerStateRef(kind, qid);
   if (!ref || !Array.isArray(ref.images)) return;
   ref.images.splice(Number(idx), 1);
@@ -8488,7 +8696,7 @@ async function recognizeLatexFromImages(images, q) {
   } catch (e) { return { ok: false, reason: 'network' }; }
   if (!res.ok) return { ok: false, reason: res.reason, error: res.error };
 
-  const obj = extractJsonObject(res.text);
+  const obj = deepDecodeEscapes(extractJsonObject(res.text));
   if (!obj || !Array.isArray(obj.steps)) return { ok: false, reason: 'bad-format' };
   const steps = obj.steps
     .map(s => ({ latex: String((s && s.latex) || '').trim(), note: String((s && s.note) || '').trim() }))
@@ -8538,7 +8746,7 @@ ${studentSteps}
   } catch (e) { return { ok: false, reason: 'network' }; }
   if (!res.ok) return { ok: false, reason: res.reason, error: res.error };
 
-  const obj = extractJsonObject(res.text);
+  const obj = deepDecodeEscapes(extractJsonObject(res.text));
   if (!obj) return { ok: false, reason: 'bad-format' };
   let score = Number(obj.score);
   if (!Number.isFinite(score)) return { ok: false, reason: 'bad-score' };
@@ -8624,7 +8832,7 @@ async function gradeShortAnswerLLM(q, text, images) {
     if (res.reason !== 'not-configured') toast('AI 判分暂不可用，已用本地评分');
     return local();
   }
-  const obj = extractJsonObject(res.text);
+  const obj = deepDecodeEscapes(extractJsonObject(res.text));
   if (!obj) { toast('AI 返回格式异常，已用本地评分'); return local(); }
   let score = Number(obj.score);
   if (!Number.isFinite(score)) { toast('AI 分数异常，已用本地评分'); return local(); }
@@ -8639,6 +8847,32 @@ async function gradeShortAnswerLLM(q, text, images) {
 function firstPracticePoint(courseId) {
   const eq = db.courses[courseId] && db.courses[courseId].examQuestions;
   return (eq && eq[0] && eq[0].knowledgeId) || (db.points[0] && db.points[0].id) || '';
+}
+
+/** 解码字符串中残留的字面量 \uXXXX / \xXX 转义序列为真实字符。
+ *  修复部分模型（如 Agnes）生成 JSON 时把中文双重转义，经两层 JSON.parse 后
+ *  仍剩一层反斜杠、导致题干/评语显示成 \u5bfc\u6570 的乱码问题。
+ *  只匹配 \u+4位十六进制 / \x+2位十六进制，不会误伤 \frac、\alpha 等 LaTeX 命令。 */
+function decodeUnicodeEscapes(str) {
+  if (typeof str !== 'string') return str;
+  let prev;
+  do {
+    prev = str;
+    str = str.replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+    str = str.replace(/\\x([0-9a-fA-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+  } while (str !== prev);
+  return str;
+}
+/** 递归解码对象/数组中所有字符串字段的残留转义 */
+function deepDecodeEscapes(value) {
+  if (typeof value === 'string') return decodeUnicodeEscapes(value);
+  if (Array.isArray(value)) return value.map(deepDecodeEscapes);
+  if (value && typeof value === 'object') {
+    const out = {};
+    for (const k of Object.keys(value)) out[k] = deepDecodeEscapes(value[k]);
+    return out;
+  }
+  return value;
 }
 
 /** 从模型返回中提取题目 JSON 数组（兼容 [...] 与 {"questions":[...]}） */
@@ -8704,7 +8938,7 @@ async function generateAiQuestions(courseId, pointId, difficulty, count) {
     return { ok: false, reason: 'error', error: String(e) };
   }
   if (!res.ok) return { ok: false, reason: res.reason, error: res.error };
-  const arr = parseQuestionArray(res.text);
+  const arr = parseQuestionArray(res.text).map(deepDecodeEscapes);
   const questions = [];
   arr.forEach((raw, idx) => {
     const q = normalizeAiQuestion(raw, idx, courseId, pointId, diff);
@@ -8847,7 +9081,7 @@ async function submitAssignment(assignmentId, opts) {
 
   try {
     const draft = draftFor(assignmentId);
-    const missing = assignment.questionIds.filter(qid => !answerHasContent(draft[qid]));
+    const missing = assignment.questionIds.filter(qid => !answerHasContent(draft[qid]) && !quizQuestionLocked(assignment, qid));
     if (!auto && missing.length) {
       toast(`还有 ${missing.length} 道题未作答`);
       return;
@@ -8867,13 +9101,17 @@ async function submitAssignment(assignmentId, opts) {
       const value = draft[qid];
       answers[qid] = value;
       if (!q) { scores[qid] = 0; continue; }
-      if (q.type === 'single') {
+      if (q.type === 'single' || q.type === 'judge') {
         const t = answerText(value).trim();
         const got = (t !== '' && Number(t) === q.answer) ? q.score : 0;
         scores[qid] = got;
         total += got;
         const imgs = answerImages(value);
         if (imgs.length) aiReviews[qid] = { score: got, comment: `附 ${imgs.length} 张解题过程照片，仅供教师参考，不影响客观题判分。`, usedLLM: false };
+      } else if (q.type === 'fill') {
+        const got = fillAnswerCorrect(q, value) ? q.score : 0;
+        scores[qid] = got;
+        total += got;
       } else {
         const review = await gradeShortAnswerLLM(q, answerText(value), answerImages(value));
         scores[qid] = review.score;
@@ -8904,6 +9142,7 @@ async function submitAssignment(assignmentId, opts) {
 
     /* 提交后清除限时开始记录与草稿，停止倒计时 */
     if (db.quizStart && assignmentId in db.quizStart) delete db.quizStart[assignmentId];
+    if (db.quizQStart && assignmentId in db.quizQStart) delete db.quizQStart[assignmentId];
     if (db.quizDrafts && assignmentId in db.quizDrafts) delete db.quizDrafts[assignmentId];
     if (ui.draftAssignmentId === assignmentId) { ui.draftAssignmentId = null; ui.draft = {}; }
 
@@ -10085,7 +10324,7 @@ function questionModal() {
     <div class="drawer-head">
       <div>
         <h3>编辑题目</h3>
-        <div class="sub">${q.type === 'single' ? '单选题' : '简答题'} · 关联知识点「${esc(P(q.knowledgeId)?.title || '')}」</div>
+        <div class="sub">${questionTypeLabel(q)} · 关联知识点「${esc(P(q.knowledgeId)?.title || '')}」</div>
       </div>
       <button class="close-btn" data-act="close-modal">×</button>
     </div>
@@ -10110,6 +10349,7 @@ function questionModal() {
 /* ---------------- 发布任务 / 修改时间弹窗 ---------------- */
 
 const DURATION_PRESETS = [5, 10, 15, 20, 30, 45, 60];
+const QDURATION_PRESETS = [30, 60, 90, 120, 180, 300];
 
 function publishModal() {
   if (!ui.publishDraft) return '';
@@ -10127,27 +10367,47 @@ function publishModal() {
   const sub = isEdit
     ? (mode === 'quiz' ? '调整本次课堂问答的做题时长，学生端倒计时同步更新' : '调整本次作业的截止时间，到期后学生无法再提交')
     : (mode === 'quiz'
-      ? '设置做题时长：计时从学生首次进入开始，刷新/切页不重置，到点自动交卷判分'
-      : '设置截止时间：到期后学生端将无法作答和提交；也可以选择不设截止');
+      ? '可发布已有题目，也可现场新建选择题 / 判断题 / 填空题 / 大题；限时方式自由组合'
+      : '可发布已有题目，也可现场新建题目；设置截止时间后到期无法提交');
 
   /* 字段默认值 */
+  const wholeOn = isEdit ? !!assignment.duration : mode === 'quiz';
+  const perOn = isEdit ? !!assignment.qDuration : false;
+  const durVal = isEdit ? (assignment.duration || 10) : 10;
+  const qDurVal = isEdit ? (assignment.qDuration || 60) : 60;
+
   const defaultDue = Date.now() + 3 * 24 * 3600 * 1000;
   const dueVal = isEdit
     ? (assignment.dueAt ? toLocalInputValue(assignment.dueAt) : '')
     : toLocalInputValue(defaultDue);
   const noDueChecked = isEdit ? !assignment.dueAt : false;
-  const durVal = isEdit ? (assignment.duration || 10) : 10;
 
   const body = mode === 'quiz'
     ? `
       <div class="field">
-        <label>做题时长（分钟）</label>
-        <input class="input" type="number" id="publish-duration" min="1" max="240" value="${durVal}" style="max-width:180px">
+        <div class="llm-row">
+          <span>整场限时</span>
+          <label class="switch"><input type="checkbox" id="publish-whole-on" ${wholeOn ? 'checked' : ''}><span class="slider"></span></label>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
+          <input class="input" type="number" id="publish-duration" min="1" max="240" value="${durVal}" style="max-width:140px">
+          <span class="form-hint" style="margin:0">分钟（1-240），到点自动交卷</span>
+        </div>
+        <div class="chip-row" style="margin-top:8px">
+          ${DURATION_PRESETS.map(m => `<button type="button" class="chip-btn" data-act="publish-set-duration" data-min="${m}">${m} 分钟</button>`).join('')}
+        </div>
       </div>
       <div class="field">
-        <label>快捷选择</label>
-        <div class="chip-row">
-          ${DURATION_PRESETS.map(m => `<button type="button" class="chip-btn" data-act="publish-set-duration" data-min="${m}">${m} 分钟</button>`).join('')}
+        <div class="llm-row">
+          <span>每题限时</span>
+          <label class="switch"><input type="checkbox" id="publish-per-on" ${perOn ? 'checked' : ''}><span class="slider"></span></label>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
+          <input class="input" type="number" id="publish-qduration" min="5" max="600" value="${qDurVal}" style="max-width:140px">
+          <span class="form-hint" style="margin:0">秒（5-600），超时自动锁定该题</span>
+        </div>
+        <div class="chip-row" style="margin-top:8px">
+          ${QDURATION_PRESETS.map(s => `<button type="button" class="chip-btn" data-act="publish-set-qduration" data-sec="${s}">${s % 60 === 0 ? `${s / 60} 分钟` : `${s} 秒`}</button>`).join('')}
         </div>
       </div>`
     : `
@@ -10174,7 +10434,7 @@ function publishModal() {
   const questionPreview = (q && !isEdit) ? `
     <div class="privacy-note" style="margin-bottom:12px">
       <span>📝</span>
-      <div><b>${esc(q.stem)}</b><br><span class="muted">${q.type === 'single' ? '单选题' : '简答题'} · ${q.score} 分 · ${esc(P(q.knowledgeId)?.title || '')}</span></div>
+      <div><b>${esc(q.stem)}</b><br><span class="muted">${questionTypeLabel(q)} · ${q.score} 分 · ${esc(P(q.knowledgeId)?.title || '')}</span></div>
     </div>` : '';
 
   return `
@@ -10190,12 +10450,96 @@ function publishModal() {
     <form class="modal-body" id="publish-form">
       ${questionPreview}
       ${body}
+      ${isEdit ? '' : publishBuilderHtml(draft)}
     </form>
     <div class="modal-foot">
       <button class="btn" data-act="close-publish">取消</button>
       <button class="btn btn-primary" data-act="confirm-publish">${isEdit ? '保存修改' : '确认发布'}</button>
     </div>
   </div>`;
+}
+
+/** 发布弹窗内的「现场新建题目」区块 */
+function publishBuilderHtml(draft) {
+  const type = draft.builderType || 'single';
+  const types = [
+    ['single', '选择题'],
+    ['judge', '判断题'],
+    ['fill', '填空题'],
+    ['short', '大题']
+  ];
+  const defaultScore = type === 'short' ? 10 : 5;
+
+  let fields = '';
+  if (type === 'single') {
+    fields = `
+      <div class="field">
+        <label>选项（勾选正确答案，固定 4 项）</label>
+        ${[0, 1, 2, 3].map(i => `
+          <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+            <input type="radio" name="cq-answer" value="${i}" style="accent-color:#315EFB">
+            <span class="key">${String.fromCharCode(65 + i)}</span>
+            <input class="input" name="cq-option-${i}" placeholder="选项 ${String.fromCharCode(65 + i)}">
+          </div>`).join('')}
+      </div>`;
+  } else if (type === 'judge') {
+    fields = `
+      <div class="field">
+        <label>正确答案</label>
+        <div style="display:flex;gap:16px">
+          <label style="display:flex;gap:6px;align-items:center"><input type="radio" name="cq-answer" value="0"> 正确</label>
+          <label style="display:flex;gap:6px;align-items:center"><input type="radio" name="cq-answer" value="1"> 错误</label>
+        </div>
+      </div>`;
+  } else if (type === 'fill') {
+    fields = `
+      <div class="field">
+        <label>标准答案</label>
+        <input class="input" name="cq-fill-answer" placeholder="多个可接受答案用 ； 分隔，例如：0.5；1/2">
+      </div>`;
+  } else {
+    fields = `
+      <div class="field">
+        <label>参考答案 / 得分要点</label>
+        <textarea class="textarea" name="cq-reference" style="min-height:70px" placeholder="写出标准解答或分步得分点；提交后 AI 会对照照片逐步比对"></textarea>
+      </div>
+      <div class="field">
+        <label>关键词（选填，用顿号或逗号分隔）</label>
+        <input class="input" name="cq-keywords" placeholder="例如：求导、驻点、单调递增">
+      </div>`;
+  }
+
+  const list = (draft.customQuestions || []).map((cq, i) => `
+    <div class="privacy-note" style="margin-top:8px">
+      <span>🆕</span>
+      <div style="flex:1;min-width:0">
+        <b>${esc(cq.stem)}</b><br>
+        <span class="muted">${questionTypeLabel(cq)} · ${cq.score} 分</span>
+      </div>
+      <button type="button" class="btn btn-sm btn-ghost" data-act="publish-remove-question" data-index="${i}">移除</button>
+    </div>`).join('');
+
+  return `
+    <div class="divider"></div>
+    <div class="field">
+      <label>现场新建题目</label>
+      <div class="tabs">
+        ${types.map(([key, label]) => `<button type="button" class="tab ${type === key ? 'active' : ''}" data-act="publish-qtype" data-type="${key}">${label}</button>`).join('')}
+      </div>
+    </div>
+    <div id="publish-cq-form">
+      <div class="field">
+        <label>题干</label>
+        <textarea class="textarea" name="cq-stem" style="min-height:64px" placeholder="输入题目内容"></textarea>
+      </div>
+      ${fields}
+      <div class="field">
+        <label>分值</label>
+        <input class="input" type="number" name="cq-score" min="1" max="50" value="${defaultScore}" style="max-width:140px">
+      </div>
+      <button type="button" class="btn btn-block" data-act="publish-add-question">＋ 加入本次发布</button>
+    </div>
+    ${list ? `<div class="form-hint" style="margin-top:12px">已加入 ${(draft.customQuestions || []).length} 道新题</div>${list}` : ''}`;
 }
 
 /* ---------------- AI 思考中动画 ---------------- */
@@ -10513,7 +10857,7 @@ function studioView() {
         <div style="min-width:0">
           <div class="q-stem"><span class="q-no">Q${index + 1}</span> ${esc(q.stem)}</div>
           <div class="q-meta">
-            <span>${q.type === 'single' ? '单选题' : '简答题'}</span>
+            <span>${questionTypeLabel(q)}</span>
             <span>·</span><span>${q.score} 分</span>
             <span>·</span><span>${esc(point?.title || '')}</span>
             <span>·</span><span>第 ${point?.page} 页</span>
@@ -10522,14 +10866,14 @@ function studioView() {
         </div>
         <button class="btn btn-sm" data-act="edit-question" data-id="${q.id}">编辑</button>
       </div>
-      ${q.type === 'single' ? `
+      ${q.type === 'single' || q.type === 'judge' ? `
         <div>
-          ${q.options.map((opt, i) => `
+          ${(q.options && q.options.length ? q.options : JUDGE_OPTIONS).map((opt, i) => `
             <div class="option ${q.answer === i ? 'correct' : ''}">
-              <span class="key">${String.fromCharCode(65 + i)}</span>
+              <span class="key">${q.type === 'judge' ? (i === 0 ? '✓' : '✗') : String.fromCharCode(65 + i)}</span>
               <span>${esc(opt)}</span>
             </div>`).join('')}
-        </div>` : `<div class="privacy-note">简答题将由 AI 按评分要点给出建议分数与评语，教师可复核调整。</div>`}
+        </div>` : q.type === 'fill' ? `<div class="privacy-note">标准答案：<b>${esc(q.answer)}</b>（学生答案归一化后比对）</div>` : `<div class="privacy-note">大题支持学生拍照上传，AI 识别照片内容并按步骤给出建议分数，教师可复核调整。</div>`}
       <div class="q-actions">
         <button class="btn btn-sm" data-act="publish" data-mode="quiz" data-id="${q.id}">发布为课堂问答</button>
         <button class="btn btn-sm" data-act="publish" data-mode="homework" data-id="${q.id}">发布为课后作业</button>
@@ -10586,10 +10930,10 @@ function studioView() {
               <span class="badge ${a.mode === 'quiz' ? 'brand' : 'ai'}">${a.mode === 'quiz' ? '课堂问答' : '课后作业'}</span>
             </div>
             <div class="q-meta"><span>${a.questionIds.length} 题</span><span>·</span><span>${totalScore(a.questionIds)} 分</span><span>·</span><span>${esc(a.publishedAt)}</span></div>
-            ${a.mode === 'quiz' && a.duration ? `
+            ${a.mode === 'quiz' && (a.duration || a.qDuration) ? `
               <div class="deadline" style="margin-top:6px">
-                <span>⏱ 限时 ${a.duration} 分钟</span>
-                <span>学生首次进入开始计时，到点自动交卷</span>
+                <span>⏱ ${a.qDuration ? `每题限时 ${a.qDuration} 秒` : ''}${a.duration && a.qDuration ? ' · ' : ''}${a.duration ? `整场限时 ${a.duration} 分钟` : ''}</span>
+                <span>${a.qDuration ? '超时锁定单题，' : ''}学生首次进入开始计时，到点自动交卷</span>
               </div>` : ''}
             ${a.mode === 'homework' && a.dueAt ? `
               <div class="deadline ${isExpired(a) ? 'danger' : ''}" style="margin-top:6px">
@@ -10907,6 +11251,13 @@ function aiQuestionsView() {
     <span>🤖</span>
     <div><b>这里汇总学生向 AI 助教提出的问题</b>，用于发现共性难点、安排课堂讲评。为保护学生隐私，提问均以匿名展示。</div>
   </div>
+  <div style="max-width:480px;margin-bottom:16px">
+    <div class="tabs">
+      <button class="tab" data-act="qa-tab" data-tab="private">学生私信</button>
+      <button class="tab" data-act="qa-tab" data-tab="public">问答广场</button>
+      <button class="tab active" data-act="qa-tab" data-tab="ai">AI 提问 ${list.length}</button>
+    </div>
+  </div>
 
   <div class="grid-4" style="margin-bottom:16px">
     <div class="metric"><div class="label">AI 提问总数</div><div class="value">${list.length}</div></div>
@@ -11038,14 +11389,20 @@ function liveView() {
       const values = subs.map(s => s.answers[qid]).filter(v => answerHasContent(v));
       const total = values.length;
       const withPhoto = values.filter(v => answerImages(v).length).length;
-      const letter = q.type === 'single' ? String.fromCharCode(65 + q.answer) : '—';
-      const correct = q.type === 'single' ? values.filter(v => Number(answerText(v)) === q.answer).length : 0;
+      const objective = q.type === 'single' || q.type === 'judge';
+      const optionList = q.options && q.options.length ? q.options : JUDGE_OPTIONS;
+      const letter = q.type === 'single' ? String.fromCharCode(65 + q.answer)
+        : q.type === 'judge' ? optionList[q.answer]
+          : q.type === 'fill' ? String(q.answer) : '—';
+      const correct = objective
+        ? values.filter(v => Number(answerText(v)) === q.answer).length
+        : q.type === 'fill' ? values.filter(v => fillAnswerCorrect(q, v)).length : 0;
       const rate = total ? Math.round((correct / total) * 100) : 0;
-      const dist = q.type === 'single' ? q.options.map((opt, i) => {
+      const dist = objective ? optionList.map((opt, i) => {
         const n = values.filter(v => Number(answerText(v)) === i).length;
         const pct = total ? Math.round((n / total) * 100) : 0;
         return `<div class="dist-row">
-          <span class="dist-key ${i === q.answer ? 'ok' : ''}">${String.fromCharCode(65 + i)}</span>
+          <span class="dist-key ${i === q.answer ? 'ok' : ''}">${q.type === 'judge' ? (i === 0 ? '✓' : '✗') : String.fromCharCode(65 + i)}</span>
           <div class="dist-bar"><i class="${i === q.answer ? 'ok' : ''}" style="width:${pct}%"></i></div>
           <span class="dist-val">${n} 人</span>
         </div>`;
@@ -11909,6 +12266,66 @@ function analyticsData() {
     errors,
     wrongPoints,
     recent
+  };
+}
+
+/* 汇总本班所有提问（AI提问 + 公开问答 + 私信），按知识点聚合，并关联错题人数 */
+function qaSummaryData() {
+  const courseId = db.courseId;
+  const classId = teacherClassId();
+  const aiQs = (db.aiQuestions || []).filter(q => q.courseId === courseId && q.classId === classId);
+  const msgs = db.messages.filter(m => m.courseId === courseId && m.classId === classId);
+
+  const map = {};
+  const ensure = kid => {
+    if (!kid) return null;
+    if (!map[kid]) {
+      const p = P(kid);
+      map[kid] = { id: kid, point: p, askCount: 0, askStudents: new Set(), wrong: 0, wrongStudents: 0, rate: 0, stems: [] };
+    }
+    return map[kid];
+  };
+
+  let unlinked = 0;
+  aiQs.forEach(q => {
+    const g = ensure(q.knowledgeId);
+    if (g) { g.askCount++; g.askStudents.add(q.studentId); }
+    else unlinked++;
+  });
+  msgs.forEach(m => {
+    const q = m.questionId ? Q(m.questionId) : null;
+    const g = ensure(q ? q.knowledgeId : null);
+    if (g) { g.askCount++; g.askStudents.add(m.authorId); }
+    else unlinked++;
+  });
+
+  const wrongPoints = analyticsData().wrongPoints || [];
+  wrongPoints.forEach(w => {
+    const g = ensure(w.id);
+    if (g) { g.wrong = w.wrong; g.wrongStudents = w.students; g.rate = w.rate; g.stems = w.stems || []; }
+  });
+
+  const allStudents = new Set();
+  aiQs.forEach(q => allStudents.add(q.studentId));
+  msgs.forEach(m => allStudents.add(m.authorId));
+
+  const rows = Object.values(map)
+    .filter(g => g.point)
+    .map(g => ({ ...g, askStudentCount: g.askStudents.size }))
+    .sort((a, b) => (b.askStudentCount + b.wrongStudents) - (a.askStudentCount + a.wrongStudents) || b.askCount - a.askCount);
+
+  const pendingMessages = msgs.filter(m => messageAnswers(m).length === 0).length;
+  const pendingAi = aiQs.filter(q => !q.reviewed).length;
+
+  return {
+    rows,
+    totalAsks: aiQs.length + msgs.length,
+    askStudents: allStudents.size,
+    pendingMessages,
+    pendingAi,
+    unlinked,
+    wrongPointCount: wrongPoints.length,
+    wrongStudents: wrongPoints.reduce((s, w) => s + w.students, 0)
   };
 }
 
@@ -13213,6 +13630,17 @@ function singleAnswerLineHtml(value, answer) {
   return `你的答案：<b>${ok ? '✓' : '✗'} ${letter}</b>${u.images.length ? `（附 ${u.images.length} 张照片）` : ''}${imgs}`;
 }
 
+/* 客观题（选择/判断）作答结果行 */
+function objectiveAnswerLineHtml(q, value) {
+  const idx = pickedIndex(value);
+  const ok = idx === q.answer;
+  if (q.type === 'judge') {
+    const opts = q.options && q.options.length ? q.options : JUDGE_OPTIONS;
+    return `你的答案：<b>${idx >= 0 ? esc(opts[idx]) : '未作答'} ${ok ? '✓' : '✗'}</b>`;
+  }
+  return singleAnswerLineHtml(value, q.answer);
+}
+
 /* 单选题已选序号：未作答返回 -1，避免空值被 Number('')===0 误判为选中 A */
 function pickedIndex(value) {
   const t = answerText(value).trim();
@@ -13307,28 +13735,43 @@ function playerView(assignmentId) {
 
   const questionsHtml = assignment.questionIds.map((qid, index) => {
     const q = Q(qid);
+    if (!q) return '';
     const value = ui.draft[qid];
+    const locked = quizQuestionLocked(assignment, qid);
+    const qLeft = quizQuestionRemaining(assignment, qid);
+    const timerHtml = (assignment.mode === 'quiz' && assignment.qDuration && qLeft !== null)
+      ? `<span class="quiz-timer ${qLeft <= 15 ? 'urgent' : ''}" data-qleft="${qid}">⏱ <span class="qt-text">${formatClock(qLeft)}</span></span>`
+      : '';
+
+    let answerHtml = '';
+    if (q.type === 'single' || q.type === 'judge') {
+      const options = (q.options && q.options.length ? q.options : JUDGE_OPTIONS);
+      answerHtml = options.map((opt, i) => `
+        <div class="option ${pickedIndex(value) === i ? 'selected' : ''}" data-act="select-option" data-id="${q.id}" data-index="${i}">
+          <span class="key">${q.type === 'judge' ? (i === 0 ? '✓' : '✗') : String.fromCharCode(65 + i)}</span>
+          <span>${esc(opt)}</span>
+        </div>`).join('');
+    } else if (q.type === 'fill') {
+      answerHtml = `<input class="input" data-act="fill-input" data-id="${q.id}" value="${esc(answerText(value))}" placeholder="填写答案…" ${locked ? 'disabled' : ''}>`;
+    } else {
+      answerHtml = `<textarea class="textarea" data-act="short-input" data-id="${q.id}" placeholder="写下你的理解和计算步骤…" ${locked ? 'disabled' : ''}>${esc(answerText(value) || '')}</textarea>
+        ${locked ? '' : answerImageBarHtml('draft', q.id, ui.draft[q.id])}`;
+    }
+
     return `
-    <div class="q-card" id="q-${qid}">
+    <div class="q-card ${locked ? 'locked' : ''}" id="q-${qid}"${locked ? ' style="opacity:.72"' : ''}>
       <div class="q-head">
         <div>
           <div class="q-stem"><span class="q-no">Q${index + 1}</span> ${esc(q.stem)}</div>
           <div class="q-meta">
-            <span>${q.type === 'single' ? '单选题' : '简答题'}</span><span>·</span>
+            <span>${questionTypeLabel(q)}</span><span>·</span>
             <span>${q.score} 分</span><span>·</span>
             <span>${esc(P(q.knowledgeId)?.title || '')}</span>
           </div>
         </div>
+        ${locked ? '<span class="badge warning">本题已锁定</span>' : timerHtml}
       </div>
-      ${q.type === 'single'
-        ? `${q.options.map((opt, i) => `
-          <div class="option ${pickedIndex(value) === i ? 'selected' : ''}" data-act="select-option" data-id="${q.id}" data-index="${i}">
-            <span class="key">${String.fromCharCode(65 + i)}</span>
-            <span>${esc(opt)}</span>
-          </div>`).join('')}
-          <div class="answer-images">${answerImageBarHtml('draft', q.id, value, '可附上手写解题过程照片（选填，不影响选项判分）')}</div>`
-        : `<textarea class="textarea" data-act="short-input" data-id="${q.id}" placeholder="写下你的理解和计算步骤…">${esc(answerText(value) || '')}</textarea>
-          ${answerImageBarHtml('draft', q.id, ui.draft[q.id])}`}
+      ${answerHtml}
       <div class="q-actions">
         <button class="btn btn-sm btn-ai" data-act="open-tutor" data-id="${q.id}">🤖 问 AI 助教</button>
         <span class="form-hint" style="margin:0;align-self:center">提交前 AI 只给提示，不直接给答案</span>
@@ -13352,7 +13795,7 @@ function playerView(assignmentId) {
         <div class="divider"></div>
         <div class="privacy-note">
           <span>📌</span>
-          <div>${assignment.mode === 'quiz' ? '课堂问答：计时从首次进入开始，刷新页面或切到其他页面都不会重置；倒计时归零将自动交卷并判分，未作答题目计 0 分。' : '提交后客观题立即判分，简答题由 AI 按评分要点给出建议分数，教师确认后为最终成绩。'}</div>
+          <div>${assignment.mode === 'quiz' ? `课堂问答：${assignment.qDuration ? `每题限时 ${assignment.qDuration} 秒，超时自动锁定该题；` : ''}${assignment.duration ? `整场限时 ${assignment.duration} 分钟；` : ''}计时从首次进入开始，刷新页面或切到其他页面都不会重置，到点自动交卷并判分，未作答题目计 0 分。` : '提交后客观题立即判分，大题由 AI 识别照片并按步骤给出建议分数，教师确认后为最终成绩。'}</div>
         </div>
         <button class="btn btn-primary btn-block" style="margin-top:14px" data-act="submit-assignment" data-id="${assignment.id}">${assignment.mode === 'quiz' ? '交卷' : '提交作业'}</button>
       </div>
@@ -13368,31 +13811,38 @@ function resultView(assignment, sub) {
   const percent = Math.round((sub.total / sub.max) * 100);
   const questionsHtml = assignment.questionIds.map((qid, index) => {
     const q = Q(qid);
+    if (!q) return '';
     const score = sub.scores[qid] || 0;
     const correct = score === q.score;
-    const wrong = q.type === 'single' && !correct;
+    const wrong = (q.type === 'single' || q.type === 'judge' || q.type === 'fill') && !correct;
     const review = sub.aiReviews?.[qid];
     const teacherReview = sub.teacherReview && q.type === 'short' ? sub.teacherReview : null;
+    const optionList = (q.options && q.options.length ? q.options : JUDGE_OPTIONS);
 
     return `
     <div class="q-card">
       <div class="q-head">
         <div>
           <div class="q-stem"><span class="q-no">Q${index + 1}</span> ${esc(q.stem)}</div>
-          <div class="q-meta"><span>${q.type === 'single' ? '单选题' : '简答题'}</span><span>·</span><span>得分 ${score} / ${q.score}</span></div>
+          <div class="q-meta"><span>${questionTypeLabel(q)}</span><span>·</span><span>得分 ${score} / ${q.score}</span></div>
         </div>
         <span class="badge ${correct ? 'success' : score > 0 ? 'warning' : 'danger'}">${correct ? '正确' : score > 0 ? '部分得分' : '需订正'}</span>
       </div>
 
-      ${q.type === 'single' ? `${q.options.map((opt, i) => {
+      ${q.type === 'single' || q.type === 'judge' ? `${optionList.map((opt, i) => {
         let cls = '';
         if (i === q.answer) cls = 'correct';
         else if (i === pickedIndex(sub.answers[qid])) cls = 'wrong';
-        return `<div class="option ${cls}"><span class="key">${String.fromCharCode(65 + i)}</span><span>${esc(opt)}</span></div>`;
+        const key = q.type === 'judge' ? (i === 0 ? '✓' : '✗') : String.fromCharCode(65 + i);
+        return `<div class="option ${cls}"><span class="key">${key}</span><span>${esc(opt)}</span></div>`;
       }).join('')}
         <div class="review-card" style="background:var(--surface-2)">
           <div class="review-head"><b>我的答案</b></div>
-          <div class="review-text">${singleAnswerLineHtml(sub.answers[qid], q.answer)}</div>
+          <div class="review-text">${objectiveAnswerLineHtml(q, sub.answers[qid])}</div>
+        </div>` : q.type === 'fill' ? `
+        <div class="review-card" style="background:var(--surface-2)">
+          <div class="review-head"><b>我的答案</b></div>
+          <div class="review-text">${esc(answerText(sub.answers[qid]) || '未作答')} <b>${correct ? '✓' : '✗'}</b></div>
         </div>` : `
         <div class="review-card" style="background:var(--surface-2)">
           <div class="review-head"><b>我的答案</b></div>
@@ -13463,10 +13913,13 @@ function resultView(assignment, sub) {
 function answerAndStepsHtml(q) {
   const point = P(q.knowledgeId);
   const solution = mockAi.solutionSteps(q);
-  const letter = String.fromCharCode(65 + q.answer);
   const standard = q.type === 'single'
-    ? `<div class="std-answer"><span class="std-key">${letter}</span><span>${esc(q.options[q.answer])}</span></div>`
-    : `<div class="std-answer"><span class="std-key">要点</span><span>${esc((q.keywords || []).join('、'))}</span></div>`;
+    ? `<div class="std-answer"><span class="std-key">${String.fromCharCode(65 + q.answer)}</span><span>${esc((q.options || [])[q.answer] || '')}</span></div>`
+    : q.type === 'judge'
+      ? `<div class="std-answer"><span class="std-key">${q.answer === 0 ? '✓' : '✗'}</span><span>${esc((q.options && q.options.length ? q.options : JUDGE_OPTIONS)[q.answer])}</span></div>`
+      : q.type === 'fill'
+        ? `<div class="std-answer"><span class="std-key">答案</span><span>${esc(q.answer)}</span></div>`
+        : `<div class="std-answer"><span class="std-key">要点</span><span>${esc((q.keywords || []).join('、') || q.reference || '见参考答案')}</span></div>`;
 
   return `
   <div class="review-card">
@@ -13935,12 +14388,14 @@ function quizWatchdogTick() {
     const data = db.courses[c.courseId];
     if (!data) continue;
     for (const a of (data.assignments || [])) {
-      if (!a || a.mode !== 'quiz' || !a.duration) continue;
+      if (!a || a.mode !== 'quiz' || (!a.duration && !a.qDuration)) continue;
       if (!(db.quizStart && db.quizStart[a.id])) continue;
       if (mySubmission(a.id)) continue;
       const r = quizRemaining(a);
-      if (r === null || r > 0) continue;
-      /* 到点：切到对应课程后自动交卷判分 */
+      const wholeOver = r !== null && r <= 0;
+      const allLocked = quizAllQuestionsLocked(a);
+      if (!wholeOver && !allLocked) continue;
+      /* 到点 / 全部题目锁定：切到对应课程后自动交卷判分 */
       if (c.courseId !== db.courseId) {
         const cls = classOfCourseForStudent(c.courseId);
         if (cls) { useCourse(db, c.courseId); db.studentClassId = cls.id; }
@@ -14064,8 +14519,14 @@ function render() {
   if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
   if (db.session.role === 'student' && page === 'practice' && param) {
     const a = A(param);
-    if (a && a.mode === 'quiz' && !mySubmission(param) && quizRemaining(a) !== null) {
+    if (a && a.mode === 'quiz' && !mySubmission(param) && (quizRemaining(a) !== null || a.qDuration)) {
+      let lockedCount = a.questionIds.filter(qid => quizQuestionLocked(a, qid)).length;
+      const expectedHash = `#/student/practice/${param}`;
       const paint = () => {
+        if (location.hash !== expectedHash) {
+          if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+          return;
+        }
         const cur = A(param);
         if (!cur) return;
         if (mySubmission(param)) {
@@ -14077,6 +14538,20 @@ function render() {
         const txt = el && el.querySelector('.qt-text');
         if (txt && r !== null) txt.textContent = formatClock(r);
         if (el) el.classList.toggle('urgent', r !== null && r <= 30);
+
+        document.querySelectorAll('[data-qleft]').forEach(node => {
+          const qid = node.getAttribute('data-qleft');
+          const qr = quizQuestionRemaining(cur, qid);
+          const qt = node.querySelector('.qt-text');
+          if (qt && qr !== null) qt.textContent = formatClock(qr);
+          node.classList.toggle('urgent', qr !== null && qr <= 15);
+        });
+
+        const nowLocked = cur.questionIds.filter(qid => quizQuestionLocked(cur, qid)).length;
+        if (nowLocked !== lockedCount) {
+          lockedCount = nowLocked;
+          render();
+        }
       };
       paint();
       countdownTimer = setInterval(paint, 1000);
@@ -14415,8 +14890,33 @@ document.addEventListener('click', event => {
     case 'publish-set-duration': {
       const input = document.getElementById('publish-duration');
       if (input) input.value = target.dataset.min;
+      const on = document.getElementById('publish-whole-on');
+      if (on) on.checked = true;
       break;
     }
+
+    case 'publish-set-qduration': {
+      const input = document.getElementById('publish-qduration');
+      if (input) input.value = target.dataset.sec;
+      const on = document.getElementById('publish-per-on');
+      if (on) on.checked = true;
+      break;
+    }
+
+    case 'publish-qtype':
+      if (ui.publishDraft) {
+        ui.publishDraft.builderType = target.dataset.type || 'single';
+        render();
+      }
+      break;
+
+    case 'publish-add-question':
+      addPublishCustomQuestion();
+      break;
+
+    case 'publish-remove-question':
+      removePublishCustomQuestion(target.dataset.index);
+      break;
 
     case 'publish-due-shift': {
       const input = document.getElementById('publish-due');
@@ -14441,12 +14941,16 @@ document.addEventListener('click', event => {
       const mode = isEdit ? (assignment && assignment.mode) : draft.mode;
 
       if (mode === 'quiz') {
-        const duration = Number(document.getElementById('publish-duration')?.value);
-        if (!duration || duration < 1) { toast('请输入有效的做题时长'); break; }
+        const wholeOn = !!document.getElementById('publish-whole-on')?.checked;
+        const perOn = !!document.getElementById('publish-per-on')?.checked;
+        const duration = wholeOn ? Number(document.getElementById('publish-duration')?.value) : null;
+        const qDuration = perOn ? Number(document.getElementById('publish-qduration')?.value) : null;
+        if (wholeOn && (!duration || duration < 1)) { toast('请输入有效的整场时长'); break; }
+        if (perOn && (!qDuration || qDuration < 5)) { toast('每题限时至少 5 秒'); break; }
         if (isEdit) {
-          if (updateAssignmentSchedule(draft.assignmentId, { duration }) !== false) closePublishModal();
+          if (updateAssignmentSchedule(draft.assignmentId, { duration, qDuration }) !== false) closePublishModal();
         } else {
-          publishQuestion(draft.qid, mode, { duration });
+          publishQuestion(draft.qid, mode, { duration, qDuration, customQuestions: draft.customQuestions });
           closePublishModal();
         }
       } else {
@@ -14460,7 +14964,7 @@ document.addEventListener('click', event => {
         if (isEdit) {
           if (updateAssignmentSchedule(draft.assignmentId, { noDue, dueAt }) !== false) closePublishModal();
         } else {
-          publishQuestion(draft.qid, mode, { noDue, dueAt });
+          publishQuestion(draft.qid, mode, { noDue, dueAt, customQuestions: draft.customQuestions });
           closePublishModal();
         }
       }
@@ -14754,8 +15258,9 @@ document.addEventListener('input', event => {
   if (el.dataset && el.dataset.act === 'redo-short' && el.dataset.id) {
     setRedoShort(el.dataset.id, el.value);
   }
-  if (el.dataset && el.dataset.act === 'short-input' && el.dataset.id) {
-    setShortAnswer(el.dataset.id, el.value);
+  if (el.dataset && (el.dataset.act === 'short-input' || el.dataset.act === 'fill-input') && el.dataset.id) {
+    if (el.dataset.act === 'fill-input') setFillAnswer(el.dataset.id, el.value);
+    else setShortAnswer(el.dataset.id, el.value);
     const assignmentId = parseHash()[2];
     const assignment = A(assignmentId);
     if (assignment) {
