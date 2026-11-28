@@ -6,3 +6,8 @@
 # Trae manifest / session log files
 *.manifest.json
 *.ndjson
+
+# Local courseware sources and independent PPT workspaces
+*.pptx
+/ppt_site/
+/ppt_work/

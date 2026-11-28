@@ -23,6 +23,7 @@ JS_FILES = [
     "js/views-common.js",
     "js/views-teacher.js",
     "js/views-student.js",
+    "js/export-pdf.js",
     "js/app.js",
 ]
 
