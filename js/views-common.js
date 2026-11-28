@@ -872,8 +872,8 @@ function physicsVizSceneSvg(model, values, result) {
       + text(280, 35, `匀强电场 E=${values.E} N/C`, 'pv-svg-emphasis');
   } else if (model.kind === 'fieldSuperposition') {
     const rad = values.theta * Math.PI / 180;
-    const e1 = values.q1 / (values.r * values.r), e2 = values.q2 / (values.r * values.r);
-    const a1 = -rad / 2 + (e1 < 0 ? Math.PI : 0), a2 = rad / 2 + (e2 < 0 ? Math.PI : 0);
+    const e1 = Math.abs(values.q1) / (values.r * values.r), e2 = Math.abs(values.q2) / (values.r * values.r);
+    const a1 = -rad / 2, a2 = rad / 2;
     body = charge(95, 65, 28, values.q1 > 0 ? '+' : '−', 'Q₁', values.q1)
       + charge(95, 195, 28, values.q2 > 0 ? '+' : '−', 'Q₂', values.q2)
       + `<circle cx="410" cy="130" r="7" fill="#172033"/>` + text(410, 155, '场点 P')

@@ -490,13 +490,13 @@ window.PHYSICS_VISUALIZATIONS = [
   {
     id: 'pv-charge-conservation', pointId: 'p-k1', kind: 'charge', chartKey: 'n1',
     title: '电荷量子化与系统总电荷', formula: 'Σq = (n₁ + n₂ + n₃ + n₄)e',
-    insight: '每个物体的电荷量都是元电荷 e 的整数倍；四个物体组成的孤立系统只转移电荷，不改变总电荷。',
+    insight: '每个物体的电荷量都是元电荷 e 的整数倍；滑块用于比较不同电荷分布，同一孤立系统的真实转移过程中总电荷不变。',
     output: { symbol: 'Σq', name: '系统总电荷', unit: 'C' },
     variables: [
       { key: 'n1', symbol: 'n₁', name: '物体 1 元电荷数', unit: '个', min: -20, max: 20, step: 1, value: 6 },
       { key: 'n2', symbol: 'n₂', name: '物体 2 元电荷数', unit: '个', min: -20, max: 20, step: 1, value: -2 },
       { key: 'n3', symbol: 'n₃', name: '物体 3 元电荷数', unit: '个', min: -20, max: 20, step: 1, value: 4 },
-      { key: 'n4', symbol: 'n₄', name: '物体 4 元电荷数', unit: '个', min: -20, max: 20, step: 1, value: -8 }
+      { key: 'n4', symbol: 'n₄', name: '物体 4 元电荷数', unit: '个', min: -20, max: 20, step: 1, value: -7 }
     ]
   },
   {
@@ -529,8 +529,8 @@ window.PHYSICS_VISUALIZATIONS = [
     insight: '场强是矢量。两个点电荷在场点产生的场强按平行四边形定则合成，夹角会改变合场强大小。',
     output: { symbol: 'E', name: '合场强大小', unit: 'N/C' },
     variables: [
-      { key: 'q1', symbol: 'Q₁', name: '场源电荷 1', unit: 'μC', min: -10, max: 10, step: 0.1, value: 3 },
-      { key: 'q2', symbol: 'Q₂', name: '场源电荷 2', unit: 'μC', min: -10, max: 10, step: 0.1, value: -2 },
+      { key: 'q1', symbol: 'Q₁', name: '场源电荷 1 大小', unit: 'μC', min: 0, max: 10, step: 0.1, value: 3 },
+      { key: 'q2', symbol: 'Q₂', name: '场源电荷 2 大小', unit: 'μC', min: 0, max: 10, step: 0.1, value: 2 },
       { key: 'r', symbol: 'r', name: '各电荷到场点距离', unit: 'm', min: 0.1, max: 1, step: 0.02, value: 0.4 },
       { key: 'theta', symbol: 'θ', name: '两场强矢量夹角', unit: '°', min: 0, max: 180, step: 1, value: 60 }
     ]
@@ -714,8 +714,8 @@ window.PHYSICS_VIZ_ENGINE = {
     return { value, substitution: `Fₓ = ${v.E} × (${v.q1} + ${v.q2} + ${v.q3})×10⁻⁹ = ${physicsVizFmt(value)} N`, aux: [`净电荷 q = ${physicsVizFmt(q)} C`, value === 0 ? '合力为零' : (value > 0 ? '合力沿 x 正方向' : '合力沿 x 负方向')] };
   },
   fieldSuperposition(v) {
-    const e1 = 8.98755e9 * v.q1 * 1e-6 / (v.r * v.r);
-    const e2 = 8.98755e9 * v.q2 * 1e-6 / (v.r * v.r);
+    const e1 = 8.98755e9 * Math.abs(v.q1) * 1e-6 / (v.r * v.r);
+    const e2 = 8.98755e9 * Math.abs(v.q2) * 1e-6 / (v.r * v.r);
     const rad = v.theta * Math.PI / 180;
     const value = Math.sqrt(Math.max(0, e1 * e1 + e2 * e2 + 2 * e1 * e2 * Math.cos(rad)));
     return { value, substitution: `E = √((${physicsVizFmt(e1)})² + (${physicsVizFmt(e2)})² + 2×(${physicsVizFmt(e1)})×(${physicsVizFmt(e2)})×cos${v.theta}°) = ${physicsVizFmt(value)} N/C`, aux: [`E₁ = ${physicsVizFmt(e1)} N/C`, `E₂ = ${physicsVizFmt(e2)} N/C`] };
