@@ -72,6 +72,13 @@ function render() {
   }
 
   if (!parts.length || parts[0] === 'login') {
+    /* 已登录用户访问登录页时直接回到应用（退出登录后 session 已清空，不会误跳） */
+    if (db.session.role) {
+      location.hash = db.session.role === 'teacher'
+        ? '#/teacher/studio'
+        : (studentClassIds().length ? '#/student/learn' : '#/student/join');
+      return;
+    }
     root.innerHTML = loginView();
     return;
   }
@@ -515,6 +522,9 @@ document.addEventListener('click', event => {
     case 'self-check-filter':
       setSelfCheckFilter(target.dataset.filter);
       break;
+    case 'self-check-toggle':
+      toggleSelfCheckNode(target.dataset.key);
+      break;
     case 'self-check-reset':
       resetSelfCheck();
       break;
@@ -744,21 +754,14 @@ document.addEventListener('click', event => {
       openMessage(id);
       break;
     case 'send-reply': {
-      const input = document.getElementById('reply-input');
+      const input = document.getElementById(`reply-input-${id}`);
       if (!input) break;
       sendReply(id, input.value);
       break;
     }
-    case 'reopen-reply': {
-      const message = db.messages.find(m => m.id === id);
-      if (message) {
-        message.answer = null;
-        message.answeredBy = null;
-        saveDb();
-        render();
-      }
+    case 'reopen-reply':
+      reopenReply(id);
       break;
-    }
     case 'send-message': {
       const body = document.getElementById('msg-body');
       const question = document.getElementById('msg-question');
@@ -842,14 +845,18 @@ document.addEventListener('keydown', event => {
     event.preventDefault();
     sendAiHomeTutor();
   }
-  if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && event.target.id === 'reply-input') {
+  if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && event.target.classList.contains('reply-input')) {
     event.preventDefault();
-    sendReply(ui.activeMessageId, event.target.value);
+    sendReply(event.target.dataset.messageId, event.target.value);
   }
 });
 
 /* 课件文件选择 */
 document.addEventListener('change', event => {
+  if (event.target.id === 'self-check-scope') {
+    setSelfCheckScope(event.target.value);
+    return;
+  }
   if (event.target.id === 'ai-page-select') {
     setAiPage(event.target.value);
     return;
@@ -903,11 +910,35 @@ window.addEventListener('storage', event => {
   render();
 });
 
-/* 每次打开或刷新页面都回到登录页，必须重新输入账号密码 */
-db.session.role = null;
-db.session.userId = null;
-saveDb();
+/* 登录态持久化：刷新/重开页面后保留登录，仅主动「退出登录」才清除会话；
+   扫码带 ?join= 时仍走登录页，保证扫码入班流程不变。 */
 const joinQuery = new URLSearchParams(location.search).get('join');
 if (joinQuery) ui.pendingJoin = joinQuery.trim();
-history.replaceState(null, '', '#/login');
+
+let restoredRole = null;
+if (!joinQuery) {
+  const s = db.session || {};
+  if (s.role === 'teacher' && s.teacherId && TEACHERS.some(t => t.id === s.teacherId)) {
+    restoredRole = 'teacher';
+    const teacher = TEACHERS.find(t => t.id === s.teacherId);
+    const owned = coursesOfTeacher(teacher.id);
+    const target = owned.some(c => c.id === db.courseId) ? db.courseId : teacher.courseId;
+    if (db.courseId !== target) useCourse(db, target);
+  } else if (s.role === 'student' && s.userId) {
+    restoredRole = 'student';
+  }
+}
+
+if (restoredRole) {
+  const startHash = restoredRole === 'teacher'
+    ? '#/teacher/studio'
+    : (studentClassIds().length ? '#/student/learn' : '#/student/join');
+  history.replaceState(null, '', startHash);
+} else {
+  db.session.role = null;
+  db.session.userId = null;
+  db.session.teacherId = null;
+  saveDb();
+  history.replaceState(null, '', '#/login');
+}
 render();
