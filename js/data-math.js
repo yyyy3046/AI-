@@ -1,6 +1,6 @@
 window.SUBJECTS = window.SUBJECTS || {};
 
-/* 高等数学：内容按用户提供的教材扫描件（第一章 第13—24页）整理 */
+/* 高等数学：覆盖全书 10 章的教学示例与知识点 */
 window.SUBJECTS.math = {
   id: 'math',
   course: {
@@ -8,7 +8,7 @@ window.SUBJECTS.math = {
     className: '人工智能 2401 班', studentCount: 24
   },
   courseware: {
-    fileName: '高等数学·第一章 第四、五节 + 第二章 导数与微分（P13-40）.pdf', size: '7.2 MB', pages: 40,
+    fileName: '高等数学·全书教学课件（10章）.pdf', size: '7.2 MB', pages: 40,
     uploadedAt: '11-27 20:40', status: 'done'
   },
   mindMap: [

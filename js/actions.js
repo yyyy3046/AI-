@@ -2327,7 +2327,7 @@ function schedulePersistQuizDraft() {
 function draftFor(assignmentId) {
   if (ui.draftAssignmentId === assignmentId) return ui.draft || {};
   const saved = db.quizDrafts && db.quizDrafts[assignmentId];
-  return saved || ui.draft || {};
+  return saved || {};
 }
 
 /** 进入任务页时恢复草稿；限时任务首次进入即开始计时（刷新不重置） */
@@ -3018,6 +3018,7 @@ async function submitAssignment(assignmentId, opts) {
   submitLocks[assignmentId] = true;
 
   try {
+    if (auto) persistQuizDraftNow();
     const draft = draftFor(assignmentId);
     const missing = assignment.questionIds.filter(qid => !answerHasContent(draft[qid]) && !quizQuestionLocked(assignment, qid));
     if (!auto && missing.length) {

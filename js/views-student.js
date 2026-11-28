@@ -463,7 +463,7 @@ function aiChatView() {
   <div class="page-head">
     <div>
       <h1>AI 问答</h1>
-      <p>回答严格依据教材第一章第四、五节（P13—24），每条回答附教材原文与页码，教材未覆盖会明确说明</p>
+      <p>回答严格依据《${esc(db.course.name)}》当前课程的课件与教材标注内容，每条回答附原文与页码，教材未覆盖会明确说明</p>
     </div>
     <span class="badge ai">课件依据</span>
   </div>
@@ -498,7 +498,7 @@ function aiChatView() {
       <div class="chat-welcome">
         <span class="chat-avatar big">AI</span>
         <b>我是这门课的 AI 助教</b>
-        <p>我只依据教材第 13—24 页回答，每条结论都会附教材原文和页码；如果教材没有相关内容，我会直接说明，不凭空补充。你可以从当前关联的课件页开始提问。</p>
+        <p>我只依据《${esc(db.course.name)}》当前已标注的课件内容回答，每条结论都会附教材原文和页码；如果教材没有相关内容，我会直接说明，不凭空补充。你可以从当前关联的课件页开始提问。</p>
       </div>`}
     </div>
     <div class="chat-input">
@@ -895,7 +895,7 @@ function practiceView() {
       </div>` : ''}
     <div class="practice-item-foot">
       ${scheduled
-        ? `<span class="btn btn-sm" style="opacity:.55;cursor:not-allowed">${item.examState === 'scheduled' ? '未到发放时间' : '暂未开放'}</span>`
+        ? '<span class="btn btn-sm" style="opacity:.55;cursor:not-allowed">未到发放时间</span>'
         : `<button class="btn btn-sm btn-primary" data-act="start-practice-item" data-kind="${item.kind}" data-id="${item.id}" data-course="${item.course.courseId}">${inProgress ? '继续作答' : item.examState ? '进入考试' : '开始作答'}</button>`}
       <span class="form-hint" style="margin:0">${esc(item.course.teacher)} · ${esc(item.course.className)}</span>
     </div>
@@ -948,7 +948,7 @@ function practiceView() {
       <div class="practice-group-head"><b>待完成</b><span class="badge warning">${pending.length}</span></div>
       ${pending.length ? pending.map(pendingCard).join('') : '<div class="practice-group-empty">待完成任务已清空</div>'}
       ${expiredItems.length ? `
-        <div class="practice-group-head sub"><b>已截止</b><span class="badge danger">${expiredItems.length}</span></div>
+        <div class="practice-group-head sub"><b>${mode === 'exam' ? '已结束' : '已截止'}</b><span class="badge danger">${expiredItems.length}</span></div>
         ${expiredItems.map(expiredCard).join('')}` : ''}
     </div>
     <div class="practice-group">
