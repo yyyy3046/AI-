@@ -921,12 +921,13 @@ document.addEventListener('click', event => {
       ui.practiceWrongOnly = !ui.practiceWrongOnly; ui.practicePoint = ''; render(); break;
     case 'practice-difficulty':
       ui.practiceDifficulty = target.dataset.level || ''; render(); break;
-    case 'practice-build-exam':
-      buildPracticeExam(); break;
-    case 'practice-build-ai':
-      buildPracticeAi(); break;
-    case 'practice-build-mixed':
-      buildPracticeMixed(); break;
+    case 'practice-source':
+      ui.practiceSource = id; render(); break;
+    case 'practice-start':
+      if (ui.practiceSource === 'ai') buildPracticeAi();
+      else if (ui.practiceSource === 'mixed') buildPracticeMixed();
+      else buildPracticeExam();
+      break;
     case 'practice-option':
       setPracticeOption(id, Number(target.dataset.index)); break;
     case 'submit-practice':

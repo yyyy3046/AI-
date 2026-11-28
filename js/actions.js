@@ -2857,7 +2857,7 @@ function startAllWrongRedo() {
 }
 
 function buildPracticeExam() {
-  const courseId = ui.practiceCourse || 'math';
+  const courseId = ui.practiceCourse || db.courseId || 'math';
   const qs = sampleExamQuestions(courseId, {
     pointId: ui.practicePoint || '',
     pointIds: ui.practiceWrongOnly ? practiceWrongPointIds(courseId) : null,
@@ -2869,7 +2869,7 @@ function buildPracticeExam() {
 
 async function buildPracticeAi() {
   if (!llmReady()) { toast('请先在右上角「模型」中配置可用的大模型'); render(); return; }
-  const courseId = ui.practiceCourse || 'math';
+  const courseId = ui.practiceCourse || db.courseId || 'math';
   const focusPointIds = ui.practiceWrongOnly ? practiceWrongPointIds(courseId) : null;
   ui.practiceGenLoading = true;
   render();
@@ -2884,7 +2884,7 @@ async function buildPracticeMixed() {
   if (!llmReady()) { toast('混合组卷需要先配置可用的大模型'); render(); return; }
   const total = Math.max(1, Math.min(10, Number(ui.practiceCount) || 5));
   if (total < 2) { toast('混合组卷至少需要 2 道题，请增加题目数量'); return; }
-  const courseId = ui.practiceCourse || 'math';
+  const courseId = ui.practiceCourse || db.courseId || 'math';
   const pointId = ui.practicePoint || '';
   const difficulty = ui.practiceDifficulty || '';
   const focusPointIds = ui.practiceWrongOnly ? practiceWrongPointIds(courseId) : null;

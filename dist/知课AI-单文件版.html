@@ -1740,6 +1740,44 @@ button.practice-item:hover { border-color: #B9C8FF; }
   .redo-entry-actions { min-width: 0; }
   .redo-entry-actions .btn { width: 100%; justify-content: center; text-align: center; }
 }
+.practice-source-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.practice-source-option {
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 7px;
+  min-width: 0; padding: 14px; border: 1px solid var(--border); border-radius: 12px;
+  background: var(--surface); color: var(--text); font-family: inherit; text-align: left;
+  cursor: pointer; transition: border-color .14s, background .14s, box-shadow .14s, transform .14s;
+}
+.practice-source-option:hover { border-color: #AEBFFF; transform: translateY(-1px); }
+.practice-source-option.active {
+  border-color: var(--brand); background: var(--brand-soft);
+  box-shadow: 0 0 0 2px rgba(49, 94, 251, .08);
+}
+.practice-source-option.active::after {
+  content: '✓'; position: absolute; top: 12px; right: 12px;
+  display: grid; place-items: center; width: 20px; height: 20px;
+  border-radius: 50%; background: var(--brand); color: #fff; font-size: 12px; font-weight: 700;
+}
+.practice-source-icon {
+  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px;
+  background: var(--surface-2); color: var(--brand); font-size: 12px; font-weight: 700;
+}
+.practice-source-option.active .practice-source-icon { background: #fff; }
+.practice-source-option b { padding-right: 22px; font-size: 13.5px; }
+.practice-source-option small { min-height: 38px; color: var(--text-2); font-size: 11.5px; line-height: 1.6; }
+.practice-source-tag {
+  padding: 2px 7px; border-radius: 999px; background: var(--surface-2);
+  color: var(--text-3); font-size: 10.5px;
+}
+.practice-source-option.active .practice-source-tag { background: #fff; color: var(--brand); }
+.practice-section-title { margin-bottom: 14px; font-size: 14px; font-weight: 700; }
+.practice-start-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.practice-start-row .btn { flex-shrink: 0; }
+@media (max-width: 640px) {
+  .practice-source-grid { grid-template-columns: 1fr; }
+  .practice-source-option small { min-height: 0; }
+  .practice-start-row { align-items: stretch; flex-direction: column; }
+  .practice-start-row .btn { width: 100%; justify-content: center; }
+}
 .wrong-course-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
 .wrong-course {
   display: inline-flex; align-items: center; gap: 8px;
@@ -6738,6 +6776,7 @@ const ui = {
   wrongSelected: [],
   wrongPointFilter: '',
   practiceWrongOnly: false,
+  practiceSource: 'exam',
   redo: null,
   exTargets: null,
   reviewPointId: null,
@@ -10535,7 +10574,7 @@ function startAllWrongRedo() {
 }
 
 function buildPracticeExam() {
-  const courseId = ui.practiceCourse || 'math';
+  const courseId = ui.practiceCourse || db.courseId || 'math';
   const qs = sampleExamQuestions(courseId, {
     pointId: ui.practicePoint || '',
     pointIds: ui.practiceWrongOnly ? practiceWrongPointIds(courseId) : null,
@@ -10547,7 +10586,7 @@ function buildPracticeExam() {
 
 async function buildPracticeAi() {
   if (!llmReady()) { toast('请先在右上角「模型」中配置可用的大模型'); render(); return; }
-  const courseId = ui.practiceCourse || 'math';
+  const courseId = ui.practiceCourse || db.courseId || 'math';
   const focusPointIds = ui.practiceWrongOnly ? practiceWrongPointIds(courseId) : null;
   ui.practiceGenLoading = true;
   render();
@@ -10562,7 +10601,7 @@ async function buildPracticeMixed() {
   if (!llmReady()) { toast('混合组卷需要先配置可用的大模型'); render(); return; }
   const total = Math.max(1, Math.min(10, Number(ui.practiceCount) || 5));
   if (total < 2) { toast('混合组卷至少需要 2 道题，请增加题目数量'); return; }
-  const courseId = ui.practiceCourse || 'math';
+  const courseId = ui.practiceCourse || db.courseId || 'math';
   const pointId = ui.practicePoint || '';
   const difficulty = ui.practiceDifficulty || '';
   const focusPointIds = ui.practiceWrongOnly ? practiceWrongPointIds(courseId) : null;
@@ -11305,7 +11344,7 @@ const NAV_TEACHER = [
 
 const NAV_STUDENT = [
   { key: 'practice', icon: '✍️', label: '课堂与作业' },
-  { key: 'practice-self', icon: '🎯', label: '自主练习' },
+  { key: 'practice-self', icon: '🎯', label: '举一反三' },
   { key: 'learn', icon: '🧭', label: '知识导图' },
   { key: 'wrong', icon: '🧾', label: '错题本' },
   { key: 'ai', icon: '🤖', label: 'AI 问答' },
@@ -11325,7 +11364,7 @@ const TITLES = {
   'teacher/analytics': ['学情看板', '班级提交、正确率与知识点掌握情况'],
   'student/learn': ['知识导图', '点击章节与知识点，查看公式与课件来源'],
   'student/practice': ['课堂与作业', '完成课堂问答与课后作业'],
-  'student/practice-self': ['自主练习', '往年真题、AI 出题或混合组卷，支持按错题知识点强化'],
+  'student/practice-self': ['举一反三 · 错题强化', '按错题知识点练习，自由选择往年真题、AI 出题或混合组卷'],
   'student/wrong': ['错题本 · 举一反三', '一键错题变式，或选择往年真题、AI 新题与混合组卷'],
   'student/ai': ['AI 问答', '基于课件的 AI 答疑，提问会汇总给老师讲评'],
   'student/messages': ['私信与问答', '向老师提问，或匿名分享给全班']
@@ -14930,11 +14969,30 @@ function practiceCoursePoints(courseId) {
 }
 
 function practiceSelfView() {
-  const courseId = ui.practiceCourse || 'math';
+  const courseId = ui.practiceCourse || db.courseId || 'math';
   const points = practiceCoursePoints(courseId);
   const ready = llmReady();
   const wrongPointIds = practiceWrongPointIds(courseId);
+  const wrongCount = studentWrongQuestions(courseId).length;
+  const source = ['exam', 'ai', 'mixed'].includes(ui.practiceSource) ? ui.practiceSource : 'exam';
   const records = (db.practiceRecords || []).filter(r => r.studentId === (db.session.userId || 's1'));
+
+  const sourceOptions = [
+    { id: 'exam', icon: '真', title: '往年真题', desc: '从课程历年试卷中抽题，保留标准答案与解析。', tag: '无需大模型' },
+    { id: 'ai', icon: 'AI', title: 'AI 出新题', desc: '围绕薄弱知识点变化考法，现场生成练习。', tag: ready ? '模型已就绪' : '需配置模型' },
+    { id: 'mixed', icon: '混', title: '真题 + AI 混合', desc: '两类题穿插组卷，既熟悉考法又强化迁移。', tag: ready ? '各约一半' : '需配置模型' }
+  ];
+  const sourceCards = sourceOptions.map(item => `
+    <button type="button" class="practice-source-option ${source === item.id ? 'active' : ''}" data-act="practice-source" data-id="${item.id}" aria-pressed="${source === item.id}">
+      <span class="practice-source-icon">${item.icon}</span>
+      <b>${item.title}</b>
+      <small>${item.desc}</small>
+      <span class="practice-source-tag">${item.tag}</span>
+    </button>`).join('');
+  const sourceTitle = sourceOptions.find(item => item.id === source).title;
+  const startLabel = ui.practiceGenLoading && source !== 'exam'
+    ? 'AI 正在出题…'
+    : source === 'exam' ? '开始真题练习' : source === 'ai' ? '开始 AI 举一反三' : '开始混合练习';
 
   const courseChips = Object.keys(db.courses).map(id => `
     <button class="chip-btn ${courseId === id ? 'active' : ''}" data-act="practice-course" data-id="${id}">${esc(db.courses[id].course.name)}</button>
@@ -14963,16 +15021,19 @@ function practiceSelfView() {
   <div class="redo-entry">
     <div>
       <span class="badge ai">错题举一反三</span>
-      <h2>从薄弱知识点开始强化</h2>
-      <p>先选错题做 AI 变式，或在这里选择往年真题、AI 新题、两者混合。</p>
+      <h2>不只弄懂一道题，更能做对一类题</h2>
+      <p>当前课程 ${wrongCount} 道错题、${wrongPointIds.length} 个薄弱知识点。选择真题、AI 新题或混合练习，针对性巩固。</p>
     </div>
-    <div class="redo-entry-actions"><a class="btn btn-primary" href="#/student/wrong">选择错题开始练习</a></div>
+    <div class="redo-entry-actions"><a class="btn" href="#/student/wrong">查看错题本</a></div>
   </div>
   <div class="practice-layout">
     <div>
       <div class="card">
-        <div class="card-head"><h2>🎯 组卷设置</h2></div>
+        <div class="card-head"><h2>1. 选择出题方式</h2><span class="badge brand">${sourceTitle}</span></div>
         <div class="card-body">
+          <div class="practice-source-grid">${sourceCards}</div>
+          <div class="divider"></div>
+          <div class="practice-section-title">2. 设置练习范围</div>
           <div class="field"><label>选择课程</label><div class="chip-row">${courseChips}</div></div>
           <div class="field"><label>难度</label><div class="chip-row">${diffChips}</div></div>
           <div class="field"><label>知识点</label><div class="chip-row">${pointChips}</div></div>
@@ -14987,17 +15048,16 @@ function practiceSelfView() {
             <input class="input" type="number" id="practice-count" min="1" max="10" value="${ui.practiceCount || 5}" style="max-width:120px">
           </div>
           <div class="divider"></div>
-          <div class="q-actions" style="flex-wrap:wrap">
-            <button class="btn btn-primary" data-act="practice-build-exam" ${ui.practiceGenLoading ? 'disabled' : ''}>🎯 从真题库抽题组卷</button>
-            <button class="btn btn-ai" data-act="practice-build-ai" ${ready && !ui.practiceGenLoading ? '' : 'disabled'}>✨ 让 AI 现场出题${ui.practiceGenLoading ? '（生成中…）' : ''}</button>
-            <button class="btn" data-act="practice-build-mixed" ${ready && !ui.practiceGenLoading ? '' : 'disabled'}>真题＋AI 混合组卷${ui.practiceGenLoading ? '（生成中…）' : ''}</button>
+          <div class="practice-start-row">
+            <span class="form-hint">${ui.practiceWrongOnly ? `优先覆盖 ${wrongPointIds.length} 个错题知识点` : '按当前课程与筛选条件组卷'} · ${sourceTitle}</span>
+            <button class="btn btn-primary" data-act="practice-start" ${ui.practiceGenLoading || (source !== 'exam' && !ready) ? 'disabled' : ''}>${startLabel}</button>
           </div>
-          ${!ready ? '<div class="form-hint" style="margin-top:10px">AI 出题需先在右上角「模型」配置可用的大模型；未配置时可先用真题库练习。</div>' : ''}
+          ${!ready && source !== 'exam' ? '<div class="form-hint" style="margin-top:10px">请先在右上角「模型」中配置可用的大模型，或切换到「往年真题」直接开始。</div>' : ''}
         </div>
       </div>
     </div>
     <div class="card practice-side">
-      <div class="card-head"><h2>📚 练习历史</h2><span class="badge">${records.length}</span></div>
+      <div class="card-head"><h2>练习历史</h2><span class="badge">${records.length}</span></div>
       <div class="card-body">${historyHtml}</div>
     </div>
   </div>`;
@@ -15429,8 +15489,8 @@ function wrongBookView() {
       <p>当前课程 ${wrongs.length} 道错题，可一键生成同知识点变式，也可选择真题、AI 或混合组卷。</p>
     </div>
     <div class="redo-entry-actions">
-      <button class="btn btn-primary" data-act="start-redo-all" ${wrongs.length ? '' : 'disabled'}>开始全部错题变式</button>
-      <button class="btn" data-act="wrong-to-practice">选择真题 / AI / 混合</button>
+      <button class="btn btn-primary" data-act="wrong-to-practice">举一反三：真题 / AI / 混合</button>
+      <button class="btn" data-act="start-redo-all" ${wrongs.length ? '' : 'disabled'}>仅做全部错题的 AI 变式</button>
     </div>
   </div>
   <div class="card" style="margin-bottom:16px">
@@ -17326,12 +17386,13 @@ document.addEventListener('click', event => {
       ui.practiceWrongOnly = !ui.practiceWrongOnly; ui.practicePoint = ''; render(); break;
     case 'practice-difficulty':
       ui.practiceDifficulty = target.dataset.level || ''; render(); break;
-    case 'practice-build-exam':
-      buildPracticeExam(); break;
-    case 'practice-build-ai':
-      buildPracticeAi(); break;
-    case 'practice-build-mixed':
-      buildPracticeMixed(); break;
+    case 'practice-source':
+      ui.practiceSource = id; render(); break;
+    case 'practice-start':
+      if (ui.practiceSource === 'ai') buildPracticeAi();
+      else if (ui.practiceSource === 'mixed') buildPracticeMixed();
+      else buildPracticeExam();
+      break;
     case 'practice-option':
       setPracticeOption(id, Number(target.dataset.index)); break;
     case 'submit-practice':

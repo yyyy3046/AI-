@@ -145,7 +145,7 @@ const NAV_TEACHER = [
 
 const NAV_STUDENT = [
   { key: 'practice', icon: '✍️', label: '课堂与作业' },
-  { key: 'practice-self', icon: '🎯', label: '自主练习' },
+  { key: 'practice-self', icon: '🎯', label: '举一反三' },
   { key: 'learn', icon: '🧭', label: '知识导图' },
   { key: 'wrong', icon: '🧾', label: '错题本' },
   { key: 'ai', icon: '🤖', label: 'AI 问答' },
@@ -165,7 +165,7 @@ const TITLES = {
   'teacher/analytics': ['学情看板', '班级提交、正确率与知识点掌握情况'],
   'student/learn': ['知识导图', '点击章节与知识点，查看公式与课件来源'],
   'student/practice': ['课堂与作业', '完成课堂问答与课后作业'],
-  'student/practice-self': ['自主练习', '往年真题、AI 出题或混合组卷，支持按错题知识点强化'],
+  'student/practice-self': ['举一反三 · 错题强化', '按错题知识点练习，自由选择往年真题、AI 出题或混合组卷'],
   'student/wrong': ['错题本 · 举一反三', '一键错题变式，或选择往年真题、AI 新题与混合组卷'],
   'student/ai': ['AI 问答', '基于课件的 AI 答疑，提问会汇总给老师讲评'],
   'student/messages': ['私信与问答', '向老师提问，或匿名分享给全班']

@@ -616,11 +616,30 @@ function practiceCoursePoints(courseId) {
 }
 
 function practiceSelfView() {
-  const courseId = ui.practiceCourse || 'math';
+  const courseId = ui.practiceCourse || db.courseId || 'math';
   const points = practiceCoursePoints(courseId);
   const ready = llmReady();
   const wrongPointIds = practiceWrongPointIds(courseId);
+  const wrongCount = studentWrongQuestions(courseId).length;
+  const source = ['exam', 'ai', 'mixed'].includes(ui.practiceSource) ? ui.practiceSource : 'exam';
   const records = (db.practiceRecords || []).filter(r => r.studentId === (db.session.userId || 's1'));
+
+  const sourceOptions = [
+    { id: 'exam', icon: '真', title: '往年真题', desc: '从课程历年试卷中抽题，保留标准答案与解析。', tag: '无需大模型' },
+    { id: 'ai', icon: 'AI', title: 'AI 出新题', desc: '围绕薄弱知识点变化考法，现场生成练习。', tag: ready ? '模型已就绪' : '需配置模型' },
+    { id: 'mixed', icon: '混', title: '真题 + AI 混合', desc: '两类题穿插组卷，既熟悉考法又强化迁移。', tag: ready ? '各约一半' : '需配置模型' }
+  ];
+  const sourceCards = sourceOptions.map(item => `
+    <button type="button" class="practice-source-option ${source === item.id ? 'active' : ''}" data-act="practice-source" data-id="${item.id}" aria-pressed="${source === item.id}">
+      <span class="practice-source-icon">${item.icon}</span>
+      <b>${item.title}</b>
+      <small>${item.desc}</small>
+      <span class="practice-source-tag">${item.tag}</span>
+    </button>`).join('');
+  const sourceTitle = sourceOptions.find(item => item.id === source).title;
+  const startLabel = ui.practiceGenLoading && source !== 'exam'
+    ? 'AI 正在出题…'
+    : source === 'exam' ? '开始真题练习' : source === 'ai' ? '开始 AI 举一反三' : '开始混合练习';
 
   const courseChips = Object.keys(db.courses).map(id => `
     <button class="chip-btn ${courseId === id ? 'active' : ''}" data-act="practice-course" data-id="${id}">${esc(db.courses[id].course.name)}</button>
@@ -649,16 +668,19 @@ function practiceSelfView() {
   <div class="redo-entry">
     <div>
       <span class="badge ai">错题举一反三</span>
-      <h2>从薄弱知识点开始强化</h2>
-      <p>先选错题做 AI 变式，或在这里选择往年真题、AI 新题、两者混合。</p>
+      <h2>不只弄懂一道题，更能做对一类题</h2>
+      <p>当前课程 ${wrongCount} 道错题、${wrongPointIds.length} 个薄弱知识点。选择真题、AI 新题或混合练习，针对性巩固。</p>
     </div>
-    <div class="redo-entry-actions"><a class="btn btn-primary" href="#/student/wrong">选择错题开始练习</a></div>
+    <div class="redo-entry-actions"><a class="btn" href="#/student/wrong">查看错题本</a></div>
   </div>
   <div class="practice-layout">
     <div>
       <div class="card">
-        <div class="card-head"><h2>🎯 组卷设置</h2></div>
+        <div class="card-head"><h2>1. 选择出题方式</h2><span class="badge brand">${sourceTitle}</span></div>
         <div class="card-body">
+          <div class="practice-source-grid">${sourceCards}</div>
+          <div class="divider"></div>
+          <div class="practice-section-title">2. 设置练习范围</div>
           <div class="field"><label>选择课程</label><div class="chip-row">${courseChips}</div></div>
           <div class="field"><label>难度</label><div class="chip-row">${diffChips}</div></div>
           <div class="field"><label>知识点</label><div class="chip-row">${pointChips}</div></div>
@@ -673,17 +695,16 @@ function practiceSelfView() {
             <input class="input" type="number" id="practice-count" min="1" max="10" value="${ui.practiceCount || 5}" style="max-width:120px">
           </div>
           <div class="divider"></div>
-          <div class="q-actions" style="flex-wrap:wrap">
-            <button class="btn btn-primary" data-act="practice-build-exam" ${ui.practiceGenLoading ? 'disabled' : ''}>🎯 从真题库抽题组卷</button>
-            <button class="btn btn-ai" data-act="practice-build-ai" ${ready && !ui.practiceGenLoading ? '' : 'disabled'}>✨ 让 AI 现场出题${ui.practiceGenLoading ? '（生成中…）' : ''}</button>
-            <button class="btn" data-act="practice-build-mixed" ${ready && !ui.practiceGenLoading ? '' : 'disabled'}>真题＋AI 混合组卷${ui.practiceGenLoading ? '（生成中…）' : ''}</button>
+          <div class="practice-start-row">
+            <span class="form-hint">${ui.practiceWrongOnly ? `优先覆盖 ${wrongPointIds.length} 个错题知识点` : '按当前课程与筛选条件组卷'} · ${sourceTitle}</span>
+            <button class="btn btn-primary" data-act="practice-start" ${ui.practiceGenLoading || (source !== 'exam' && !ready) ? 'disabled' : ''}>${startLabel}</button>
           </div>
-          ${!ready ? '<div class="form-hint" style="margin-top:10px">AI 出题需先在右上角「模型」配置可用的大模型；未配置时可先用真题库练习。</div>' : ''}
+          ${!ready && source !== 'exam' ? '<div class="form-hint" style="margin-top:10px">请先在右上角「模型」中配置可用的大模型，或切换到「往年真题」直接开始。</div>' : ''}
         </div>
       </div>
     </div>
     <div class="card practice-side">
-      <div class="card-head"><h2>📚 练习历史</h2><span class="badge">${records.length}</span></div>
+      <div class="card-head"><h2>练习历史</h2><span class="badge">${records.length}</span></div>
       <div class="card-body">${historyHtml}</div>
     </div>
   </div>`;
@@ -1115,8 +1136,8 @@ function wrongBookView() {
       <p>当前课程 ${wrongs.length} 道错题，可一键生成同知识点变式，也可选择真题、AI 或混合组卷。</p>
     </div>
     <div class="redo-entry-actions">
-      <button class="btn btn-primary" data-act="start-redo-all" ${wrongs.length ? '' : 'disabled'}>开始全部错题变式</button>
-      <button class="btn" data-act="wrong-to-practice">选择真题 / AI / 混合</button>
+      <button class="btn btn-primary" data-act="wrong-to-practice">举一反三：真题 / AI / 混合</button>
+      <button class="btn" data-act="start-redo-all" ${wrongs.length ? '' : 'disabled'}>仅做全部错题的 AI 变式</button>
     </div>
   </div>
   <div class="card" style="margin-bottom:16px">

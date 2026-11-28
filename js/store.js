@@ -59,6 +59,7 @@ const ui = {
   wrongSelected: [],
   wrongPointFilter: '',
   practiceWrongOnly: false,
+  practiceSource: 'exam',
   redo: null,
   exTargets: null,
   reviewPointId: null,
