@@ -792,7 +792,7 @@ button.tree-node:active { transform: translateY(-50%); box-shadow: var(--shadow-
 .sd-thumb .parsed-thumb-text { position: absolute; left: 5px; right: 5px; top: 5px; bottom: auto; padding: 0; background: transparent; color: #334155; font-size: 9px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sd-loading-modal { min-height: 280px; }
 
-/* 每日独立课件发放 */
+/* 独立课件发放 */
 .deck-release-modal { width: 620px; }
 .deck-file-input { padding: 12px; border-style: dashed; background: var(--surface-2); }
 .deck-date-group + .deck-date-group { margin-top: 18px; }
@@ -13256,14 +13256,14 @@ function deckReleaseModal() {
   <div class="modal deck-release-modal">
     <div class="drawer-head">
       <div>
-        <h3>${isEdit ? '编辑课件发放' : '上传并发放每日课件'}</h3>
-        <div class="sub">每次上传一份独立 PPTX；上课日期用于归档，发放时间决定学生何时可见</div>
+        <h3>${isEdit ? '编辑课件发放' : '上传并发放课件'}</h3>
+        <div class="sub">有课才发：每次上传一份独立 PPTX，上课日期用于归档，发放时间决定学生何时可见</div>
       </div>
       <button class="close-btn" data-act="close-deck-release">×</button>
     </div>
     <form class="modal-body" id="deck-release-form" onsubmit="return false">
       ${!isEdit ? `<div class="field">
-        <label>每日独立课件 <span class="danger">*</span></label>
+        <label>独立课件 <span class="danger">*</span></label>
         <input class="input deck-file-input" type="file" id="dr-file" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation">
         <div class="form-hint" id="dr-file-info">真实解析每页文字与 PNG/JPEG 图片；支持 .pptx，不支持旧 .ppt、动画和复杂特效，最大 50MB。</div>
       </div>` : fileInfo}
@@ -13309,7 +13309,7 @@ function deckReleaseFileMeta(r) {
 /** 教师端：按实际上课日期分组管理独立课件 */
 function deckReleaseManageListHtml() {
   const list = currentDeckReleases();
-  if (!list.length) return '<div class="empty">暂无发放记录，点击「新增发放」上传每日独立课件</div>';
+  if (!list.length) return '<div class="empty">暂无发放记录，点击「上传并发放」上传独立课件</div>';
   return groupDeckReleases(list, false).map(group => `<section class="deck-date-group">
     <div class="deck-date-heading"><b>${lessonDateHeading(group.date)}</b><span>${group.items.length} 份</span></div>
     ${group.items.map(r => {
@@ -13851,8 +13851,8 @@ function studioView() {
     <div class="card" style="margin-top:16px">
       <div class="card-head">
         <div>
-          <h2>每日课件发放</h2>
-          <div class="sub">每天上传独立 PPTX，分别设置上课日期与发放时间；到点自动对学生可见，历史可查</div>
+          <h2>课件发放</h2>
+          <div class="sub">按上课安排上传独立 PPTX，课前设置发放时间；到点自动对学生可见，历史可查</div>
         </div>
         <button class="btn btn-sm btn-primary" data-act="open-deck-release-modal">＋ 上传并发放</button>
       </div>
@@ -15403,7 +15403,7 @@ function learnView() {
   <div class="notice" style="margin-top:16px">
     <span>${tab === 'ppt' ? '📽️' : (tab === 'check' ? '✅' : '🧭')}</span>
     <div>${tab === 'ppt'
-      ? '每日课件由老师独立上传并按上课日期归档；到发放时间后会自动出现。点击「查看 PPT」可翻页，今天、提前发放和历史课件都可回看。'
+      ? '课件由老师按上课安排独立上传并按上课日期归档；到发放时间后会自动出现。点击「查看 PPT」可翻页，今日、提前发放和历史课件都可回看。'
       : tab === 'check'
         ? '这是<b>你自己的掌握清单</b>：逐个知识点判断「已掌握 / 待复习」，标记只保存在本地，帮你看清复习重点。'
         : '点击「章节 → 小节 → 知识点」逐层展开，点击具体知识点可查看<b>公式、参数含义、示例与课件页码</b>。有疑问可以直接向老师提问。'}</div>
@@ -15672,7 +15672,7 @@ function coursewareView() {
   const releasesHtml = `
     <div class="deck-releases-student">
       <div class="deck-student-head">
-        <b>📤 老师发放的每日课件</b>
+        <b>📤 老师发放的课件</b>
         <span class="muted">今日优先 · 提前发放可见 · 历史随时可查</span>
       </div>
       ${deckReleaseStudentListHtml()}
@@ -15688,7 +15688,7 @@ function coursewareView() {
   const next = pages[index + 1];
 
   return `${releasesHtml}
-  <div class="deck-summary-head"><b>知识点课件摘要</b><span>以下来自课程知识导图页码标注，与每日独立 PPT 分开</span></div>
+  <div class="deck-summary-head"><b>知识点课件摘要</b><span>以下来自课程知识导图页码标注，与独立发放的 PPT 分开</span></div>
   <div class="card-body ppt-layout">
     <div class="ppt-pages">
       <div class="ppt-pages-head">课件页 · 已标注 ${pages.length} 页</div>

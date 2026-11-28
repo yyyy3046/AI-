@@ -99,7 +99,7 @@ function learnView() {
   <div class="notice" style="margin-top:16px">
     <span>${tab === 'ppt' ? '📽️' : (tab === 'check' ? '✅' : '🧭')}</span>
     <div>${tab === 'ppt'
-      ? '每日课件由老师独立上传并按上课日期归档；到发放时间后会自动出现。点击「查看 PPT」可翻页，今天、提前发放和历史课件都可回看。'
+      ? '课件由老师按上课安排独立上传并按上课日期归档；到发放时间后会自动出现。点击「查看 PPT」可翻页，今日、提前发放和历史课件都可回看。'
       : tab === 'check'
         ? '这是<b>你自己的掌握清单</b>：逐个知识点判断「已掌握 / 待复习」，标记只保存在本地，帮你看清复习重点。'
         : '点击「章节 → 小节 → 知识点」逐层展开，点击具体知识点可查看<b>公式、参数含义、示例与课件页码</b>。有疑问可以直接向老师提问。'}</div>
@@ -368,7 +368,7 @@ function coursewareView() {
   const releasesHtml = `
     <div class="deck-releases-student">
       <div class="deck-student-head">
-        <b>📤 老师发放的每日课件</b>
+        <b>📤 老师发放的课件</b>
         <span class="muted">今日优先 · 提前发放可见 · 历史随时可查</span>
       </div>
       ${deckReleaseStudentListHtml()}
@@ -384,7 +384,7 @@ function coursewareView() {
   const next = pages[index + 1];
 
   return `${releasesHtml}
-  <div class="deck-summary-head"><b>知识点课件摘要</b><span>以下来自课程知识导图页码标注，与每日独立 PPT 分开</span></div>
+  <div class="deck-summary-head"><b>知识点课件摘要</b><span>以下来自课程知识导图页码标注，与独立发放的 PPT 分开</span></div>
   <div class="card-body ppt-layout">
     <div class="ppt-pages">
       <div class="ppt-pages-head">课件页 · 已标注 ${pages.length} 页</div>

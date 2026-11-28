@@ -785,7 +785,7 @@ button.tree-node:active { transform: translateY(-50%); box-shadow: var(--shadow-
 .sd-thumb .parsed-thumb-text { position: absolute; left: 5px; right: 5px; top: 5px; bottom: auto; padding: 0; background: transparent; color: #334155; font-size: 9px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sd-loading-modal { min-height: 280px; }
 
-/* 每日独立课件发放 */
+/* 独立课件发放 */
 .deck-release-modal { width: 620px; }
 .deck-file-input { padding: 12px; border-style: dashed; background: var(--surface-2); }
 .deck-date-group + .deck-date-group { margin-top: 18px; }

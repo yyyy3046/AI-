@@ -1198,14 +1198,14 @@ function deckReleaseModal() {
   <div class="modal deck-release-modal">
     <div class="drawer-head">
       <div>
-        <h3>${isEdit ? '编辑课件发放' : '上传并发放每日课件'}</h3>
-        <div class="sub">每次上传一份独立 PPTX；上课日期用于归档，发放时间决定学生何时可见</div>
+        <h3>${isEdit ? '编辑课件发放' : '上传并发放课件'}</h3>
+        <div class="sub">有课才发：每次上传一份独立 PPTX，上课日期用于归档，发放时间决定学生何时可见</div>
       </div>
       <button class="close-btn" data-act="close-deck-release">×</button>
     </div>
     <form class="modal-body" id="deck-release-form" onsubmit="return false">
       ${!isEdit ? `<div class="field">
-        <label>每日独立课件 <span class="danger">*</span></label>
+        <label>独立课件 <span class="danger">*</span></label>
         <input class="input deck-file-input" type="file" id="dr-file" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation">
         <div class="form-hint" id="dr-file-info">真实解析每页文字与 PNG/JPEG 图片；支持 .pptx，不支持旧 .ppt、动画和复杂特效，最大 50MB。</div>
       </div>` : fileInfo}
@@ -1251,7 +1251,7 @@ function deckReleaseFileMeta(r) {
 /** 教师端：按实际上课日期分组管理独立课件 */
 function deckReleaseManageListHtml() {
   const list = currentDeckReleases();
-  if (!list.length) return '<div class="empty">暂无发放记录，点击「新增发放」上传每日独立课件</div>';
+  if (!list.length) return '<div class="empty">暂无发放记录，点击「上传并发放」上传独立课件</div>';
   return groupDeckReleases(list, false).map(group => `<section class="deck-date-group">
     <div class="deck-date-heading"><b>${lessonDateHeading(group.date)}</b><span>${group.items.length} 份</span></div>
     ${group.items.map(r => {

@@ -131,8 +131,8 @@ function studioView() {
     <div class="card" style="margin-top:16px">
       <div class="card-head">
         <div>
-          <h2>每日课件发放</h2>
-          <div class="sub">每天上传独立 PPTX，分别设置上课日期与发放时间；到点自动对学生可见，历史可查</div>
+          <h2>课件发放</h2>
+          <div class="sub">按上课安排上传独立 PPTX，课前设置发放时间；到点自动对学生可见，历史可查</div>
         </div>
         <button class="btn btn-sm btn-primary" data-act="open-deck-release-modal">＋ 上传并发放</button>
       </div>
