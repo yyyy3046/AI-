@@ -541,6 +541,8 @@ document.addEventListener('click', event => {
       break;
 
     /* 幻灯片原图浏览 */
+    case 'slide-deck-content':
+      break;
     case 'open-slide-deck':
       ui.slideDeck = { id: target.dataset.id || db.courseId, page: Number(target.dataset.page) || 1 };
       render();

@@ -186,7 +186,7 @@ function slideDeckModal() {
   }
   return `
   <div class="modal-mask sd-mask" data-act="close-slide-deck">
-    <div class="sd-modal" onclick="event.stopPropagation()">
+    <div class="sd-modal" data-act="slide-deck-content">
       <div class="sd-head">
         <div class="sd-title">
           <h3>${esc(deck.title)}</h3>

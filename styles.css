@@ -1487,6 +1487,7 @@ button.tree-node:active { transform: translateY(-50%); box-shadow: var(--shadow-
 .sc-btn.on.review { background: #f5a623; border-color: #f5a623; color: #fff; }
 @media (max-width: 640px) {
   .sc-summary { flex-direction: column; align-items: flex-start; }
+  .sc-tree { --sc-trunk-x: 8px; }
   .sc-chapter-head { flex-wrap: wrap; }
   .sc-branches { margin-left: 8px; }
   .sc-chapter, .sc-section { padding-left: 16px; }
@@ -1494,7 +1495,7 @@ button.tree-node:active { transform: translateY(-50%); box-shadow: var(--shadow-
   .sc-sections, .sc-points { margin-left: 8px; }
   .sc-chapter-title { flex-basis: 100%; overflow-wrap: anywhere; }
   .sc-leaf { padding-left: 18px; }
-  .sc-leaf::after { width: 12px; }
+  .sc-leaf::after { width: 18px; }
   .sc-actions { gap: 4px; }
   .sc-btn { padding: 4px 8px; }
 }
