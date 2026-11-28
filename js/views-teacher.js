@@ -705,6 +705,7 @@ function liveView() {
 
 function analyticsView() {
   const data = analyticsData();
+  const qaData = qaSummaryData();
 
   const radarItems = data.radarItems || [];
   const masteryBarsHtml = radarItems.map(row => {
@@ -758,26 +759,38 @@ function analyticsView() {
       <span class="badge danger">${e.count} 人错</span>
     </div>`).join('');
 
-  const wrongPointsHtml = data.wrongPoints.map((row, index) => `
+  const insightRowsHtml = qaData.rows.map((row, index) => `
     <div class="ws-row ${index < 3 ? 'priority' : ''}">
       <span class="ws-rank">${index + 1}</span>
       <div class="ws-main">
         <div class="ws-title">
-          <b>${esc(row.title)}</b>
-          <span>课件第 ${row.page} 页</span>
-          <span class="badge danger">${row.students} 人 · ${row.wrong} 次错</span>
-          <span class="badge">错误率 ${row.rate}%</span>
-          ${index < 3 ? '<span class="badge warning">建议下节课先提</span>' : ''}
+          <b>${esc(row.point.title)}</b>
+          <span>课件第 ${row.point.page} 页</span>
+          ${row.askCount ? `<span class="badge ai">${row.askStudentCount} 人问 · ${row.askCount} 次</span>` : ''}
+          ${row.wrong ? `<span class="badge danger">${row.wrongStudents} 人 · ${row.wrong} 次错</span><span class="badge">错误率 ${row.rate}%</span>` : ''}
+          ${index < 3 ? '<span class="badge warning">建议优先讲评</span>' : ''}
         </div>
-        <div class="ws-stems">
-          ${row.stems.map(stem => `<span>${esc(stem.length > 40 ? stem.slice(0, 40) + '…' : stem)}</span>`).join('')}
-        </div>
+        ${row.askCount ? `<div class="ws-source">私信 ${row.privateCount} · 问答广场 ${row.publicCount} · AI 提问 ${row.aiCount}</div>` : ''}
+        ${row.askStems.length ? `<div class="ws-stems">${row.askStems.map(stem => `<span>提问：${esc(stem.length > 44 ? stem.slice(0, 44) + '…' : stem)}</span>`).join('')}</div>` : ''}
+        ${row.wrong && row.stems.length ? `<div class="ws-stems">${row.stems.slice(0, 1).map(stem => `<span>错题：${esc(stem.length > 44 ? stem.slice(0, 44) + '…' : stem)}</span>`).join('')}</div>` : ''}
       </div>
       <div class="ws-actions">
         <button class="btn btn-sm ${inReviewList(row.id) ? 'btn-primary' : 'btn-ghost'}" data-act="toggle-review-point" data-id="${row.id}">${inReviewList(row.id) ? '已加入讲评' : '加入讲评'}</button>
         <button class="btn btn-sm btn-ghost" data-act="open-point" data-id="${row.id}">查看知识点</button>
       </div>
     </div>`).join('');
+
+  const unlinkedHtml = qaData.unlinkedItems.length ? `
+    <div class="analytics-unlinked">
+      <div class="analytics-unlinked-head"><b>未关联知识点的提问</b><span class="badge">${qaData.unlinkedItems.length} 条</span></div>
+      ${qaData.unlinkedItems.slice(0, 6).map(item => `
+        <div class="analytics-unlinked-row">
+          <span class="badge">${esc(item.source)}</span>
+          <span>${esc(item.text.length > 72 ? item.text.slice(0, 72) + '…' : item.text)}</span>
+          <small>${esc(item.createdAt || '')}</small>
+        </div>`).join('')}
+      ${qaData.unlinkedItems.length > 6 ? `<div class="form-hint">另有 ${qaData.unlinkedItems.length - 6} 条，可在「私信与广场」中查看</div>` : ''}
+    </div>` : '';
 
   const reviewItems = currentReviewList();
   const reviewHtml = reviewItems.map((item, index) => `
@@ -877,11 +890,21 @@ function analyticsView() {
 
   <div class="card" style="margin-top:16px">
     <div class="card-head">
-      <div><h2>错题汇总 · 下节课讲评</h2><div class="sub">按知识点聚合本班客观题失分，错误人数最多的排在最前</div></div>
-      <span class="badge ${data.wrongPoints.length ? 'danger' : 'success'}">${data.wrongPoints.length} 个知识点</span>
+      <div><h2>提问与错题汇总 · 下节课讲评</h2><div class="sub">汇总学生私信、问答广场、AI 提问和客观题失分，按「问的人数＋错题人数」确定优先级</div></div>
+      <div class="tag-row">
+        <span class="badge ai">${qaData.totalAsks} 条提问</span>
+        <span class="badge ${data.wrongPoints.length ? 'danger' : 'success'}">${data.wrongPoints.length} 个错题知识点</span>
+      </div>
     </div>
     <div class="card-body">
-      ${wrongPointsHtml || '<div class="empty">暂无错题数据，学生作答后这里会自动汇总</div>'}
+      <div class="tag-row analytics-qa-summary">
+        <span class="badge">学生私信 ${qaData.privateTotal}</span>
+        <span class="badge">问答广场 ${qaData.publicTotal}</span>
+        <span class="badge">AI 提问 ${qaData.aiTotal}</span>
+        ${qaData.pendingMessages ? `<span class="badge warning">${qaData.pendingMessages} 条待回答</span>` : ''}
+        ${qaData.pendingAi ? `<span class="badge warning">${qaData.pendingAi} 条 AI 提问待讲评</span>` : ''}
+      </div>
+      ${insightRowsHtml || unlinkedHtml ? insightRowsHtml + unlinkedHtml : '<div class="empty">暂无提问与错题数据，学生提问或作答后这里会自动汇总</div>'}
     </div>
   </div>
 
@@ -1536,22 +1559,51 @@ function qaSummaryData() {
     if (!kid) return null;
     if (!map[kid]) {
       const p = P(kid);
-      map[kid] = { id: kid, point: p, askCount: 0, askStudents: new Set(), wrong: 0, wrongStudents: 0, rate: 0, stems: [] };
+      map[kid] = {
+        id: kid, point: p, askCount: 0, askStudents: new Set(),
+        privateCount: 0, publicCount: 0, aiCount: 0, askStems: [],
+        wrong: 0, wrongStudents: 0, rate: 0, stems: []
+      };
     }
     return map[kid];
   };
+  const addAskStem = (group, text) => {
+    const value = String(text || '').trim();
+    if (value && group.askStems.length < 2 && !group.askStems.includes(value)) group.askStems.push(value);
+  };
 
   let unlinked = 0;
+  const unlinkedItems = [];
+  const addUnlinked = (source, text, createdAt) => {
+    const value = String(text || '').trim();
+    if (value) unlinkedItems.push({ source, text: value, createdAt: createdAt || '' });
+  };
   aiQs.forEach(q => {
     const g = ensure(q.knowledgeId);
-    if (g) { g.askCount++; g.askStudents.add(q.studentId); }
-    else unlinked++;
+    if (g) {
+      g.askCount++;
+      g.aiCount++;
+      g.askStudents.add(q.studentId);
+      addAskStem(g, q.question);
+    } else {
+      unlinked++;
+      addUnlinked('AI 提问', q.question, q.createdAt);
+    }
   });
   msgs.forEach(m => {
     const q = m.questionId ? Q(m.questionId) : null;
     const g = ensure(q ? q.knowledgeId : null);
-    if (g) { g.askCount++; g.askStudents.add(m.authorId); }
-    else unlinked++;
+    const isPrivate = m.visibility === 'private';
+    const source = isPrivate ? '学生私信' : '问答广场';
+    if (g) {
+      g.askCount++;
+      if (isPrivate) g.privateCount++; else g.publicCount++;
+      g.askStudents.add(m.authorId);
+      addAskStem(g, m.body);
+    } else {
+      unlinked++;
+      addUnlinked(source, m.body, m.createdAt);
+    }
   });
 
   const wrongPoints = analyticsData().wrongPoints || [];
@@ -1579,6 +1631,10 @@ function qaSummaryData() {
     pendingMessages,
     pendingAi,
     unlinked,
+    unlinkedItems,
+    privateTotal: msgs.filter(m => m.visibility === 'private').length,
+    publicTotal: msgs.filter(m => m.visibility === 'public').length,
+    aiTotal: aiQs.length,
     wrongPointCount: wrongPoints.length,
     wrongStudents: wrongPoints.reduce((s, w) => s + w.students, 0)
   };
