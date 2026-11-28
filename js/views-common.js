@@ -417,11 +417,12 @@ function pageActions(pageKey) {
 /* ---------------- 思维导图 ---------------- */
 
 function mindmapView() {
-  const rowH = 78;
-  const padTop = 28;
-  const colX = [0, 148, 342, 518];
-  const colW = [104, 150, 132, 200];
+  const rowH = 94;
+  const padTop = 32;
+  const colX = [0, 152, 356, 548];
+  const colW = [108, 158, 144, 228];
   const collapsed = ui.mmCollapsed || {};
+  const checkMap = db.session.role === 'student' ? selfCheckOf(db.courseId) : {};
   let cursor = 0;
   const nodes = [];
   const links = [];
@@ -440,7 +441,8 @@ function mindmapView() {
         if (!p) return;
         node.children.push({
           id: p.id, type: 'point', title: p.title, page: p.page,
-          formula: p.formulas[0], x: colX[3], w: colW[3], y: rowCenter()
+          formula: p.formulas[0], status: checkMap[p.id] || '',
+          x: colX[3], w: colW[3], y: rowCenter()
         });
         cursor++;
       });
@@ -507,10 +509,16 @@ function mindmapView() {
       </div>`;
     }
     if (node.type === 'point') {
-      return `<button class="tree-node point" style="${style}" data-act="open-point" data-id="${node.id}">
-        <span class="tn-page">第 ${node.page} 页</span>
-        <div class="tn-title">${esc(node.title)}</div>
-        <div class="tn-formula">${esc(node.formula)}</div>
+      const status = node.status === 'mastered'
+        ? ['mastered', '已掌握']
+        : (node.status === 'review' ? ['review', '待复习'] : ['unmarked', '未标记']);
+      return `<button class="tree-node point" style="${style}" data-act="open-point" data-id="${node.id}" title="查看 ${esc(node.title)} 详情">
+        <span class="tn-point-meta">
+          ${db.session.role === 'student' ? `<span class="tn-status ${status[0]}">${status[1]}</span>` : ''}
+          <span class="tn-source">课件第 ${node.page} 页</span>
+        </span>
+        <span class="tn-title">${esc(node.title)}</span>
+        ${node.formula ? `<span class="tn-formula">${esc(node.formula)}</span>` : ''}
       </button>`;
     }
     const isCollapsed = !!collapsed[node.id];

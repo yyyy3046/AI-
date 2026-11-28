@@ -189,7 +189,7 @@ function selfCheckView() {
       const rows = pts.map(p => {
         const cur = map[p.id] || '';
         return `
-        <div class="sc-row">
+        <div class="sc-leaf">
           <div class="sc-point">
             <span class="sc-dot ${cur || 'none'}"></span>
             <span class="sc-title">${esc(p.title)}</span>
@@ -205,7 +205,7 @@ function selfCheckView() {
       return `
       <div class="sc-section">
         <div class="sc-section-title">${esc(sec.title)}</div>
-        ${rows}
+        <div class="sc-points">${rows}</div>
       </div>`;
     }).filter(Boolean).join('');
 
@@ -217,7 +217,7 @@ function selfCheckView() {
         <div class="sc-progress"><div class="sc-progress-bar" style="width:${chPct}%"></div></div>
         <span class="sc-chapter-meta">${chMastered}/${chTotal}</span>
       </div>
-      ${secHtml}
+      <div class="sc-sections">${secHtml}</div>
     </div>`;
   }).filter(Boolean).join('');
 
@@ -248,7 +248,10 @@ function selfCheckView() {
       <button class="btn btn-sm btn-ghost" data-act="self-check-reset">清空记录</button>
     </div>
 
-    ${body || '<div class="empty">当前筛选下没有知识点</div>'}
+    ${body ? `<div class="sc-tree">
+      <div class="sc-root">${esc(db.course.name)}</div>
+      <div class="sc-branches">${body}</div>
+    </div>` : '<div class="empty">当前筛选下没有知识点</div>'}
   </div>`;
 }
 
