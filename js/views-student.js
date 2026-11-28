@@ -1093,6 +1093,17 @@ function wrongBookView() {
   }).join('');
 
   return `
+  <div class="redo-entry">
+    <div>
+      <span class="badge ai">举一反三 · 错题强化</span>
+      <h2>把错题变成会做的题</h2>
+      <p>当前课程 ${wrongs.length} 道错题，可一键生成同知识点变式，也可选择真题、AI 或混合组卷。</p>
+    </div>
+    <div class="redo-entry-actions">
+      <button class="btn btn-primary" data-act="start-redo-all" ${wrongs.length ? '' : 'disabled'}>开始全部错题变式</button>
+      <button class="btn" data-act="wrong-to-practice">选择真题 / AI / 混合</button>
+    </div>
+  </div>
   <div class="card" style="margin-bottom:16px">
     <div class="card-head">
       <div><h2>错题本</h2><div class="sub">做错或失分的题目会自动收录，可勾选同一科目的错题重新做一遍</div></div>

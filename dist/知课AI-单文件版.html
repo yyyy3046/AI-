@@ -6713,6 +6713,7 @@ const ui = {
   wrongCourseId: '',
   wrongSelected: [],
   wrongPointFilter: '',
+  practiceWrongOnly: false,
   redo: null,
   exTargets: null,
   reviewPointId: null,
@@ -6723,7 +6724,9 @@ const ui = {
   /* 教材习题下发的截止时间（时间戳），null 表示用默认 3 天 */
   exDueAt: null,
   /* 课件发放记录弹窗：新建 {} ，编辑 { id } */
-  deckReleaseDraft: null
+  deckReleaseDraft: null,
+  /* 考试组卷面板：null=关闭；打开时 { questionIds, pendingOcr, title, openAt, closeAt, duration, pointFilter, generating, ocrBusy } */
+  examBuilder: null
 };
 
 function loadDb() {
@@ -6750,6 +6753,11 @@ function loadDb() {
           if (!Array.isArray(data.deckReleases)) data.deckReleases = [];
           (data.assignments || []).forEach(a => {
             if (a.mode === 'quiz' && !a.duration) a.duration = 10;
+            if (a.mode === 'exam') {
+              if (a.openAt === undefined) a.openAt = null;
+              if (a.closeAt === undefined) a.closeAt = null;
+              if (a.duration === undefined) a.duration = null;
+            }
           });
         });
         /* 课程内容版本检测：SUBJECTS 数据更新后，自动刷新本地缓存的课程内容，
@@ -6803,6 +6811,7 @@ function resetDb() {
   ui.practiceDifficulty = '';
   ui.practiceCount = 5;
   ui.practiceGenLoading = false;
+  ui.practiceWrongOnly = false;
   ui.previewImage = null;
   ui.aiChats = {};
   ui.gen = null;
@@ -6892,6 +6901,44 @@ function totalScore(ids) {
 
 function isExpired(assignment) {
   return assignment.mode === 'homework' && !!assignment.dueAt && Date.now() > assignment.dueAt;
+}
+
+/** 提交门槛：作业已截止 / 考试已到收卷时间 → 不可再提交（auto 收卷除外，由调用方放行） */
+function isAssignmentLockedForSubmit(assignment) {
+  if (!assignment) return false;
+  if (isExpired(assignment)) return true;
+  if (assignment.mode === 'exam') return isExamClosed(assignment);
+  return false;
+}
+
+/* ---------------- 考试（章节小测）状态 ---------------- */
+
+function examStatus(a) {
+  if (!a || a.mode !== 'exam') return '';
+  const now = Date.now();
+  if (a.openAt && now < a.openAt) return 'scheduled';
+  if (a.closeAt && now >= a.closeAt) return 'closed';
+  return 'open';
+}
+function examCanEnter(a) {
+  return examStatus(a) === 'open';
+}
+function isExamClosed(a) {
+  return !!a && a.mode === 'exam' && !!a.closeAt && Date.now() >= a.closeAt;
+}
+/** 考试做题时长剩余秒数；未开始 / 无时长返回 null */
+function examRemaining(a) {
+  if (!a || a.mode !== 'exam' || !a.duration) return null;
+  const startedAt = db.quizStart && db.quizStart[a.id];
+  if (!startedAt) return null;
+  return Math.round(a.duration * 60 - (Date.now() - startedAt) / 1000);
+}
+/** 整场限时剩余秒数（quiz / exam 统一入口） */
+function wholeDurationRemaining(a) {
+  if (!a) return null;
+  if (a.mode === 'quiz') return quizRemaining(a);
+  if (a.mode === 'exam') return examRemaining(a);
+  return null;
 }
 
 function formatDue(ts) {
@@ -7042,6 +7089,7 @@ function sampleExamQuestions(courseId, opts) {
   const o = opts || {};
   let list = pool.filter(q => {
     if (o.pointId && q.knowledgeId !== o.pointId) return false;
+    if (Array.isArray(o.pointIds) && o.pointIds.length && !o.pointIds.includes(q.knowledgeId)) return false;
     if (o.difficulty && q.difficulty !== o.difficulty) return false;
     return true;
   });
@@ -8787,6 +8835,242 @@ function clampQDuration(v) {
   return Math.min(600, n);
 }
 
+/* ============================================================
+ * 考试（章节小测）：组卷 / AI 出题 / 上传识别 / 定时发布
+ * ============================================================ */
+
+function openExamBuilder() {
+  ui.examBuilder = {
+    questionIds: [],
+    pendingOcr: [],
+    title: `章节小测 · ${formatToday()}`,
+    ebOpen: '',
+    ebClose: toLocalInputValue(Date.now() + 2 * 24 * 3600 * 1000),
+    duration: 30,
+    pointFilter: '',
+    aiDiff: '基础',
+    generating: false,
+    ocrBusy: false
+  };
+  render();
+}
+function closeExamBuilder() { ui.examBuilder = null; render(); }
+
+function examBuilderToggleQuestion(qid) {
+  const eb = ui.examBuilder; if (!eb) return;
+  const i = eb.questionIds.indexOf(qid);
+  if (i >= 0) eb.questionIds.splice(i, 1); else eb.questionIds.push(qid);
+  render();
+}
+function examBuilderSetField(field, value) {
+  const eb = ui.examBuilder; if (!eb) return;
+  if (field === 'duration') eb.duration = Math.max(0, Math.min(240, Number(value) || 0));
+  else if (field === 'aiDiff') eb.aiDiff = value;
+  else eb[field] = value;
+}
+function examBuilderRemoveQuestion(idx) {
+  const eb = ui.examBuilder; if (!eb) return;
+  eb.questionIds.splice(Number(idx), 1);
+  render();
+}
+function examBuilderRemoveOcr(idx) {
+  const eb = ui.examBuilder; if (!eb) return;
+  eb.pendingOcr.splice(Number(idx), 1);
+  render();
+}
+
+/** 确认一条 OCR 识别结果：写入题库并加入已选 */
+function examBuilderConfirmOcr(idx) {
+  const eb = ui.examBuilder; if (!eb) return;
+  const raw = eb.pendingOcr[Number(idx)]; if (!raw) return;
+  const q = normalizeOcrQuestion(raw);
+  if (!q) { toast('该题信息不完整，无法加入试卷'); return; }
+  db.questions.push(q);
+  eb.questionIds.push(q.id);
+  eb.pendingOcr.splice(Number(idx), 1);
+  saveDb(); render();
+  toast('已加入试卷');
+}
+
+/** AI 出题：生成后写入题库并加入已选 */
+async function examBuilderAiGenerate() {
+  const eb = ui.examBuilder; if (!eb || eb.generating) return;
+  if (!llmReady()) { toast('请先在右上角「模型」中配置可用的大模型'); return; }
+  eb.generating = true; render();
+  const res = await generateAiQuestions(db.courseId, eb.pointFilter || '', eb.aiDiff, 3);
+  eb.generating = false;
+  if (!res.ok || !res.questions.length) { toast('AI 出题失败，请重试或检查模型配置'); render(); return; }
+  res.questions.forEach(q => {
+    db.questions.push(q);
+    eb.questionIds.push(q.id);
+  });
+  saveDb(); render();
+  toast(`AI 已生成 ${res.questions.length} 道题并加入试卷`);
+}
+
+/** 把模型识别出的原始题目对象规范化为题库题目结构（容错，避免 demo 崩溃） */
+function normalizeOcrQuestion(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const stem = String(raw.stem || '').trim();
+  if (!stem) return null;
+  let type = String(raw.type || '').toLowerCase();
+  const stamp = Date.now() + Math.floor(Math.random() * 1000);
+  const base = {
+    id: `ocr-${stamp}`,
+    stem, source: 'OCR识别',
+    knowledgeId: (ui.examBuilder && ui.examBuilder.pointFilter) || firstPracticePoint(db.courseId),
+    difficulty: '基础'
+  };
+  if (type === 'judge') {
+    base.type = 'judge';
+    base.options = ['正确', '错误'];
+    const a = raw.answer;
+    base.answer = (a === 1 || a === '1' || a === true || a === '正确' || a === '对' || a === 'T') ? 0 : 1;
+    base.score = Math.max(1, Math.min(30, Math.round(Number(raw.score) || 5)));
+    return base;
+  }
+  if (type === 'fill') {
+    base.type = 'fill';
+    base.answer = String(raw.answer != null ? raw.answer : '').trim();
+    base.score = Math.max(1, Math.min(30, Math.round(Number(raw.score) || 5)));
+    return base;
+  }
+  if (type === 'short') {
+    base.type = 'short';
+    base.options = [];
+    base.answer = null;
+    base.reference = String(raw.reference != null ? raw.reference : (raw.answer || '')).trim();
+    base.keywords = Array.isArray(raw.keywords) ? raw.keywords.map(k => String(k).trim()).filter(Boolean).slice(0, 8) : [];
+    base.score = Math.max(1, Math.min(30, Math.round(Number(raw.score) || 10)));
+    return base;
+  }
+  /* 默认按单选题处理 */
+  const options = Array.isArray(raw.options) ? raw.options.map(o => String(o).trim()).filter(Boolean) : [];
+  if (options.length >= 2) {
+    base.type = 'single';
+    base.options = options.slice(0, 6);
+    let ans = Number(raw.answer);
+    if (!Number.isInteger(ans) || ans < 0 || ans >= base.options.length) ans = 0;
+    base.answer = ans;
+    base.score = Math.max(1, Math.min(30, Math.round(Number(raw.score) || 5)));
+    return base;
+  }
+  /* 实在识别不出选项，降级为简答题（标准答案取 answer 文本），老师可在题库里编辑 */
+  base.type = 'short';
+  base.options = [];
+  base.answer = null;
+  base.reference = String(raw.answer != null ? raw.answer : '').trim() || '（请教师补充标准答案）';
+  base.keywords = [];
+  base.score = Math.max(1, Math.min(30, Math.round(Number(raw.score) || 10)));
+  return base;
+}
+
+/** 加载 pdf.js（CDN），失败则 reject；用于把 PDF 每页渲染成图片再 OCR */
+function loadPdfJs() {
+  return new Promise((resolve, reject) => {
+    if (window.pdfjsLib) { resolve(window.pdfjsLib); return; }
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    s.onload = () => {
+      if (window.pdfjsLib) { window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; resolve(window.pdfjsLib); }
+      else reject(new Error('pdfjs undefined'));
+    };
+    s.onerror = () => reject(new Error('pdfjs load failed'));
+    document.head.appendChild(s);
+  });
+}
+
+/** PDF 文件 → 每页 dataURL(jpeg) */
+async function pdfPagesToImages(file) {
+  const lib = await loadPdfJs();
+  const buf = await file.arrayBuffer();
+  const pdf = await lib.getDocument({ data: buf }).promise;
+  const imgs = [];
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    const viewport = page.getViewport({ scale: 1.6 });
+    const canvas = document.createElement('canvas');
+    canvas.width = viewport.width; canvas.height = viewport.height;
+    await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+    imgs.push(canvas.toDataURL('image/jpeg', 0.82));
+  }
+  return imgs;
+}
+
+/** 上传图片 / PDF → 视觉模型识别出结构化题目，进入「待确认」列表 */
+async function ocrQuestionsFromFiles(fileList) {
+  const eb = ui.examBuilder; if (!eb || eb.ocrBusy) return;
+  const files = Array.from(fileList || []);
+  if (!files.length) return;
+  if (!llmVisionReady()) { toast('请先在右上角「模型」中配置视觉模型，才能识别图片/PDF 题目'); return; }
+  eb.ocrBusy = true; render();
+  try {
+    let images = [];
+    for (const f of files) {
+      if (!f.type || (!f.type.startsWith('image/') && f.type !== 'application/pdf' && !/\.pdf$/i.test(f.name || ''))) { toast(`已跳过不支持的文件：${f.name}`); continue; }
+      try {
+        if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '')) {
+          images = images.concat(await pdfPagesToImages(f));
+        } else {
+          images.push(await compressImageFile(f));
+        }
+      } catch (e) { toast(`文件读取失败：${f.name}`); }
+    }
+    if (!images.length) { toast('未获得可识别的图片'); return; }
+
+    const system = `你是试卷题目识别引擎。请识别图片中的每一道题，输出严格 JSON 数组，不要任何多余文字。
+每个元素结构：{"type":"single|judge|fill|short","stem":"题干完整文本","options":["A选项","B选项",...],"answer":单选/判断填正确项索引整数(从0开始；判断0=正确1=错误)，填空填答案字符串，简答填标准答案或要点字符串,"score":分值整数,"keywords":["得分关键词"],"reference":"简答题标准答案"}
+要求：1. 只识别题目本身，不要解答；2. 数学公式用文本或 LaTeX（\\frac、\\sqrt 等）；3. 图片里有几道题就输出几个元素；4. 无法确定的题型填 short。`;
+    const content = [{ type: 'text', text: '请识别图片中的所有题目，按约定返回 JSON 数组。' }];
+    images.forEach(img => content.push({ type: 'image_url', image_url: { url: img } }));
+    let res;
+    try {
+      res = await callLLM({ messages: [{ role: 'system', content: system }, { role: 'user', content }], useVision: true, temperature: 0.2, maxTokens: 2000 });
+    } catch (e) { toast('识别失败：网络或模型错误'); return; }
+    if (!res.ok) { toast('识别失败：' + (res.reason || '模型未就绪')); return; }
+    const arr = parseQuestionArray(res.text).map(deepDecodeEscapes);
+    if (!arr.length) { toast('未识别到有效题目，请重试或转为手动加入'); return; }
+    arr.forEach(raw => {
+      const stem = String(raw && raw.stem || '').trim();
+      if (stem) eb.pendingOcr.push(raw);
+    });
+    toast(`识别到 ${eb.pendingOcr.length} 道题，请逐条确认`);
+  } finally {
+    eb.ocrBusy = false; render();
+  }
+}
+
+/** 发布考试：校验题目与时间，写入 assignment（mode=exam） */
+function examBuilderPublish() {
+  const eb = ui.examBuilder; if (!eb) return;
+  const ids = (eb.questionIds || []).filter(qid => Q(qid));
+  if (!ids.length) { toast('请至少选择或生成一道题目'); return; }
+  const closeAt = eb.ebClose ? new Date(eb.ebClose).getTime() : 0;
+  if (!closeAt || closeAt <= Date.now()) { toast('收卷时间需晚于当前时间'); return; }
+  let openAt = eb.ebOpen ? new Date(eb.ebOpen).getTime() : 0;
+  if (openAt && openAt >= closeAt) { toast('发放时间需早于收卷时间'); return; }
+  if (!openAt) openAt = null;
+  const duration = eb.duration > 0 ? clampDuration(eb.duration) : null;
+
+  const stamp = Date.now();
+  const parts = [];
+  parts.push(openAt ? `发放 ${formatDue(openAt)}` : '立即发放');
+  parts.push(`收卷 ${formatDue(closeAt)}`);
+  parts.push(duration ? `做题 ${duration} 分钟` : '不限做题时长');
+  db.assignments.push({
+    id: `${db.courseId}-exam-${stamp}`,
+    mode: 'exam',
+    title: (eb.title || '').trim() || `章节小测 · ${formatToday()}`,
+    questionIds: ids,
+    publishedAt: formatToday(),
+    note: parts.join(' · '),
+    openAt, closeAt, duration
+  });
+  ui.examBuilder = null;
+  saveDb(); render();
+  toast(`已发布考试（${ids.length} 题）`);
+}
+
 /** 现场新建题目：读取发布弹窗表单，校验后加入待发布列表 */
 function addPublishCustomQuestion() {
   const draft = ui.publishDraft;
@@ -9707,10 +9991,11 @@ function ensureAssignmentDraft(assignmentId) {
     if (q && q.type === 'short' && ui.draft[qid] === undefined) ui.draft[qid] = '';
   });
   ui.draftAssignmentId = assignmentId;
-  if (a.mode === 'quiz' && (a.duration || a.qDuration) && !mySubmission(assignmentId)) {
+  const isTimed = (a.mode === 'quiz' && (a.duration || a.qDuration)) || (a.mode === 'exam' && a.duration);
+  if (isTimed && !mySubmission(assignmentId)) {
     if (!db.quizStart) db.quizStart = {};
     if (!db.quizStart[assignmentId]) { db.quizStart[assignmentId] = Date.now(); saveDb(); }
-    if (a.qDuration) {
+    if (a.mode === 'quiz' && a.qDuration) {
       if (!db.quizQStart) db.quizQStart = {};
       if (!db.quizQStart[assignmentId]) {
         db.quizQStart[assignmentId] = {};
@@ -10157,11 +10442,13 @@ function normalizeAiQuestion(raw, idx, courseId, pointId, difficulty) {
   return q;
 }
 
-async function generateAiQuestions(courseId, pointId, difficulty, count) {
+async function generateAiQuestions(courseId, pointId, difficulty, count, focusPointIds) {
   if (!llmReady()) return { ok: false, reason: 'not-configured' };
   const n = Math.max(1, Math.min(5, Number(count) || 3));
   const course = db.courses[courseId] && db.courses[courseId].course;
-  const point = pointId ? P(pointId) : null;
+  const focusIds = Array.isArray(focusPointIds) ? focusPointIds.filter(Boolean) : [];
+  const focusPointId = pointId || (focusIds.length ? focusIds[Math.floor(Math.random() * focusIds.length)] : '');
+  const point = focusPointId ? P(focusPointId) : null;
   const diff = difficulty || '基础';
   const system = `你是高校「${course && course.name ? course.name : ''}」课程的命题专家。请严格只输出一个 JSON 数组，不要输出任何解释、代码块标记或多余文字。数组每个元素结构如下：
 {"type":"single 或 short","stem":"题干文本","options":["选项A","选项B","选项C","选项D"],"answer":单选填正确选项的索引整数(从0开始)，简答填标准答案要点字符串,"score":单选5或简答10,"keywords":["得分关键词1","得分关键词2"],"reference":"简答题的标准答案与要点，单选填空字符串"}`;
@@ -10176,7 +10463,7 @@ async function generateAiQuestions(courseId, pointId, difficulty, count) {
   const arr = parseQuestionArray(res.text).map(deepDecodeEscapes);
   const questions = [];
   arr.forEach((raw, idx) => {
-    const q = normalizeAiQuestion(raw, idx, courseId, pointId, diff);
+    const q = normalizeAiQuestion(raw, idx, courseId, focusPointId, diff);
     if (q) questions.push(q);
   });
   return { ok: true, questions };
@@ -10192,10 +10479,34 @@ function startPracticePaper(questions, courseId) {
   render();
 }
 
+function practiceWrongPointIds(courseId) {
+  return [...new Set(studentWrongQuestions(courseId)
+    .map(w => (w.question && w.question.knowledgeId) || (w.point && w.point.id))
+    .filter(Boolean))];
+}
+
+function openWrongPractice() {
+  const courseId = currentWrongCourseId() || db.courseId || 'math';
+  const wrongs = studentWrongQuestions(courseId);
+  ui.practiceCourse = courseId;
+  ui.practicePoint = '';
+  ui.practiceWrongOnly = wrongs.length > 0;
+  location.hash = '#/student/practice-self';
+  render();
+}
+
+function startAllWrongRedo() {
+  const wrongs = studentWrongQuestions(currentWrongCourseId());
+  if (!wrongs.length) { toast('当前课程暂无错题'); return; }
+  ui.wrongSelected = wrongs.map(w => w.qid);
+  startWrongRedo();
+}
+
 function buildPracticeExam() {
   const courseId = ui.practiceCourse || 'math';
   const qs = sampleExamQuestions(courseId, {
     pointId: ui.practicePoint || '',
+    pointIds: ui.practiceWrongOnly ? practiceWrongPointIds(courseId) : null,
     difficulty: ui.practiceDifficulty || '',
     count: ui.practiceCount || 5
   });
@@ -10205,13 +10516,45 @@ function buildPracticeExam() {
 async function buildPracticeAi() {
   if (!llmReady()) { toast('请先在右上角「模型」中配置可用的大模型'); render(); return; }
   const courseId = ui.practiceCourse || 'math';
+  const focusPointIds = ui.practiceWrongOnly ? practiceWrongPointIds(courseId) : null;
   ui.practiceGenLoading = true;
   render();
-  const res = await generateAiQuestions(courseId, ui.practicePoint || '', ui.practiceDifficulty || '', ui.practiceCount || 5);
+  const res = await generateAiQuestions(courseId, ui.practicePoint || '', ui.practiceDifficulty || '', ui.practiceCount || 5, focusPointIds);
   ui.practiceGenLoading = false;
   if (!res.ok) { toast('AI 出题失败，请稍后重试或检查模型配置'); render(); return; }
   if (!res.questions.length) { toast('AI 未返回有效题目，请重试'); render(); return; }
   startPracticePaper(res.questions, courseId);
+}
+
+async function buildPracticeMixed() {
+  if (!llmReady()) { toast('混合组卷需要先配置可用的大模型'); render(); return; }
+  const total = Math.max(1, Math.min(10, Number(ui.practiceCount) || 5));
+  if (total < 2) { toast('混合组卷至少需要 2 道题，请增加题目数量'); return; }
+  const courseId = ui.practiceCourse || 'math';
+  const pointId = ui.practicePoint || '';
+  const difficulty = ui.practiceDifficulty || '';
+  const focusPointIds = ui.practiceWrongOnly ? practiceWrongPointIds(courseId) : null;
+  const examCount = Math.floor(total / 2);
+  const examQuestions = sampleExamQuestions(courseId, {
+    pointId, pointIds: focusPointIds, difficulty, count: examCount
+  });
+  if (!examQuestions.length) { toast('当前筛选条件下没有往年真题，请调整后再混合组卷'); return; }
+  ui.practiceGenLoading = true;
+  render();
+  const res = await generateAiQuestions(courseId, pointId, difficulty, total - examQuestions.length, focusPointIds);
+  ui.practiceGenLoading = false;
+  if (!res.ok || !res.questions.length) {
+    toast('AI 出题失败，混合组卷未开始，请检查模型配置后重试');
+    render();
+    return;
+  }
+  const questions = [];
+  const size = Math.max(examQuestions.length, res.questions.length);
+  for (let i = 0; i < size; i++) {
+    if (examQuestions[i]) questions.push(examQuestions[i]);
+    if (res.questions[i]) questions.push(res.questions[i]);
+  }
+  startPracticePaper(questions, courseId);
 }
 
 function setPracticeOption(qid, index) {
@@ -10288,9 +10631,14 @@ function exitPractice() {
 function startAssignment(id) {
   const assignment = A(id);
   if (!assignment) return;
-  if (isExpired(assignment) && !mySubmission(id)) {
-    toast('本次作业已截止，无法开始作答');
-    return;
+  if (!mySubmission(id)) {
+    if (isExpired(assignment)) { toast('本次作业已截止，无法开始作答'); return; }
+    if (assignment.mode === 'exam' && !examCanEnter(assignment)) {
+      const s = examStatus(assignment);
+      if (s === 'scheduled') toast(`未到考试发放时间（${formatDue(assignment.openAt)}），请稍后再试`);
+      else if (s === 'closed') toast('考试已结束，无法作答');
+      return;
+    }
   }
   /* 课堂问答：首次开始时记录起始时刻，刷新不重置，到点自动交卷 */
   ensureAssignmentDraft(id);
@@ -10307,8 +10655,9 @@ async function submitAssignment(assignmentId, opts) {
   if (!assignment) return;
   const auto = !!(opts && opts.auto);
 
-  if (isExpired(assignment)) {
-    toast('本次作业已截止，无法提交');
+  if (!auto && isAssignmentLockedForSubmit(assignment)) {
+    if (assignment.mode === 'exam') toast('考试已到收卷时间，无法提交');
+    else toast('本次作业已截止，无法提交');
     return;
   }
   if (submitLocks[assignmentId]) return;
@@ -10943,7 +11292,7 @@ const TITLES = {
   'teacher/analytics': ['学情看板', '班级提交、正确率与知识点掌握情况'],
   'student/learn': ['知识导图', '点击章节与知识点，查看公式与课件来源'],
   'student/practice': ['课堂与作业', '完成课堂问答与课后作业'],
-  'student/practice-self': ['自主练习', '从真题库抽题或让 AI 现场出题，即时判分并记录练习历史'],
+  'student/practice-self': ['自主练习', '往年真题、AI 出题或混合组卷，支持按错题知识点强化'],
   'student/wrong': ['错题本', '按科目汇总错题，勾选后可重新做一遍'],
   'student/ai': ['AI 问答', '基于课件的 AI 答疑，提问会汇总给老师讲评'],
   'student/messages': ['私信与问答', '向老师提问，或匿名分享给全班']
@@ -11705,6 +12054,164 @@ function publishModal() {
   </div>`;
 }
 
+/* ---------------- 课件发放：日期/状态辅助与弹窗 ---------------- */
+
+/** 智能格式化发放时间：今天/昨天/明天显示相对日期，其余显示 MM-DD HH:mm */
+function formatReleaseTime(ts) {
+  const d = new Date(ts);
+  const pad = n => String(n).padStart(2, '0');
+  const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  const today = new Date();
+  const yesterday = new Date(today.getTime() - 86400000);
+  const tomorrow = new Date(today.getTime() + 86400000);
+  const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  if (sameDay(d, today)) return `今天 ${hm}`;
+  if (sameDay(d, yesterday)) return `昨天 ${hm}`;
+  if (sameDay(d, tomorrow)) return `明天 ${hm}`;
+  return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${hm}`;
+}
+
+/** 计算发放记录的展示状态：未发放 / 今日已发放 / 历史课件 */
+function releaseStatusInfo(r) {
+  const now = Date.now();
+  const diff = r.scheduledAt - now;
+  if (diff > 0) {
+    const hours = Math.ceil(diff / 3600000);
+    const label = hours < 24 ? `${hours} 小时后发放` : `${Math.ceil(hours / 24)} 天后发放`;
+    return { label, released: false, today: false, style: 'background:#fff4e5;color:#d97706' };
+  }
+  const d = new Date(r.scheduledAt), t = new Date();
+  const today = d.getFullYear() === t.getFullYear() && d.getMonth() === t.getMonth() && d.getDate() === t.getDate();
+  return today
+    ? { label: '今日已发放', released: true, today: true, style: 'background:#ecfdf5;color:#059669' }
+    : { label: '历史课件', released: true, today: false, style: 'background:#f1f5f9;color:#64748b' };
+}
+
+/** 教师端：新增 / 编辑课件发放弹窗 */
+function deckReleaseModal() {
+  if (!ui.deckReleaseDraft) return '';
+  const draft = ui.deckReleaseDraft;
+  const isEdit = !!draft.id;
+  const item = isEdit ? (currentDeckReleases().find(r => r.id === draft.id) || null) : null;
+  if (isEdit && !item) return '';
+  const deck = slideDeckOf(db.courseId);
+  if (!deck) {
+    return `<div class="backdrop" data-act="close-deck-release"></div>
+      <div class="modal"><div class="drawer-head"><h3>课件发放</h3><button class="close-btn" data-act="close-deck-release">×</button></div>
+      <div class="modal-body"><div class="empty">当前课程暂无课件图集，无法发放</div></div></div>`;
+  }
+  const title = item ? item.title : '';
+  const pageStart = item ? item.pageStart : 1;
+  const pageEnd = item ? item.pageEnd : deck.count;
+  const scheduledAt = item ? item.scheduledAt : (Date.now() + 3600 * 1000);
+  const note = item ? (item.note || '') : '';
+  return `
+  <div class="backdrop" data-act="close-deck-release"></div>
+  <div class="modal">
+    <div class="drawer-head">
+      <div>
+        <h3>${isEdit ? '编辑课件发放' : '新增课件发放'}</h3>
+        <div class="sub">选择本次发放的课件页码范围与发放时间，到点自动对学生可见</div>
+      </div>
+      <button class="close-btn" data-act="close-deck-release">×</button>
+    </div>
+    <form class="modal-body" id="deck-release-form" onsubmit="return false">
+      <div class="field">
+        <label>课件标题</label>
+        <input class="input" id="dr-title" value="${esc(title)}" placeholder="例如：第3讲 导数与微分">
+      </div>
+      <div class="field">
+        <label>页码范围（当前课件共 ${deck.count} 页）</label>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <input class="input" type="number" id="dr-page-start" min="1" max="${deck.count}" value="${pageStart}" style="max-width:120px">
+          <span class="muted">至</span>
+          <input class="input" type="number" id="dr-page-end" min="1" max="${deck.count}" value="${pageEnd}" style="max-width:120px">
+          <span class="form-hint" style="margin:0">将发放 ${Math.max(1, Math.abs(pageEnd - pageStart) + 1)} 页</span>
+        </div>
+      </div>
+      <div class="field">
+        <label>发放时间</label>
+        <input class="input" type="datetime-local" id="dr-scheduled" value="${toLocalInputValue(scheduledAt)}">
+        <div class="chip-row" style="margin-top:8px">
+          <button type="button" class="chip-btn" data-act="dr-quick" data-mode="now">立即发放</button>
+          <button type="button" class="chip-btn" data-act="dr-quick" data-mode="today18">今天 18:00</button>
+          <button type="button" class="chip-btn" data-act="dr-quick" data-mode="tomorrow08">明天 08:00</button>
+          <button type="button" class="chip-btn" data-act="dr-quick" data-mode="tomorrow">明天此时</button>
+          <button type="button" class="chip-btn" data-act="dr-quick" data-mode="plus1d">+1 天</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>备注（可选）</label>
+        <input class="input" id="dr-note" value="${esc(note)}" placeholder="例如：今天上课用">
+      </div>
+    </form>
+    <div class="modal-foot">
+      <button class="btn" data-act="close-deck-release">取消</button>
+      <button class="btn btn-primary" data-act="confirm-deck-release" data-edit="${isEdit ? draft.id : ''}">${isEdit ? '保存修改' : '确认发放'}</button>
+    </div>
+  </div>`;
+}
+
+/** 教师端：课件发放管理列表（含预览/编辑/删除），按发放时间倒序 */
+function deckReleaseManageListHtml() {
+  const list = currentDeckReleases().slice().sort((a, b) => b.scheduledAt - a.scheduledAt);
+  if (!list.length) return '<div class="empty">暂无发放记录，点击「新增发放」创建</div>';
+  return list.map(r => {
+    const st = releaseStatusInfo(r);
+    return `<div style="padding:12px 0;border-bottom:1px solid var(--border)">
+      <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
+        <div style="flex:1;min-width:0">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <b style="font-size:13px">${esc(r.title)}</b>
+            <span class="badge" style="${st.style}">${st.label}</span>
+          </div>
+          <div class="q-meta" style="margin-top:4px">
+            <span>第 ${r.pageStart}-${r.pageEnd} 页</span><span>·</span>
+            <span>发放 ${formatReleaseTime(r.scheduledAt)}</span>
+            ${r.note ? `<span>·</span><span>${esc(r.note)}</span>` : ''}
+          </div>
+        </div>
+        <div class="q-actions" style="margin-top:0;flex-shrink:0">
+          <button class="btn btn-sm" data-act="open-slide-deck" data-id="${r.deckId}" data-page-start="${r.pageStart}" data-page-end="${r.pageEnd}" data-title="${esc(r.title)}">预览</button>
+          <button class="btn btn-sm btn-ghost" data-act="edit-deck-release" data-id="${r.id}">编辑</button>
+          <button class="btn btn-sm btn-ghost" style="color:#ef4444" data-act="delete-deck-release" data-id="${r.id}">删除</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+/** 学生端：已发放课件列表（仅显示到发放时间的记录），今日高亮，历史可查 */
+function deckReleaseStudentListHtml() {
+  const now = Date.now();
+  const list = currentDeckReleases()
+    .filter(r => r.scheduledAt <= now)
+    .slice()
+    .sort((a, b) => b.scheduledAt - a.scheduledAt);
+  if (!list.length) {
+    return `<div class="empty">老师还没有发放课件，请稍后再来查看</div>`;
+  }
+  return list.map(r => {
+    const st = releaseStatusInfo(r);
+    return `<div class="card" style="padding:14px;margin-bottom:10px;border-left:3px solid ${st.today ? '#059669' : '#cbd5e1'}">
+      <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
+        <div style="flex:1;min-width:0">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <b style="font-size:14px">${esc(r.title)}</b>
+            <span class="badge" style="${st.style}">${st.label}</span>
+          </div>
+          <div class="q-meta" style="margin-top:5px">
+            <span>第 ${r.pageStart}-${r.pageEnd} 页</span><span>·</span>
+            <span>发放于 ${formatReleaseTime(r.scheduledAt)}</span>
+            ${r.note ? `<span>·</span><span>${esc(r.note)}</span>` : ''}
+          </div>
+        </div>
+        <button class="btn btn-sm btn-primary" data-act="open-slide-deck" data-id="${r.deckId}" data-page-start="${r.pageStart}" data-page-end="${r.pageEnd}" data-title="${esc(r.title)}" style="flex-shrink:0">查看 PPT</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
 /** 发布弹窗内的「现场新建题目」区块 */
 function publishBuilderHtml(draft) {
   const type = draft.builderType || 'single';
@@ -12107,7 +12614,7 @@ function studioView() {
             <span>·</span><span>${q.score} 分</span>
             <span>·</span><span>${esc(point?.title || '')}</span>
             <span>·</span><span>${point ? `第 ${point.page} 页` : '课堂新建'}</span>
-            ${used ? `<span class="badge brand">已用于${used.mode === 'quiz' ? '课堂问答' : '课后作业'}</span>` : '<span class="badge warning">未发布</span>'}
+            ${used ? `<span class="badge brand">已用于${used.mode === 'quiz' ? '课堂问答' : used.mode === 'exam' ? '考试' : '课后作业'}</span>` : '<span class="badge warning">未发布</span>'}
           </div>
         </div>
         <button class="btn btn-sm" data-act="edit-question" data-id="${q.id}">编辑</button>
@@ -12167,13 +12674,13 @@ function studioView() {
     </div>
 
     <div class="card">
-      <div class="card-head"><h2>课程任务</h2><span class="badge">${db.assignments.length} 个</span></div>
+      <div class="card-head"><h2>课程任务</h2><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button class="btn btn-sm btn-primary" data-act="open-exam-builder">📝 新建考试</button><span class="badge">${db.assignments.length} 个</span></div></div>
       <div class="card-body">
         ${db.assignments.map(a => `
           <div style="padding:10px 0;border-bottom:1px solid var(--border)">
             <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">
               <b style="font-size:13px">${esc(a.title)}</b>
-              <span class="badge ${a.mode === 'quiz' ? 'brand' : 'ai'}">${a.mode === 'quiz' ? '课堂问答' : '课后作业'}</span>
+              <span class="badge ${a.mode === 'quiz' ? 'brand' : a.mode === 'exam' ? 'warning' : 'ai'}">${a.mode === 'quiz' ? '课堂问答' : a.mode === 'exam' ? '章节小测' : '课后作业'}</span>
             </div>
             <div class="q-meta"><span>${a.questionIds.length} 题</span><span>·</span><span>${totalScore(a.questionIds)} 分</span><span>·</span><span>${esc(a.publishedAt)}</span></div>
             ${a.mode === 'quiz' && (a.duration || a.qDuration) ? `
@@ -12188,11 +12695,30 @@ function studioView() {
               </div>` : ''}
             ${a.mode === 'homework' && !a.dueAt ? `
               <div class="deadline" style="margin-top:6px"><span>⏰ 不设截止</span></div>` : ''}
+            ${a.mode === 'exam' ? `
+              <div class="deadline ${isExamClosed(a) ? 'danger' : ''}" style="margin-top:6px">
+                <span>📝 ${a.openAt ? `发放 ${formatDue(a.openAt)}` : '已发放'} · 收卷 ${formatDue(a.closeAt)}${a.duration ? ` · 做题 ${a.duration} 分钟` : ''}</span>
+                <span>${examStatus(a) === 'scheduled' ? '未开始' : isExamClosed(a) ? '已结束' : '进行中'}</span>
+              </div>` : ''}
+            ${a.mode !== 'exam' ? `
             <div class="q-actions" style="margin-top:8px">
               <button class="btn btn-sm btn-ghost" data-act="edit-schedule" data-id="${a.id}">修改时间</button>
-            </div>
+            </div>` : ''}
           </div>`).join('') || '<div class="empty">暂无任务</div>'}
         <a class="btn btn-block" style="margin-top:14px" href="#/teacher/analytics">查看学情看板</a>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <div class="card-head">
+        <div>
+          <h2>课件发放</h2>
+          <div class="sub">按日期把课件拆成多次发放，到点自动对学生可见，历史可查</div>
+        </div>
+        <button class="btn btn-sm btn-primary" data-act="open-deck-release-modal">＋ 新增发放</button>
+      </div>
+      <div class="card-body">
+        ${deckReleaseManageListHtml()}
       </div>
     </div>
   </div>
@@ -14006,9 +14532,17 @@ function coursewareView() {
   const deckEntry = deck
     ? `<div class="sd-entry"><button class="btn btn-sm" data-act="open-slide-deck">🖼️ 浏览幻灯片原图 · ${esc(deck.title)}（${deck.count} 页）</button></div>`
     : '';
+  const releasesHtml = `
+    <div style="margin-bottom:14px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px">
+        <b style="font-size:14px">📤 老师发放的课件</b>
+        <span class="muted" style="font-size:12px">今日高亮 · 历史可查</span>
+      </div>
+      ${deckReleaseStudentListHtml()}
+    </div>`;
   const pages = coursewarePages();
   if (!pages.length) {
-    return `<div class="card-body">${deckEntry}<div class="empty"><b>暂无可查看的课件页</b>教师标注知识点后会显示在这里</div></div>`;
+    return `<div class="card-body">${releasesHtml}${deckEntry}<div class="empty"><b>暂无可查看的课件页</b>教师标注知识点后会显示在这里</div></div>`;
   }
   const total = db.courseware.pages || pages[pages.length - 1].page;
   const current = pages.find(item => item.page === Number(ui.pptPage)) || pages[0];
@@ -14016,7 +14550,7 @@ function coursewareView() {
   const prev = pages[index - 1];
   const next = pages[index + 1];
 
-  return `
+  return `${releasesHtml}
   <div class="card-body ppt-layout">
     <div class="ppt-pages">
       <div class="ppt-pages-head">课件页 · 已标注 ${pages.length} 页</div>
@@ -14248,6 +14782,7 @@ function practiceSelfView() {
   const courseId = ui.practiceCourse || 'math';
   const points = practiceCoursePoints(courseId);
   const ready = llmReady();
+  const wrongPointIds = practiceWrongPointIds(courseId);
   const records = (db.practiceRecords || []).filter(r => r.studentId === (db.session.userId || 's1'));
 
   const courseChips = Object.keys(db.courses).map(id => `
@@ -14274,6 +14809,14 @@ function practiceSelfView() {
   }).join('') : '<div class="empty">还没有练习记录，组卷后开始第一次练习吧</div>';
 
   return `
+  <div class="redo-entry">
+    <div>
+      <span class="badge ai">错题举一反三</span>
+      <h2>从薄弱知识点开始强化</h2>
+      <p>先选错题做 AI 变式，或在这里选择往年真题、AI 新题、两者混合。</p>
+    </div>
+    <div class="redo-entry-actions"><a class="btn btn-primary" href="#/student/wrong">选择错题开始练习</a></div>
+  </div>
   <div class="practice-layout">
     <div>
       <div class="card">
@@ -14282,13 +14825,21 @@ function practiceSelfView() {
           <div class="field"><label>选择课程</label><div class="chip-row">${courseChips}</div></div>
           <div class="field"><label>难度</label><div class="chip-row">${diffChips}</div></div>
           <div class="field"><label>知识点</label><div class="chip-row">${pointChips}</div></div>
+          <div class="field">
+            <label>练习重点</label>
+            <div class="chip-row">
+              <button class="chip-btn ${ui.practiceWrongOnly ? 'active' : ''}" data-act="practice-wrong-focus" ${wrongPointIds.length ? '' : 'disabled'}>只练错题知识点（${wrongPointIds.length}）</button>
+              <span class="form-hint">从错题本进入时自动开启，也可手动切换</span>
+            </div>
+          </div>
           <div class="field"><label>题目数量（1–10）</label>
             <input class="input" type="number" id="practice-count" min="1" max="10" value="${ui.practiceCount || 5}" style="max-width:120px">
           </div>
           <div class="divider"></div>
           <div class="q-actions" style="flex-wrap:wrap">
-            <button class="btn btn-primary" data-act="practice-build-exam">🎯 从真题库抽题组卷</button>
+            <button class="btn btn-primary" data-act="practice-build-exam" ${ui.practiceGenLoading ? 'disabled' : ''}>🎯 从真题库抽题组卷</button>
             <button class="btn btn-ai" data-act="practice-build-ai" ${ready && !ui.practiceGenLoading ? '' : 'disabled'}>✨ 让 AI 现场出题${ui.practiceGenLoading ? '（生成中…）' : ''}</button>
+            <button class="btn" data-act="practice-build-mixed" ${ready && !ui.practiceGenLoading ? '' : 'disabled'}>真题＋AI 混合组卷${ui.practiceGenLoading ? '（生成中…）' : ''}</button>
           </div>
           ${!ready ? '<div class="form-hint" style="margin-top:10px">AI 出题需先在右上角「模型」配置可用的大模型；未配置时可先用真题库练习。</div>' : ''}
         </div>
@@ -15994,6 +16545,12 @@ document.addEventListener('click', event => {
     case 'start-redo':
       startWrongRedo();
       break;
+    case 'start-redo-all':
+      startAllWrongRedo();
+      break;
+    case 'wrong-to-practice':
+      openWrongPractice();
+      break;
     case 'redo-option':
       setRedoOption(id, Number(target.dataset.index));
       break;
@@ -16377,6 +16934,51 @@ document.addEventListener('click', event => {
       break;
     }
 
+    /* 课件发放 */
+    case 'open-deck-release-modal':
+      ui.deckReleaseDraft = {};
+      render();
+      break;
+    case 'edit-deck-release':
+      ui.deckReleaseDraft = { id: target.dataset.id };
+      render();
+      break;
+    case 'close-deck-release':
+      ui.deckReleaseDraft = null;
+      render();
+      break;
+    case 'dr-quick': {
+      const input = document.getElementById('dr-scheduled');
+      if (!input) break;
+      const mode = target.dataset.mode;
+      const d = new Date();
+      if (mode === 'today18') { d.setHours(18, 0, 0, 0); if (d.getTime() < Date.now()) d.setDate(d.getDate() + 1); }
+      else if (mode === 'tomorrow08') { d.setDate(d.getDate() + 1); d.setHours(8, 0, 0, 0); }
+      else if (mode === 'tomorrow') { d.setDate(d.getDate() + 1); }
+      else if (mode === 'plus1d') { const cur = input.value ? new Date(input.value) : new Date(); d.setTime(cur.getTime() + 86400000); }
+      input.value = toLocalInputValue(d.getTime());
+      break;
+    }
+    case 'confirm-deck-release': {
+      const editId = target.dataset.edit || '';
+      const title = (document.getElementById('dr-title') || {}).value || '';
+      const pageStart = Number((document.getElementById('dr-page-start') || {}).value) || 1;
+      const pageEnd = Number((document.getElementById('dr-page-end') || {}).value) || 1;
+      const scheduledVal = (document.getElementById('dr-scheduled') || {}).value || '';
+      const note = (document.getElementById('dr-note') || {}).value || '';
+      const scheduledAt = scheduledVal ? new Date(scheduledVal).getTime() : Date.now();
+      if (!String(title).trim()) { toast('请填写课件标题'); break; }
+      const ok = editId
+        ? updateDeckRelease(editId, { title, pageStart, pageEnd, scheduledAt, note })
+        : createDeckRelease({ title, pageStart, pageEnd, scheduledAt, note });
+      if (ok) ui.deckReleaseDraft = null;
+      break;
+    }
+    case 'delete-deck-release': {
+      if (confirm('确定删除这条课件发放记录吗？')) deleteDeckRelease(target.dataset.id);
+      break;
+    }
+
     case 'save-point-pages':
       savePointPages();
       break;
@@ -16473,15 +17075,19 @@ document.addEventListener('click', event => {
 
     /* 自主练习 */
     case 'practice-course':
-      ui.practiceCourse = id; ui.practicePoint = ''; render(); break;
+      ui.practiceCourse = id; ui.practicePoint = ''; ui.practiceWrongOnly = false; render(); break;
     case 'practice-point':
-      ui.practicePoint = id; render(); break;
+      ui.practicePoint = id; ui.practiceWrongOnly = false; render(); break;
+    case 'practice-wrong-focus':
+      ui.practiceWrongOnly = !ui.practiceWrongOnly; ui.practicePoint = ''; render(); break;
     case 'practice-difficulty':
       ui.practiceDifficulty = target.dataset.level || ''; render(); break;
     case 'practice-build-exam':
       buildPracticeExam(); break;
     case 'practice-build-ai':
       buildPracticeAi(); break;
+    case 'practice-build-mixed':
+      buildPracticeMixed(); break;
     case 'practice-option':
       setPracticeOption(id, Number(target.dataset.index)); break;
     case 'submit-practice':

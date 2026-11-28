@@ -98,7 +98,7 @@ function studioView() {
           <div style="padding:10px 0;border-bottom:1px solid var(--border)">
             <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">
               <b style="font-size:13px">${esc(a.title)}</b>
-              <span class="badge ${a.mode === 'quiz' ? 'brand' : 'ai'}">${a.mode === 'quiz' ? '课堂问答' : '课后作业'}</span>
+              <span class="badge ${a.mode === 'quiz' ? 'brand' : a.mode === 'exam' ? 'warning' : 'ai'}">${a.mode === 'quiz' ? '课堂问答' : a.mode === 'exam' ? '章节小测' : '课后作业'}</span>
             </div>
             <div class="q-meta"><span>${a.questionIds.length} 题</span><span>·</span><span>${totalScore(a.questionIds)} 分</span><span>·</span><span>${esc(a.publishedAt)}</span></div>
             ${a.mode === 'quiz' && (a.duration || a.qDuration) ? `
@@ -113,9 +113,15 @@ function studioView() {
               </div>` : ''}
             ${a.mode === 'homework' && !a.dueAt ? `
               <div class="deadline" style="margin-top:6px"><span>⏰ 不设截止</span></div>` : ''}
+            ${a.mode === 'exam' ? `
+              <div class="deadline ${isExamClosed(a) ? 'danger' : ''}" style="margin-top:6px">
+                <span>📝 ${a.openAt ? `发放 ${formatDue(a.openAt)}` : '已发放'} · 收卷 ${formatDue(a.closeAt)}${a.duration ? ` · 做题 ${a.duration} 分钟` : ''}</span>
+                <span>${examStatus(a) === 'scheduled' ? '未开始' : isExamClosed(a) ? '已结束' : '进行中'}</span>
+              </div>` : ''}
+            ${a.mode !== 'exam' ? `
             <div class="q-actions" style="margin-top:8px">
               <button class="btn btn-sm btn-ghost" data-act="edit-schedule" data-id="${a.id}">修改时间</button>
-            </div>
+            </div>` : ''}
           </div>`).join('') || '<div class="empty">暂无任务</div>'}
         <a class="btn btn-block" style="margin-top:14px" href="#/teacher/analytics">查看学情看板</a>
       </div>
