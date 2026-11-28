@@ -2302,7 +2302,7 @@ function toggleAiReviewed(id) {
 
 /* ---------------- 学生作答 ---------------- */
 
-/** 课堂问答草稿：持久化到 db，刷新/切页不丢，到点自动判分才有意义 */
+/** 课堂问答与章节小测草稿：持久化到 db，刷新/切页不丢，到点自动判分 */
 let quizDraftTimer = null;
 
 function persistQuizDraftNow() {
@@ -2310,7 +2310,7 @@ function persistQuizDraftNow() {
   const aid = ui.draftAssignmentId;
   if (!aid) return;
   const a = A(aid);
-  if (!a || a.mode !== 'quiz' || mySubmission(aid)) return;
+  if (!a || (a.mode !== 'quiz' && a.mode !== 'exam') || mySubmission(aid)) return;
   if (!db.quizDrafts) db.quizDrafts = {};
   db.quizDrafts[aid] = JSON.parse(JSON.stringify(ui.draft || {}));
   saveDb();
@@ -2330,19 +2330,20 @@ function draftFor(assignmentId) {
   return saved || ui.draft || {};
 }
 
-/** 进入某份作业页时恢复草稿；课堂问答首次进入即开始计时（刷新不重置） */
+/** 进入任务页时恢复草稿；限时任务首次进入即开始计时（刷新不重置） */
 function ensureAssignmentDraft(assignmentId) {
   if (ui.draftAssignmentId === assignmentId) return;
   const a = A(assignmentId);
   if (!a) return;
-  const saved = a.mode === 'quiz' ? (db.quizDrafts && db.quizDrafts[assignmentId]) : null;
+  const saved = (a.mode === 'quiz' || a.mode === 'exam') ? (db.quizDrafts && db.quizDrafts[assignmentId]) : null;
   ui.draft = saved ? JSON.parse(JSON.stringify(saved)) : {};
   a.questionIds.forEach(qid => {
     const q = Q(qid);
     if (q && q.type === 'short' && ui.draft[qid] === undefined) ui.draft[qid] = '';
   });
   ui.draftAssignmentId = assignmentId;
-  const isTimed = (a.mode === 'quiz' && (a.duration || a.qDuration)) || (a.mode === 'exam' && a.duration);
+  const examOpen = a.mode !== 'exam' || !!mySubmission(assignmentId) || examCanEnter(a);
+  const isTimed = examOpen && ((a.mode === 'quiz' && (a.duration || a.qDuration)) || (a.mode === 'exam' && (a.duration || a.closeAt)));
   if (isTimed && !mySubmission(assignmentId)) {
     if (!db.quizStart) db.quizStart = {};
     if (!db.quizStart[assignmentId]) { db.quizStart[assignmentId] = Date.now(); saveDb(); }

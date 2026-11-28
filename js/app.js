@@ -35,7 +35,7 @@ function quizWatchdogTick() {
   document.querySelectorAll('[data-exam-left]').forEach(el => {
     const found = findQuizAssignment(el.getAttribute('data-exam-left'));
     if (!found) return;
-    const r = examRemaining(found.a);
+    const r = wholeDurationRemaining(found.a);
     if (r !== null) el.textContent = `剩余 ${formatClock(r)}`;
     else if (isExamClosed(found.a)) el.textContent = '已结束';
   });
@@ -199,7 +199,7 @@ function render() {
           if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
           return;
         }
-        const r = quizRemaining(cur);
+        const r = wholeDurationRemaining(cur);
         const el = document.getElementById('quiz-countdown');
         const txt = el && el.querySelector('.qt-text');
         if (txt && r !== null) txt.textContent = formatClock(r);

@@ -278,11 +278,16 @@ function examRemaining(a) {
   if (!startedAt) return null;
   return Math.round(a.duration * 60 - (Date.now() - startedAt) / 1000);
 }
-/** 整场限时剩余秒数（quiz / exam 统一入口） */
+/** 整场剩余秒数：课堂问答看做题时长；考试同时受做题时长和统一收卷时间约束 */
 function wholeDurationRemaining(a) {
   if (!a) return null;
   if (a.mode === 'quiz') return quizRemaining(a);
-  if (a.mode === 'exam') return examRemaining(a);
+  if (a.mode === 'exam') {
+    const values = [examRemaining(a)];
+    if (a.closeAt) values.push(Math.round((a.closeAt - Date.now()) / 1000));
+    const available = values.filter(v => v !== null && v !== undefined);
+    return available.length ? Math.min(...available) : null;
+  }
   return null;
 }
 

@@ -23,7 +23,7 @@ function learnView() {
     data.assignments.forEach(a => {
       const sub = db.submissions.find(s => s.assignmentId === a.id && s.studentId === 's1');
       if (sub) done++;
-      else if (!isExpired(a)) pending++;
+      else if (a.mode === 'exam' ? !isExamClosed(a) : !isExpired(a)) pending++;
     });
     (data.distributed || []).filter(d => d.classId === c.classId).forEach(d => {
       const sub = (db.exerciseSubmissions || []).find(s => s.distId === d.id && s.studentId === 's1');
@@ -825,8 +825,8 @@ function practicePlayView() {
 }
 
 function practiceView() {
-  /* 学生端只保留「课堂问答」和「课后作业」，课后习题并入课后作业 */
-  const mode = ui.practiceTab === 'quiz' ? 'quiz' : 'homework';
+  /* 课后习题并入课后作业；教师发布的章节小测独立展示 */
+  const mode = ['quiz', 'homework', 'exam'].includes(ui.practiceTab) ? ui.practiceTab : 'quiz';
   const now = Date.now();
   const courses = studentCourses();
 
@@ -838,11 +838,15 @@ function practiceView() {
     data.assignments.filter(a => a.mode === mode).slice().reverse().forEach(a => {
       const sub = db.submissions.find(s => s.assignmentId === a.id && s.studentId === 's1');
       const max = a.questionIds.reduce((sum, qid) => sum + ((data.questions.find(q => q.id === qid) || {}).score || 0), 0);
-      const quizLeft = a.mode === 'quiz' && !sub ? quizRemaining(a) : null;
+      const examState = a.mode === 'exam' ? examStatus(a) : '';
+      const timeLeft = !sub && (a.mode === 'quiz'
+        ? quizRemaining(a)
+        : a.mode === 'exam' && examState === 'open' ? wholeDurationRemaining(a) : null);
+      const started = !!(db.quizStart && db.quizStart[a.id]);
       items.push({
         kind: 'assignment', id: a.id, title: a.title, course: c, sub,
-        expired: !sub && isExpired(a),
-        quizLeft,
+        expired: !sub && (a.mode === 'exam' ? isExamClosed(a) : isExpired(a)),
+        timeLeft, examState, started,
         meta: `${a.publishedAt ? `${esc(a.publishedAt)} 发布 · ` : ''}${a.questionIds.length} 题 · ${max} 分${a.note ? ` · ${a.note}` : ''}`,
         dueAt: a.mode === 'homework' ? a.dueAt : null
       });
@@ -864,20 +868,25 @@ function practiceView() {
   const expiredItems = items.filter(i => !i.sub && i.expired);
   const done = items.filter(i => !!i.sub);
 
-  const pendingCard = item => `
+  const pendingCard = item => {
+    const scheduled = item.examState === 'scheduled';
+    const inProgress = item.started && !scheduled;
+    return `
   <div class="practice-item">
     <div class="practice-item-head">
       <span class="practice-course">${esc(item.course.name)}</span>
-      ${item.quizLeft !== null && item.quizLeft !== undefined
-        ? '<span class="badge warning">进行中</span>'
-        : '<span class="badge warning">待完成</span>'}
+      ${scheduled
+        ? '<span class="badge">未开始</span>'
+        : inProgress
+          ? '<span class="badge warning">进行中</span>'
+          : '<span class="badge warning">待完成</span>'}
     </div>
     <div class="practice-item-title">${esc(item.title)}</div>
     <div class="practice-item-meta">${item.meta}</div>
-    ${item.quizLeft !== null && item.quizLeft !== undefined ? `
+    ${item.timeLeft !== null && item.timeLeft !== undefined ? `
       <div class="deadline">
-        <span>⏱ 课堂问答计时中 · 到点自动交卷判分</span>
-        <span class="quiz-left" data-quiz-left="${item.id}">剩余 ${formatClock(item.quizLeft)}</span>
+        <span>⏱ ${item.examState ? '距离统一收卷' : '课堂问答计时中'} · 到点自动交卷判分</span>
+        <span class="quiz-left" ${item.examState ? 'data-exam-left' : 'data-quiz-left'}="${item.id}">剩余 ${formatClock(item.timeLeft)}</span>
       </div>` : ''}
     ${item.dueAt ? `
       <div class="deadline">
@@ -885,10 +894,13 @@ function practiceView() {
         <span>${remainingText({ dueAt: item.dueAt })}</span>
       </div>` : ''}
     <div class="practice-item-foot">
-      <button class="btn btn-sm btn-primary" data-act="start-practice-item" data-kind="${item.kind}" data-id="${item.id}" data-course="${item.course.courseId}">开始作答</button>
+      ${scheduled
+        ? `<span class="btn btn-sm" style="opacity:.55;cursor:not-allowed">${item.examState === 'scheduled' ? '未到发放时间' : '暂未开放'}</span>`
+        : `<button class="btn btn-sm btn-primary" data-act="start-practice-item" data-kind="${item.kind}" data-id="${item.id}" data-course="${item.course.courseId}">${inProgress ? '继续作答' : item.examState ? '进入考试' : '开始作答'}</button>`}
       <span class="form-hint" style="margin:0">${esc(item.course.teacher)} · ${esc(item.course.className)}</span>
     </div>
   </div>`;
+  };
 
   const doneCard = item => {
     const active = ui.practiceItem && ui.practiceItem.kind === item.kind && ui.practiceItem.id === item.id;
@@ -920,12 +932,12 @@ function practiceView() {
   <div class="practice-item is-expired">
     <div class="practice-item-head">
       <span class="practice-course">${esc(item.course.name)}</span>
-      <span class="badge danger">已截止</span>
+      <span class="badge danger">${item.examState ? '已结束' : '已截止'}</span>
     </div>
     <div class="practice-item-title">${esc(item.title)}</div>
     <div class="practice-item-meta">${item.meta}</div>
     <div class="practice-item-foot">
-      <span class="btn btn-sm" style="opacity:.55;cursor:not-allowed">已截止，无法作答</span>
+      <span class="btn btn-sm" style="opacity:.55;cursor:not-allowed">${item.examState ? '考试已结束，无法作答' : '已截止，无法作答'}</span>
       <span class="form-hint" style="margin:0">${esc(item.course.teacher)} · ${esc(item.course.className)}</span>
     </div>
   </div>`;
@@ -949,14 +961,15 @@ function practiceView() {
   <div style="max-width:460px;margin-bottom:16px">
     <div class="tabs">
       <button class="tab ${mode === 'quiz' ? 'active' : ''}" data-act="practice-tab" data-tab="quiz">课堂问答</button>
+      <button class="tab ${mode === 'exam' ? 'active' : ''}" data-act="practice-tab" data-tab="exam">章节小测</button>
       <button class="tab ${mode === 'homework' ? 'active' : ''}" data-act="practice-tab" data-tab="homework">课后作业</button>
     </div>
   </div>
   <div class="practice-summary">
     <span class="badge warning">待完成 ${pending.length}</span>
     <span class="badge success">已完成 ${done.length}</span>
-    ${expiredItems.length ? `<span class="badge danger">已截止 ${expiredItems.length}</span>` : ''}
-    <span class="practice-summary-hint">${mode === 'quiz' ? `共 ${items.length} 场` : `共 ${items.length} 项`} · 覆盖 ${courses.length} 门课程</span>
+    ${expiredItems.length ? `<span class="badge danger">${mode === 'exam' ? '已结束' : '已截止'} ${expiredItems.length}</span>` : ''}
+    <span class="practice-summary-hint">${mode === 'homework' ? `共 ${items.length} 项` : `共 ${items.length} 场`} · 覆盖 ${courses.length} 门课程</span>
   </div>
 
   <div class="practice-board">
@@ -1409,21 +1422,41 @@ function playerView(assignmentId) {
   const assignment = A(assignmentId);
   if (!assignment) return '<div class="empty">任务不存在</div>';
   const sub = mySubmission(assignmentId);
+  const modeLabel = assignment.mode === 'quiz' ? '课堂问答' : assignment.mode === 'exam' ? '章节小测' : '课后作业';
+  const badgeClass = assignment.mode === 'quiz' ? 'brand' : assignment.mode === 'exam' ? 'warning' : 'ai';
+  const timeLeft = !sub && (assignment.mode === 'quiz' || assignment.mode === 'exam')
+    ? wholeDurationRemaining(assignment)
+    : null;
+  const showTimer = timeLeft !== null && (assignment.mode !== 'exam' || examCanEnter(assignment));
 
   const head = `
     <div class="page-head">
       <div>
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
           <a class="btn btn-sm btn-ghost" href="#/student/practice">← 返回</a>
-          <span class="badge ${assignment.mode === 'quiz' ? 'brand' : 'ai'}">${assignment.mode === 'quiz' ? '课堂问答' : '课后作业'}</span>
+          <span class="badge ${badgeClass}">${modeLabel}</span>
         </div>
         <h1>${esc(assignment.title)}</h1>
         <p>${assignment.questionIds.length} 题 · 满分 ${totalScore(assignment.questionIds)} 分 · ${esc(assignment.note || '')}</p>
       </div>
-      ${sub ? `<span class="badge ${sub.status === 'reviewed' || sub.status === 'auto' ? 'success' : 'ai'}">${sub.status === 'reviewed' ? '教师已复核' : sub.status === 'auto' ? '已完成 · 自动判分' : '已完成 · AI 初评'}</span>` : (assignment.mode === 'quiz' && !isExpired(assignment) && quizRemaining(assignment) !== null ? `<div class="quiz-timer" id="quiz-countdown">⏱ 剩余 <span class="qt-text">${formatClock(quizRemaining(assignment))}</span></div>` : '')}
+      ${sub ? `<span class="badge ${sub.status === 'reviewed' || sub.status === 'auto' ? 'success' : 'ai'}">${sub.status === 'reviewed' ? '教师已复核' : sub.status === 'auto' ? '已完成 · 自动判分' : '已完成 · AI 初评'}</span>` : (showTimer ? `<div class="quiz-timer" id="quiz-countdown">⏱ 剩余 <span class="qt-text">${formatClock(timeLeft)}</span></div>` : '')}
     </div>`;
 
   if (sub) return head + resultView(assignment, sub);
+
+  if (assignment.mode === 'exam' && !examCanEnter(assignment)) {
+    const scheduled = examStatus(assignment) === 'scheduled';
+    return head + `
+    <div class="empty">
+      <b>${scheduled ? '考试尚未开始' : '考试已结束'}</b>
+      ${scheduled
+        ? `发放时间为 ${formatDue(assignment.openAt)}，统一收卷时间为 ${formatDue(assignment.closeAt)}。`
+        : '系统将根据已保存的作答自动交卷判分，未作答题目计 0 分。'}
+      <div class="q-actions" style="justify-content:center;margin-top:12px">
+        <a class="btn btn-sm" href="#/student/practice">返回任务列表</a>
+      </div>
+    </div>`;
+  }
 
   if (isExpired(assignment)) {
     return head + `
@@ -1499,9 +1532,13 @@ function playerView(assignmentId) {
         <div class="divider"></div>
         <div class="privacy-note">
           <span>📌</span>
-          <div>${assignment.mode === 'quiz' ? `课堂问答：${assignment.qDuration ? `每题限时 ${assignment.qDuration} 秒，超时自动锁定该题；` : ''}${assignment.duration ? `整场限时 ${assignment.duration} 分钟；` : ''}计时从首次进入开始，刷新页面或切到其他页面都不会重置，到点自动交卷并判分，未作答题目计 0 分。` : '提交后客观题立即判分，大题由 AI 识别照片并按步骤给出建议分数，教师确认后为最终成绩。'}</div>
+          <div>${assignment.mode === 'quiz'
+            ? `课堂问答：${assignment.qDuration ? `每题限时 ${assignment.qDuration} 秒，超时自动锁定该题；` : ''}${assignment.duration ? `整场限时 ${assignment.duration} 分钟；` : ''}计时从首次进入开始，刷新页面或切到其他页面都不会重置，到点自动交卷并判分，未作答题目计 0 分。`
+            : assignment.mode === 'exam'
+              ? `章节小测：${assignment.duration ? `做题时长 ${assignment.duration} 分钟，` : '不限个人做题时长，'}统一收卷时间为 ${formatDue(assignment.closeAt)}。刷新或切页不会重置计时，到点自动交卷，未作答题目计 0 分。`
+              : '提交后客观题立即判分，大题由 AI 识别照片并按步骤给出建议分数，教师确认后为最终成绩。'}</div>
         </div>
-        <button class="btn btn-primary btn-block" style="margin-top:14px" data-act="submit-assignment" data-id="${assignment.id}">${assignment.mode === 'quiz' ? '交卷' : '提交作业'}</button>
+        <button class="btn btn-primary btn-block" style="margin-top:14px" data-act="submit-assignment" data-id="${assignment.id}">${assignment.mode === 'homework' ? '提交作业' : '交卷'}</button>
       </div>
     </div>
   </div>`;
