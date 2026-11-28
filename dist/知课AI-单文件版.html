@@ -1933,10 +1933,16 @@ window.SUBJECTS.math = {
   },
   mindMap: [
     {
-      id: 'm-c1', title: '第一章 函数、极限与连续', meta: '第四、五节 · 教材 P13—24',
+      id: 'm-c1', title: '第一章 函数、极限与连续', meta: '教材 P1—40',
       sections: [
+        { id: 'm-c1s1', title: '第一节 函数及其特性', points: ['m-k101', 'm-k102', 'm-k103'] },
+        { id: 'm-c1s2', title: '第二节 初等函数', points: ['m-k104', 'm-k105'] },
+        { id: 'm-c1s3', title: '第三节 数列的极限', points: ['m-k106', 'm-k107'] },
         { id: 'm-s1', title: '第四节 函数的极限', points: ['m-k1', 'm-k2', 'm-k3', 'm-k4', 'm-k5'] },
-        { id: 'm-s2', title: '第五节 极限的运算法则', points: ['m-k6', 'm-k7', 'm-k8', 'm-k9', 'm-k10'] }
+        { id: 'm-s2', title: '第五节 极限的运算', points: ['m-k6', 'm-k7', 'm-k8', 'm-k9', 'm-k10'] },
+        { id: 'm-c1s6', title: '第六节 极限存在准则，两个重要极限', points: ['m-k108', 'm-k109', 'm-k110'] },
+        { id: 'm-c1s7', title: '第七节 无穷小量的比较', points: ['m-k111', 'm-k112'] },
+        { id: 'm-c1s8', title: '第八节 函数的连续性', points: ['m-k113', 'm-k114', 'm-k115'] }
       ]
     },
     {
@@ -1947,6 +1953,101 @@ window.SUBJECTS.math = {
         { id: 'm-s5', title: '第三节 高阶导数', points: ['m-k18', 'm-k19'] },
         { id: 'm-s6', title: '第四节 隐函数与参数方程求导', points: ['m-k20', 'm-k21'] },
         { id: 'm-s7', title: '第五节 函数的微分', points: ['m-k22', 'm-k23'] }
+      ]
+    },
+    {
+      id: 'm-c3', title: '第三章 微分中值定理与导数的应用', meta: '教材 P73—122',
+      sections: [
+        { id: 'm-c3s1', title: '第一节 微分中值定理', points: ['m-k116', 'm-k117', 'm-k118'] },
+        { id: 'm-c3s2', title: '第二节 洛必达法则', points: ['m-k119', 'm-k120'] },
+        { id: 'm-c3s3', title: '第三节 函数的单调性', points: ['m-k121'] },
+        { id: 'm-c3s4', title: '第四节 函数的极值与最值问题', points: ['m-k122', 'm-k123', 'm-k124'] },
+        { id: 'm-c3s5', title: '第五节 曲线的凹凸性', points: ['m-k125', 'm-k126'] },
+        { id: 'm-c3s6', title: '第六节 函数的作图', points: ['m-k127', 'm-k128'] },
+        { id: 'm-c3s7', title: '第七节 曲率', points: ['m-k129', 'm-k130'] }
+      ]
+    },
+    {
+      id: 'm-c4', title: '第四章 不定积分', meta: '教材 P124—146',
+      sections: [
+        { id: 'm-c4s1', title: '第一节 不定积分的概念与性质', points: ['m-k131', 'm-k132'] },
+        { id: 'm-c4s2', title: '第二节 换元积分法', points: ['m-k133', 'm-k134'] },
+        { id: 'm-c4s3', title: '第三节 分部积分法', points: ['m-k135'] }
+      ]
+    },
+    {
+      id: 'm-c5', title: '第五章 定积分及其应用', meta: '教材 P147—190',
+      sections: [
+        { id: 'm-c5s1', title: '第一节 定积分的概念', points: ['m-k136', 'm-k137'] },
+        { id: 'm-c5s2', title: '第二节 定积分的性质、中值定理', points: ['m-k138', 'm-k139'] },
+        { id: 'm-c5s3', title: '第三节 微积分基本公式', points: ['m-k140', 'm-k141'] },
+        { id: 'm-c5s4', title: '第四节 定积分的换元积分法', points: ['m-k142'] },
+        { id: 'm-c5s5', title: '第五节 定积分的分部积分法', points: ['m-k143'] },
+        { id: 'm-c5s6', title: '第六节 定积分的应用', points: ['m-k144', 'm-k145', 'm-k146'] },
+        { id: 'm-c5s7', title: '第七节 反常积分', points: ['m-k147', 'm-k148'] }
+      ]
+    },
+    {
+      id: 'm-c6', title: '第六章 空间解析几何', meta: '教材 P191—233',
+      sections: [
+        { id: 'm-c6s1', title: '第一节 空间直角坐标系', points: ['m-k149'] },
+        { id: 'm-c6s2', title: '第二节 向量的概念与向量的代数表示', points: ['m-k150', 'm-k151'] },
+        { id: 'm-c6s3', title: '第三节 向量的数量积与向量积', points: ['m-k152', 'm-k153'] },
+        { id: 'm-c6s4', title: '第四节 平面方程', points: ['m-k154', 'm-k155'] },
+        { id: 'm-c6s5', title: '第五节 空间直线方程', points: ['m-k156', 'm-k157'] },
+        { id: 'm-c6s6', title: '第六节 两类特殊曲面方程及特殊曲线方程', points: ['m-k158', 'm-k159'] },
+        { id: 'm-c6s7', title: '第七节 常见的二次曲面', points: ['m-k160'] }
+      ]
+    },
+    {
+      id: 'm-c7', title: '第七章 多元函数微分学', meta: '教材 P234—284',
+      sections: [
+        { id: 'm-c7s1', title: '第一节 多元函数、极限与连续性', points: ['m-k161', 'm-k162'] },
+        { id: 'm-c7s2', title: '第二节 偏导数', points: ['m-k163', 'm-k164'] },
+        { id: 'm-c7s3', title: '第三节 全微分', points: ['m-k165', 'm-k166'] },
+        { id: 'm-c7s4', title: '第四节 多元复合函数的微分法', points: ['m-k167', 'm-k168'] },
+        { id: 'm-c7s5', title: '第五节 隐函数的微分法', points: ['m-k169', 'm-k170'] },
+        { id: 'm-c7s6', title: '第六节 方向导数与梯度', points: ['m-k171', 'm-k172'] },
+        { id: 'm-c7s7', title: '第七节 多元函数微分学的几何应用', points: ['m-k173', 'm-k174'] },
+        { id: 'm-c7s8', title: '第八节 多元函数的极值与最值', points: ['m-k175', 'm-k176'] }
+      ]
+    },
+    {
+      id: 'm-c8', title: '第八章 多元函数积分学', meta: '教材 P285—351',
+      sections: [
+        { id: 'm-c8s1', title: '第一节 二重积分的概念与性质', points: ['m-k177', 'm-k178'] },
+        { id: 'm-c8s2', title: '第二节 二重积分的计算', points: ['m-k179', 'm-k180'] },
+        { id: 'm-c8s3', title: '第三节 三重积分的概念及计算', points: ['m-k181'] },
+        { id: 'm-c8s4', title: '第四节 重积分的应用', points: ['m-k182'] },
+        { id: 'm-c8s5', title: '第五节 第一类曲线积分', points: ['m-k183'] },
+        { id: 'm-c8s6', title: '第六节 第一类曲面积分', points: ['m-k184'] },
+        { id: 'm-c8s7', title: '第七节 第二类曲线积分', points: ['m-k185'] },
+        { id: 'm-c8s8', title: '第八节 格林公式及其应用', points: ['m-k186', 'm-k187'] },
+        { id: 'm-c8s9', title: '第九节 第二类曲面积分', points: ['m-k188'] },
+        { id: 'm-c8s10', title: '第十节 高斯公式及其应用', points: ['m-k189'] },
+        { id: 'm-c8s11', title: '第十一节 梯度、散度与旋度', points: ['m-k190'] }
+      ]
+    },
+    {
+      id: 'm-c9', title: '第九章 无穷级数', meta: '教材 P352—405',
+      sections: [
+        { id: 'm-c9s1', title: '第一节 数项级数的基本概念与性质', points: ['m-k191', 'm-k192'] },
+        { id: 'm-c9s2', title: '第二节 正项级数敛散性的判别法', points: ['m-k193', 'm-k194', 'm-k195'] },
+        { id: 'm-c9s3', title: '第三节 交错级数', points: ['m-k196', 'm-k197'] },
+        { id: 'm-c9s4', title: '第四节 幂级数的收敛域', points: ['m-k198', 'm-k199'] },
+        { id: 'm-c9s5', title: '第五节 函数展开为幂级数', points: ['m-k200', 'm-k201'] },
+        { id: 'm-c9s6', title: '第六节 周期函数的傅里叶级数', points: ['m-k202', 'm-k203', 'm-k204'] },
+        { id: 'm-c9s7', title: '第七节 有限区间上函数的傅里叶级数', points: ['m-k205', 'm-k206'] }
+      ]
+    },
+    {
+      id: 'm-c10', title: '第十章 常微分方程初步', meta: '教材 P406—444',
+      sections: [
+        { id: 'm-c10s1', title: '第一节 微分方程概述', points: ['m-k207'] },
+        { id: 'm-c10s2', title: '第二节 几种常见的一阶微分方程', points: ['m-k208', 'm-k209', 'm-k210', 'm-k211'] },
+        { id: 'm-c10s3', title: '第三节 可降阶的高阶微分方程', points: ['m-k212', 'm-k213'] },
+        { id: 'm-c10s4', title: '第四节 常系数线性微分方程', points: ['m-k214', 'm-k215', 'm-k216'] },
+        { id: 'm-c10s5', title: '第五节 微分方程应用举例', points: ['m-k217'] }
       ]
     }
   ],
@@ -2234,6 +2335,942 @@ window.SUBJECTS.math = {
       example: '教材第 39 页：求 y=sin(2x+1) 的微分。由形式不变性，dy=cos(2x+1)·d(2x+1)=2cos(2x+1)dx。',
       page: 39,
       excerpt: '教材第 39 页：基本微分公式表与微分四则运算法则；一阶微分形式不变性是微分的重要性质。'
+    },
+    {
+      id: 'm-k101', chapterId: 'm-c1', sectionId: 'm-c1s1', title: '函数的概念与两要素',
+      summary: '设 D 是非空数集，若存在对应法则 f，使 D 中每个 x 都有唯一确定的 y 与之对应，则称 f 为定义在 D 上的函数，记为 y=f(x)。定义域与对应法则是函数的两个要素。',
+      formulas: ['y=f(x)，x∈D（D 为定义域）', '两个函数相同 ⇔ 定义域相同且对应法则相同'],
+      params: [],
+      page: 1,
+      excerpt: '函数的表示法有解析法、表格法和图像法；分段函数在不同区间用不同解析式表示，仍是一个函数。'
+    },
+    {
+      id: 'm-k102', chapterId: 'm-c1', sectionId: 'm-c1s1', title: '函数的几种特性',
+      summary: '函数的主要性质包括有界性、单调性、奇偶性和周期性，它们分别从取值范围、变化趋势、对称性和重复性刻画函数。',
+      formulas: ['有界：|f(x)|≤M', '单调增：x₁<x₂ ⇒ f(x₁)<f(x₂)', '奇：f(−x)=−f(x)；偶：f(−x)=f(x)', '周期：f(x+T)=f(x)'],
+      params: [],
+      page: 1,
+      excerpt: '奇函数图像关于原点对称，偶函数图像关于 y 轴对称；周期函数在每个长度为周期的区间上图像相同。'
+    },
+    {
+      id: 'm-k103', chapterId: 'm-c1', sectionId: 'm-c1s1', title: '反函数与复合函数',
+      summary: '单调函数必有反函数，且反函数与原函数单调性相同；两个函数能复合的条件是内层函数的值域与外层函数的定义域交集非空。',
+      formulas: ['y=f(x) 的反函数 x=f⁻¹(y)', '复合函数 y=f(g(x))，定义域由 g 的值域与 f 的定义域交集决定'],
+      params: [],
+      page: 1,
+      excerpt: '反函数图像与原函数图像关于直线 y=x 对称；复合时要注意定义域的收缩。'
+    },
+    {
+      id: 'm-k104', chapterId: 'm-c1', sectionId: 'm-c1s2', title: '基本初等函数',
+      summary: '幂函数、指数函数、对数函数、三角函数和反三角函数统称为基本初等函数，是构造其他函数的基础。',
+      formulas: ['幂函数 y=x^μ', '指数函数 y=a^x (a>0,a≠1)', '对数函数 y=log_a x', '三角函数与反三角函数'],
+      params: [],
+      page: 5,
+      excerpt: '指数函数与对数函数互为反函数；三角函数具有周期性，反三角函数取主值区间。'
+    },
+    {
+      id: 'm-k105', chapterId: 'm-c1', sectionId: 'm-c1s2', title: '初等函数',
+      summary: '初等函数由基本初等函数经过有限次的加、减、乘、除和复合运算得到，并且能用一个解析式子表示。',
+      formulas: ['由基本初等函数经有限次四则运算与复合运算而成、可用一个解析式表示的函数'],
+      params: [],
+      page: 5,
+      excerpt: '分段函数一般不是初等函数；本课程研究的函数大多为初等函数。'
+    },
+    {
+      id: 'm-k106', chapterId: 'm-c1', sectionId: 'm-c1s3', title: '数列极限的 ε−N 定义',
+      summary: '若对任意给定的正数 ε，总存在正整数 N，使得当 n>N 时，数列的项 x_n 与常数 a 的距离小于 ε，则称 a 为数列 {x_n} 的极限。',
+      formulas: ['lim(n→∞) x_n = a ⇔ ∀ε>0，∃N∈N⁺，当 n>N 时恒有 |x_n−a|<ε'],
+      params: [],
+      page: 10,
+      excerpt: 'ε 刻画接近程度，N 刻画从哪一项开始足够接近；定义只要求存在 N，不要求最小的 N。'
+    },
+    {
+      id: 'm-k107', chapterId: 'm-c1', sectionId: 'm-c1s3', title: '收敛数列的性质',
+      summary: '收敛数列具有极限唯一性、有界性、保号性，且其任意子列都收敛到相同极限；反之，有界数列未必收敛。',
+      formulas: ['收敛数列极限唯一', '收敛数列必有界', '收敛数列具有保号性', '收敛数列的任一子列收敛于同一极限'],
+      params: [],
+      page: 10,
+      excerpt: '若两个子列收敛于不同极限，则原数列发散；这是判断数列发散的常用方法。'
+    },
+    {
+      id: 'm-k108', chapterId: 'm-c1', sectionId: 'm-c1s6', title: '夹逼准则',
+      summary: '若数列 {x_n} 被另外两个收敛于同一极限的数列夹住，则 {x_n} 也收敛于该极限；函数极限有完全类似的夹逼准则。',
+      formulas: ['若 y_n≤x_n≤z_n 且 lim y_n=lim z_n=a，则 lim x_n=a'],
+      params: [],
+      page: 23,
+      excerpt: '利用夹逼准则求极限的关键是对所求数列进行适当的放缩，使上下界极限相同。'
+    },
+    {
+      id: 'm-k109', chapterId: 'm-c1', sectionId: 'm-c1s6', title: '单调有界准则',
+      summary: '单调增加且有上界（或单调减少且有下界）的数列必定收敛；这是证明极限存在的重要准则。',
+      formulas: ['单调有界数列必有极限'],
+      params: [],
+      page: 23,
+      excerpt: '常用此准则证明由递推公式给出的数列收敛，再通过递推式求极限。'
+    },
+    {
+      id: 'm-k110', chapterId: 'm-c1', sectionId: 'm-c1s6', title: '两个重要极限',
+      summary: '第一个重要极限是 0/0 型，第二个是 1^∞ 型；许多三角函数与幂指函数的极限都可化为这两种形式。',
+      formulas: ['lim(x→0) sin x / x = 1', 'lim(x→∞) (1+1/x)^x = e', '等价形式 lim(x→0)(1+x)^(1/x)=e'],
+      params: [],
+      page: 23,
+      excerpt: '使用时要注意自变量的趋向与括号内变量一致，必要时作变量代换。'
+    },
+    {
+      id: 'm-k111', chapterId: 'm-c1', sectionId: 'm-c1s7', title: '无穷小的阶',
+      summary: '在同一极限过程中，通过两个无穷小之比的极限，可以比较它们趋于零的快慢，分为高阶、同阶、等价和低阶。',
+      formulas: ['lim β/α=0 ⇒ β 是比 α 高阶的无穷小，记 β=o(α)', 'lim β/α=c≠0 ⇒ 同阶；lim β/α=1 ⇒ 等价，记 α~β', 'lim β/α=∞ ⇒ β 是比 α 低阶的无穷小'],
+      params: [],
+      page: 29,
+      excerpt: '等价无穷小是同阶无穷小中比值为 1 的特殊情形，在极限计算中最有用。'
+    },
+    {
+      id: 'm-k112', chapterId: 'm-c1', sectionId: 'm-c1s7', title: '等价无穷小替换',
+      summary: '在乘除运算中可用等价无穷小替换以简化极限计算；但在加减运算中一般不能随意替换，需整体考虑。',
+      formulas: ['若 α~α′，β~β′，则 lim β/α = lim β′/α′', 'x→0 时常用：sin x~x，tan x~x，arcsin x~x，ln(1+x)~x，e^x−1~x，1−cos x~x²/2，(1+x)^μ−1~μx'],
+      params: [],
+      page: 29,
+      excerpt: '替换的原则是只对因式（乘积或商的因子）作替换，不对和差中的项单独替换。'
+    },
+    {
+      id: 'm-k113', chapterId: 'm-c1', sectionId: 'm-c1s8', title: '连续的定义',
+      summary: '函数在一点连续要求：在该点有定义、极限存在、且极限值等于函数值，三者缺一不可。',
+      formulas: ['f 在 x₀ 连续 ⇔ lim(x→x₀) f(x)=f(x₀)', '⇔ lim(Δx→0) Δy=0，其中 Δy=f(x₀+Δx)−f(x₀)'],
+      params: [],
+      page: 32,
+      excerpt: '一切初等函数在其定义区间内都是连续的，这为求初等函数的极限提供了直接代入法。'
+    },
+    {
+      id: 'm-k114', chapterId: 'm-c1', sectionId: 'm-c1s8', title: '间断点及其分类',
+      summary: '不连续的点称为间断点；按左右极限是否存在，间断点分为第一类和第二类。',
+      formulas: ['左右极限都存在 ⇒ 第一类间断点（可去或跳跃）', '至少一侧极限不存在 ⇒ 第二类间断点（无穷或振荡）'],
+      params: [],
+      page: 32,
+      excerpt: '可去间断点可通过补充或修改定义使其连续；跳跃间断点的左右极限存在但不相等。'
+    },
+    {
+      id: 'm-k115', chapterId: 'm-c1', sectionId: 'm-c1s8', title: '闭区间上连续函数的性质',
+      summary: '闭区间上的连续函数具有有界性、最值性、介值性和零点存在性，这些性质是理论分析和方程求根的基础。',
+      formulas: ['有界性与最值定理：闭区间连续函数必有界且取到最大值与最小值', '介值定理：可取到介于 f(a) 与 f(b) 之间的一切值', '零点定理：f(a)·f(b)<0 ⇒ ∃ξ∈(a,b)，f(ξ)=0'],
+      params: [],
+      page: 32,
+      excerpt: '零点定理常用来证明方程在某区间内至少有一个实根。'
+    },
+    {
+      id: 'm-k116', chapterId: 'm-c3', sectionId: 'm-c3s1', title: '罗尔定理',
+      summary: '若函数在闭区间连续、开区间可导且端点函数值相等，则在开区间内至少存在一点导数为零。',
+      formulas: ['f∈C[a,b]∩D(a,b) 且 f(a)=f(b) ⇒ ∃ξ∈(a,b)，使 f′(ξ)=0'],
+      params: [],
+      page: 73,
+      excerpt: '罗尔定理是拉格朗日中值定理的特例，常用于证明方程 f′(x)=0 根的存在性。'
+    },
+    {
+      id: 'm-k117', chapterId: 'm-c3', sectionId: 'm-c3s1', title: '拉格朗日中值定理',
+      summary: '若函数在闭区间连续、开区间可导，则在开区间内至少存在一点，该点切线平行于两端点连线。',
+      formulas: ['f∈C[a,b]∩D(a,b) ⇒ ∃ξ∈(a,b)，使 f(b)−f(a)=f′(ξ)(b−a)'],
+      params: [],
+      page: 73,
+      excerpt: '推论：若在区间 I 上 f′(x)≡0，则 f(x) 在 I 上为常数。'
+    },
+    {
+      id: 'm-k118', chapterId: 'm-c3', sectionId: 'm-c3s1', title: '柯西中值定理',
+      summary: '柯西中值定理是拉格朗日中值定理在参数方程形式下的推广，是证明洛必达法则的基础。',
+      formulas: ['f,g∈C[a,b]∩D(a,b) 且 g′(x)≠0 ⇒ ∃ξ∈(a,b)，使 (f(b)−f(a))/(g(b)−g(a))=f′(ξ)/g′(ξ)'],
+      params: [],
+      page: 73,
+      excerpt: '取 g(x)=x 即得拉格朗日中值定理。'
+    },
+    {
+      id: 'm-k119', chapterId: 'm-c3', sectionId: 'm-c3s2', title: '0/0 型与 ∞/∞ 型',
+      summary: '在一定条件下，0/0 型或 ∞/∞ 型未定式的极限等于其分子分母分别求导后的极限。',
+      formulas: ['若 lim f=lim g=0（或同为∞），且 lim f′/g′ 存在（或为∞），则 lim f/g=lim f′/g′'],
+      params: [],
+      page: 82,
+      excerpt: '使用前必须先验证是否为 0/0 或 ∞/∞ 型；可连续使用，但每次都要验证。'
+    },
+    {
+      id: 'm-k120', chapterId: 'm-c3', sectionId: 'm-c3s2', title: '其他未定式的转化',
+      summary: '其他五种未定式都要先通过代数变形转化为 0/0 或 ∞/∞ 型，再考虑使用洛必达法则。',
+      formulas: ['0·∞ 型取倒数化为 0/0 或 ∞/∞', '∞−∞ 型通分或有理化', '0⁰、1^∞、∞⁰ 型取对数化为 0·∞ 型'],
+      params: [],
+      page: 82,
+      excerpt: '1^∞ 型也常用重要极限 lim(1+u)^(1/u)=e 处理。'
+    },
+    {
+      id: 'm-k121', chapterId: 'm-c3', sectionId: 'm-c3s3', title: '单调性的判定',
+      summary: '利用导数的符号可以判定函数的单调性：导数正函数增，导数负函数减。',
+      formulas: ['在区间 I 上 f′(x)>0 ⇒ f 单调增加', 'f′(x)<0 ⇒ f 单调减少', 'f′(x)≥0（等号仅在有限点成立）⇒ 单调增加'],
+      params: [],
+      page: 94,
+      excerpt: '求单调区间时先求驻点和不可导点，再用这些点划分定义域并判断各区间导数符号。'
+    },
+    {
+      id: 'm-k122', chapterId: 'm-c3', sectionId: 'm-c3s4', title: '极值的定义与必要条件',
+      summary: '极值是函数在某点邻域内的局部最大值或最小值；可导函数的极值点必是驻点，但驻点不一定是极值点。',
+      formulas: ['极值是局部概念', '若 f 在 x₀ 可导且取极值 ⇒ f′(x₀)=0（驻点）'],
+      params: [],
+      page: 98,
+      excerpt: '不可导点也可能是极值点，需一并考虑。'
+    },
+    {
+      id: 'm-k123', chapterId: 'm-c3', sectionId: 'm-c3s4', title: '极值的充分条件',
+      summary: '判定极值可看一阶导数是否变号，或在驻点处用二阶导数符号判断；二阶导数为零时需用更高阶或一阶判别。',
+      formulas: ['第一充分条件：f′ 在 x₀ 两侧变号，左正右负为极大，左负右正为极小', '第二充分条件：f′(x₀)=0，f″(x₀)>0 为极小，f″(x₀)<0 为极大'],
+      params: [],
+      page: 98,
+      excerpt: '第二充分条件在 f″(x₀)=0 时失效，应改用第一充分条件。'
+    },
+    {
+      id: 'm-k124', chapterId: 'm-c3', sectionId: 'm-c3s4', title: '闭区间上的最值',
+      summary: '求闭区间上连续函数的最值，只需比较所有驻点、不可导点和端点的函数值。',
+      formulas: ['比较驻点、不可导点及区间端点处的函数值，最大者为最大值，最小者为最小值'],
+      params: [],
+      page: 98,
+      excerpt: '实际问题中，若区间内只有一个驻点且由题意可知存在最值，则该驻点即为最值点。'
+    },
+    {
+      id: 'm-k125', chapterId: 'm-c3', sectionId: 'm-c3s5', title: '凹凸性的判定',
+      summary: '曲线的凹凸性由二阶导数的符号决定：二阶导数正为凹（向上凹），负为凸（向上凸）。',
+      formulas: ['在区间 I 上 f″(x)>0 ⇒ 曲线是凹的', 'f″(x)<0 ⇒ 曲线是凸的'],
+      params: [],
+      page: 106,
+      excerpt: '凹曲线的切线在曲线下方，凸曲线的切线在曲线上方。'
+    },
+    {
+      id: 'm-k126', chapterId: 'm-c3', sectionId: 'm-c3s5', title: '拐点',
+      summary: '连续曲线上凹弧与凸弧的分界点称为拐点；求拐点需找二阶导数为零或不存在的点，并验证两侧符号改变。',
+      formulas: ['拐点是凹凸性发生改变的点', '拐点处 f″(x)=0 或 f″ 不存在，且两侧 f″ 变号'],
+      params: [],
+      page: 106,
+      excerpt: '二阶导数为零只是必要条件，必须验证两侧凹凸性改变。'
+    },
+    {
+      id: 'm-k127', chapterId: 'm-c3', sectionId: 'm-c3s6', title: '渐近线',
+      summary: '渐近线刻画曲线在无穷远处或间断点附近的走向，分为水平、铅直和斜渐近线三类。',
+      formulas: ['水平渐近线：y=lim(x→∞) f(x)', '铅直渐近线：若 lim(x→x₀) f(x)=∞，则 x=x₀', '斜渐近线：y=kx+b，k=lim f(x)/x，b=lim[f(x)−kx]'],
+      params: [],
+      page: 112,
+      excerpt: '求斜渐近线时两个极限都存在才有斜渐近线。'
+    },
+    {
+      id: 'm-k128', chapterId: 'm-c3', sectionId: 'm-c3s6', title: '函数作图的一般步骤',
+      summary: '综合运用单调性、极值、凹凸性、拐点和渐近线，可以较准确地描绘函数的图像。',
+      formulas: ['确定定义域、奇偶性、周期性 → 求一阶导数定单调与极值 → 求二阶导数定凹凸与拐点 → 求渐近线 → 描特殊点作图'],
+      params: [],
+      page: 112,
+      excerpt: '作图时先描出极值点、拐点和与坐标轴交点，再结合趋势连线。'
+    },
+    {
+      id: 'm-k129', chapterId: 'm-c3', sectionId: 'm-c3s7', title: '弧微分与曲率',
+      summary: '曲率刻画曲线的弯曲程度，等于切线转角对弧长的变化率的绝对值；曲率越大弯曲越厉害。',
+      formulas: ['弧微分 ds=√(1+y′²) dx', '曲率 K=|y″|/(1+y′²)^(3/2)', '直线曲率 K=0，圆的曲率 K=1/R'],
+      params: [],
+      page: 119,
+      excerpt: '弧微分公式是计算曲率的基础。'
+    },
+    {
+      id: 'm-k130', chapterId: 'm-c3', sectionId: 'm-c3s7', title: '曲率圆与曲率半径',
+      summary: '在曲线某点作曲率圆，其半径等于该点曲率的倒数，圆心为曲率中心；曲率圆与曲线在该点有相同的切线、曲率和凹向。',
+      formulas: ['曲率半径 ρ=1/K', '曲率中心 D(α,β)：α=x−y′(1+y′²)/y″，β=y+(1+y′²)/y″'],
+      params: [],
+      page: 119,
+      excerpt: '工程上常用曲率圆在一点附近近似代替曲线。'
+    },
+    {
+      id: 'm-k131', chapterId: 'm-c4', sectionId: 'm-c4s1', title: '原函数与不定积分',
+      summary: '函数 f 的全体原函数称为 f 的不定积分；连续函数一定存在原函数。',
+      formulas: ['若 F′(x)=f(x)，则 F 为 f 的一个原函数，∫f(x)dx=F(x)+C', '(∫f(x)dx)′=f(x)，∫f′(x)dx=f(x)+C'],
+      params: [],
+      page: 124,
+      excerpt: '不定积分与求导互为逆运算，相差一个积分常数 C。'
+    },
+    {
+      id: 'm-k132', chapterId: 'm-c4', sectionId: 'm-c4s1', title: '基本积分公式与性质',
+      summary: '基本积分公式由基本导数公式反推得到，是计算不定积分的基础；不定积分具有线性性质。',
+      formulas: ['∫x^μ dx = x^(μ+1)/(μ+1)+C (μ≠−1)', '∫1/x dx=ln|x|+C', '∫e^x dx=e^x+C', '∫k f dx=k∫f dx，∫(f±g)dx=∫f dx±∫g dx'],
+      params: [],
+      page: 124,
+      excerpt: '熟记基本积分表是熟练积分的前提。'
+    },
+    {
+      id: 'm-k133', chapterId: 'm-c4', sectionId: 'm-c4s2', title: '第一类换元法（凑微分）',
+      summary: '第一类换元法通过凑出中间变量 u=φ(x) 的微分，将积分化为关于 u 的基本积分。',
+      formulas: ['∫f(φ(x))φ′(x)dx = ∫f(u)du (u=φ(x))'],
+      params: [],
+      page: 130,
+      excerpt: '常见凑微分：sin x dx=−d(cos x)，1/x dx=d(ln x)，e^x dx=d(e^x)，2x dx=d(x²)。'
+    },
+    {
+      id: 'm-k134', chapterId: 'm-c4', sectionId: 'm-c4s2', title: '第二类换元法',
+      summary: '第二类换元法通过引入新变量 t，将关于 x 的积分化为关于 t 的积分，常用于去根号。',
+      formulas: ['∫f(x)dx = ∫f(ψ(t))ψ′(t)dt (x=ψ(t))', '三角代换：√(a²−x²) 令 x=a sin t；√(x²+a²) 令 x=a tan t；√(x²−a²) 令 x=a sec t'],
+      params: [],
+      page: 130,
+      excerpt: '积分结果要代回原变量；三角代换后可借助辅助三角形还原。'
+    },
+    {
+      id: 'm-k135', chapterId: 'm-c4', sectionId: 'm-c4s3', title: '分部积分公式',
+      summary: '分部积分法由乘积求导法则反推得到，适用于两类不同函数乘积的积分。',
+      formulas: ['∫u dv = uv − ∫v du', '选 u 的经验次序：反三角函数、对数、幂函数、三角、指数（对、反、幂、三、指）'],
+      params: [],
+      page: 140,
+      excerpt: '选择 u 和 dv 的原则是：使 ∫v du 比原积分更易计算。'
+    },
+    {
+      id: 'm-k136', chapterId: 'm-c5', sectionId: 'm-c5s1', title: '定积分的定义',
+      summary: '定积分是特殊和式（黎曼和）的极限，几何上表示曲线 y=f(x) 与 x 轴在 [a,b] 上所围面积的代数和。',
+      formulas: ['∫_a^b f(x)dx = lim(λ→0) Σ_{i=1}^n f(ξ_i) Δx_i'],
+      params: [],
+      page: 147,
+      excerpt: '定积分的值与积分变量用什么字母无关，只与被积函数和积分区间有关。'
+    },
+    {
+      id: 'm-k137', chapterId: 'm-c5', sectionId: 'm-c5s1', title: '可积的条件',
+      summary: '连续函数一定可积；有界且只有有限个第一类间断点的函数也可积。',
+      formulas: ['f 在 [a,b] 上连续 ⇒ 可积', 'f 在 [a,b] 上有界且只有有限个第一类间断点 ⇒ 可积'],
+      params: [],
+      page: 147,
+      excerpt: '可积必有界，但有界不一定可积。'
+    },
+    {
+      id: 'm-k138', chapterId: 'm-c5', sectionId: 'm-c5s2', title: '定积分的性质',
+      summary: '定积分具有线性性、区间可加性、比较性质和估值性质，是进行积分估计与化简的基础。',
+      formulas: ['∫_a^b (f±g)dx = ∫_a^b f dx ± ∫_a^b g dx', '∫_a^b f dx = ∫_a^c f dx + ∫_c^b f dx', '若 f≤g，则 ∫_a^b f dx ≤ ∫_a^b g dx'],
+      params: [],
+      page: 152,
+      excerpt: '规定 ∫_a^a f dx=0，∫_a^b f dx=−∫_b^a f dx。'
+    },
+    {
+      id: 'm-k139', chapterId: 'm-c5', sectionId: 'm-c5s2', title: '积分中值定理',
+      summary: '闭区间上连续函数的定积分等于该区间内某点函数值乘以区间长度，该点函数值称为函数在区间上的平均值。',
+      formulas: ['f∈C[a,b] ⇒ ∃ξ∈[a,b]，使 ∫_a^b f(x)dx = f(ξ)(b−a)'],
+      params: [],
+      page: 152,
+      excerpt: '积分中值定理在理论证明和积分估计中常用。'
+    },
+    {
+      id: 'm-k140', chapterId: 'm-c5', sectionId: 'm-c5s3', title: '变上限积分及其导数',
+      summary: '变上限积分定义的函数是被积连续函数的一个原函数，其导数等于被积函数在上限处的值。',
+      formulas: ['Φ(x)=∫_a^x f(t)dt，Φ′(x)=f(x)', 'd/dx ∫_a^{φ(x)} f(t)dt = f(φ(x))·φ′(x)'],
+      params: [],
+      page: 155,
+      excerpt: '当积分上下限都是函数时，用上限导数减下限导数（代入被积函数）。'
+    },
+    {
+      id: 'm-k141', chapterId: 'm-c5', sectionId: 'm-c5s3', title: '牛顿—莱布尼茨公式',
+      summary: '微积分基本公式把定积分的计算转化为求原函数在端点的函数值之差，建立了定积分与不定积分的联系。',
+      formulas: ['∫_a^b f(x)dx = F(b)−F(a)，其中 F′(x)=f(x)'],
+      params: [],
+      page: 155,
+      excerpt: '使用前提是 F 在 [a,b] 上连续可导且 F′=f。'
+    },
+    {
+      id: 'm-k142', chapterId: 'm-c5', sectionId: 'm-c5s4', title: '定积分换元公式',
+      summary: '定积分换元时，积分上下限要相应换成新变量的上下限，求出原函数后不必代回原变量。',
+      formulas: ['∫_a^b f(x)dx = ∫_α^β f(φ(t))φ′(t)dt，其中 x=φ(t)，φ(α)=a，φ(β)=b'],
+      params: [],
+      page: 162,
+      excerpt: '换元要注意换限，且代换函数需满足连续可导等条件。'
+    },
+    {
+      id: 'm-k143', chapterId: 'm-c5', sectionId: 'm-c5s5', title: '定积分分部积分公式',
+      summary: '定积分的分部积分公式与不定积分类似，只是每一项都带上上下限。',
+      formulas: ['∫_a^b u dv = [uv]_a^b − ∫_a^b v du'],
+      params: [],
+      page: 170,
+      excerpt: '常用于含 e^x、sin x、ln x 等的定积分计算。'
+    },
+    {
+      id: 'm-k144', chapterId: 'm-c5', sectionId: 'm-c5s6', title: '平面图形的面积',
+      summary: '定积分可求平面图形面积，关键是根据图形选择合适的坐标系和积分变量。',
+      formulas: ['直角坐标 A=∫_a^b [f(x)−g(x)]dx', '参数方程 A=∫_α^β ψ(t)φ′(t)dt', '极坐标 A=(1/2)∫_α^β r²(θ)dθ'],
+      params: [],
+      page: 174,
+      excerpt: '求面积时先画图确定积分区间和被积函数（上减下或右减左）。'
+    },
+    {
+      id: 'm-k145', chapterId: 'm-c5', sectionId: 'm-c5s6', title: '旋转体的体积',
+      summary: '旋转体体积可用圆盘法（切片）或柱壳法计算；已知平行截面面积时也可积分求体积。',
+      formulas: ['绕 x 轴：V=π∫_a^b f²(x)dx', '绕 y 轴（柱壳法）：V=2π∫_a^b x f(x)dx', '平行截面面积 A(x)：V=∫_a^b A(x)dx'],
+      params: [],
+      page: 174,
+      excerpt: '选择积分变量时以计算简便为准。'
+    },
+    {
+      id: 'm-k146', chapterId: 'm-c5', sectionId: 'm-c5s6', title: '平面曲线的弧长',
+      summary: '弧长元素 ds=√(dx²+dy²)，对其积分即得曲线弧长。',
+      formulas: ['直角坐标 s=∫_a^b √(1+y′²) dx', '参数方程 s=∫_α^β √(φ′²+ψ′²) dt', '极坐标 s=∫_α^β √(r²+r′²) dθ'],
+      params: [],
+      page: 174,
+      excerpt: '弧长公式中被积函数均为正，结果取正值。'
+    },
+    {
+      id: 'm-k147', chapterId: 'm-c5', sectionId: 'm-c5s7', title: '无穷限的反常积分',
+      summary: '无穷限反常积分通过取极限定义，极限存在则收敛，否则发散。',
+      formulas: ['∫_a^{+∞} f(x)dx = lim(b→+∞) ∫_a^b f(x)dx', '∫_{−∞}^{+∞} f dx = ∫_{−∞}^c f dx + ∫_c^{+∞} f dx', '∫_1^{+∞} 1/x^p dx 收敛 ⇔ p>1'],
+      params: [],
+      page: 185,
+      excerpt: '判断无穷限积分敛散性常用 p 积分作为比较标准。'
+    },
+    {
+      id: 'm-k148', chapterId: 'm-c5', sectionId: 'm-c5s7', title: '无界函数的反常积分（瑕积分）',
+      summary: '被积函数在积分区间上无界时，通过在瑕点附近取极限定义反常积分。',
+      formulas: ['若 f 在 a 无界：∫_a^b f dx = lim(ε→0⁺) ∫_{a+ε}^b f dx', '∫_0^1 1/x^p dx 收敛 ⇔ p<1'],
+      params: [],
+      page: 185,
+      excerpt: '计算瑕积分前必须先找出瑕点，不能直接用牛顿—莱布尼茨公式。'
+    },
+    {
+      id: 'm-k149', chapterId: 'm-c6', sectionId: 'm-c6s1', title: '空间点的坐标与距离',
+      summary: '通过空间直角坐标系，空间中的点与有序实数组建立一一对应，从而可用代数方法研究几何问题。',
+      formulas: ['空间点 M 与有序三元组 (x,y,z) 一一对应', '两点距离 |M₁M₂|=√((x₂−x₁)²+(y₂−y₁)²+(z₂−z₁)²)'],
+      params: [],
+      page: 191,
+      excerpt: '坐标轴、坐标面把空间分成八个卦限。'
+    },
+    {
+      id: 'm-k150', chapterId: 'm-c6', sectionId: 'm-c6s2', title: '向量的坐标与线性运算',
+      summary: '向量可以用坐标表示，其模等于各坐标平方和开方；向量的加减和数乘都按坐标对应运算。',
+      formulas: ['a=(a_x,a_y,a_z)，|a|=√(a_x²+a_y²+a_z²)', 'a±b=(a_x±b_x, a_y±b_y, a_z±b_z)', 'λa=(λa_x, λa_y, λa_z)'],
+      params: [],
+      page: 196,
+      excerpt: '与向量 a 同方向的单位向量 a°=a/|a|。'
+    },
+    {
+      id: 'm-k151', chapterId: 'm-c6', sectionId: 'm-c6s2', title: '方向角与方向余弦',
+      summary: '向量与三条坐标轴正向的夹角称为方向角，其余弦称为方向余弦，它们的平方和等于 1。',
+      formulas: ['cos²α+cos²β+cos²γ=1', 'a°=(cos α, cos β, cos γ)'],
+      params: [],
+      page: 196,
+      excerpt: '方向余弦完全确定向量的方向。'
+    },
+    {
+      id: 'm-k152', chapterId: 'm-c6', sectionId: 'm-c6s3', title: '数量积（点积）',
+      summary: '数量积是一个数，等于两向量模与夹角余弦的乘积；它常用于判断垂直和求投影。',
+      formulas: ['a·b=|a||b|cos θ=a_x b_x+a_y b_y+a_z b_z', 'a⊥b ⇔ a·b=0', '投影 Prj_b a = a·b/|b|'],
+      params: [],
+      page: 203,
+      excerpt: '数量积满足交换律和对加法的分配律。'
+    },
+    {
+      id: 'm-k153', chapterId: 'm-c6', sectionId: 'm-c6s3', title: '向量积（叉积）',
+      summary: '向量积是一个向量，其模等于以两向量为邻边的平行四边形面积，方向垂直于两向量所在平面。',
+      formulas: ['|a×b|=|a||b|sin θ，方向按右手定则', 'a×b = |i  j  k; a_x a_y a_z; b_x b_y b_z|', 'a∥b ⇔ a×b=0'],
+      params: [],
+      page: 203,
+      excerpt: '向量积不满足交换律，a×b=−(b×a)。'
+    },
+    {
+      id: 'm-k154', chapterId: 'm-c6', sectionId: 'm-c6s4', title: '平面的点法式与一般式',
+      summary: '平面由其上一点和法向量唯一确定；点法式是最基本的平面方程形式。',
+      formulas: ['点法式：A(x−x₀)+B(y−y₀)+C(z−z₀)=0', '一般式：Ax+By+Cz+D=0，法向量 n=(A,B,C)'],
+      params: [],
+      page: 208,
+      excerpt: '一般式中缺哪个变量，平面就平行于哪条坐标轴。'
+    },
+    {
+      id: 'm-k155', chapterId: 'm-c6', sectionId: 'm-c6s4', title: '两平面的夹角与点到平面的距离',
+      summary: '两平面的夹角等于其法向量夹角（取锐角）；点到平面距离公式由法向量投影得到。',
+      formulas: ['cos θ=|n₁·n₂|/(|n₁||n₂|)', '点 M₀ 到平面距离 d=|Ax₀+By₀+Cz₀+D|/√(A²+B²+C²)'],
+      params: [],
+      page: 208,
+      excerpt: '两平面平行 ⇔ 法向量平行；垂直 ⇔ 法向量点积为零。'
+    },
+    {
+      id: 'm-k156', chapterId: 'm-c6', sectionId: 'm-c6s5', title: '直线的点向式与参数式',
+      summary: '空间直线由其上一点和方向向量唯一确定；点向式与参数式可互化。',
+      formulas: ['点向式：(x−x₀)/m=(y−y₀)/n=(z−z₀)/p', '参数式：x=x₀+mt，y=y₀+nt，z=z₀+pt'],
+      params: [],
+      page: 214,
+      excerpt: '方向向量 s=(m,n,p) 决定直线的方向。'
+    },
+    {
+      id: 'm-k157', chapterId: 'm-c6', sectionId: 'm-c6s5', title: '直线与直线、直线与平面的夹角',
+      summary: '两直线的夹角取其方向向量夹角的锐角；直线与平面的夹角是直线与其在平面上投影的夹角。',
+      formulas: ['两直线夹角 cos θ=|s₁·s₂|/(|s₁||s₂|)', '直线与平面夹角 sin φ=|s·n|/(|s||n|)'],
+      params: [],
+      page: 214,
+      excerpt: '直线平行于平面 ⇔ s·n=0；直线垂直于平面 ⇔ s∥n。'
+    },
+    {
+      id: 'm-k158', chapterId: 'm-c6', sectionId: 'm-c6s6', title: '球面与柱面',
+      summary: '球面是到定点距离等于定长的点的轨迹；柱面由一条动直线沿定曲线平行移动形成，其方程缺少一个变量。',
+      formulas: ['球面：(x−a)²+(y−b)²+(z−c)²=R²', '柱面：方程缺一个变量，如 x²+y²=R² 表示母线平行 z 轴的圆柱面'],
+      params: [],
+      page: 222,
+      excerpt: '缺少哪个变量，柱面的母线就平行于哪条坐标轴。'
+    },
+    {
+      id: 'm-k159', chapterId: 'm-c6', sectionId: 'm-c6s6', title: '旋转曲面',
+      summary: '一条平面曲线绕某坐标轴旋转一周形成旋转曲面；旋转时把曲线方程中与轴同名的变量不变，另一变量换成到该轴的距离。',
+      formulas: ['yOz 平面曲线 f(y,z)=0 绕 z 轴旋转：f(±√(x²+y²), z)=0'],
+      params: [],
+      page: 222,
+      excerpt: '常见旋转曲面有旋转抛物面、圆锥面、旋转单叶双曲面等。'
+    },
+    {
+      id: 'm-k160', chapterId: 'm-c6', sectionId: 'm-c6s7', title: '椭球面、抛物面、双曲面',
+      summary: '二次曲面是三元二次方程表示的曲面，常用截痕法（用坐标面或平行平面截曲面）研究其形状。',
+      formulas: ['椭球面：x²/a²+y²/b²+z²/c²=1', '椭圆抛物面：z=x²/a²+y²/b²', '单叶双曲面：x²/a²+y²/b²−z²/c²=1', '双叶双曲面：x²/a²+y²/b²−z²/c²=−1'],
+      params: [],
+      page: 227,
+      excerpt: '掌握几种标准二次曲面的方程和图形，对后续多元微积分很重要。'
+    },
+    {
+      id: 'm-k161', chapterId: 'm-c7', sectionId: 'm-c7s1', title: '多元函数的概念与定义域',
+      summary: '多元函数是一元函数的推广，定义域是平面或空间中的点集；二元函数的图像是空间曲面。',
+      formulas: ['z=f(x,y)，(x,y)∈D⊂R²', 'n 元函数 u=f(x₁,…,x_n)'],
+      params: [],
+      page: 234,
+      excerpt: '求二元函数定义域要使解析式有意义，常涉及分母、偶次根号、对数等约束。'
+    },
+    {
+      id: 'm-k162', chapterId: 'm-c7', sectionId: 'm-c7s1', title: '二元极限与连续',
+      summary: '二元极限要求点 (x,y) 以任意方式趋于 (x₀,y₀) 时函数都趋于同一值；若沿不同路径极限不同，则极限不存在。',
+      formulas: ['lim((x,y)→(x₀,y₀)) f(x,y)=A ⇔ ∀ε>0, ∃δ>0, 当 0<√((x−x₀)²+(y−y₀)²)<δ 时 |f−A|<ε', 'f 在 (x₀,y₀) 连续 ⇔ 极限等于函数值'],
+      params: [],
+      page: 234,
+      excerpt: '有界闭区域上的二元连续函数有最大值、最小值，并有介值性。'
+    },
+    {
+      id: 'm-k163', chapterId: 'm-c7', sectionId: 'm-c7s2', title: '偏导数的定义与计算',
+      summary: '偏导数是函数对某一个自变量的变化率，求导时把其余自变量视为常数，按一元函数求导法则计算。',
+      formulas: ['f_x(x₀,y₀)=lim(Δx→0) [f(x₀+Δx,y₀)−f(x₀,y₀)]/Δx', '求 ∂z/∂x 时把 y 看作常数对 x 求导'],
+      params: [],
+      page: 242,
+      excerpt: '偏导数存在不能保证函数连续（区别于一元函数）。'
+    },
+    {
+      id: 'm-k164', chapterId: 'm-c7', sectionId: 'm-c7s2', title: '高阶偏导数与混合偏导数',
+      summary: '高阶偏导数是对偏导函数再求偏导；当混合偏导数连续时，与求导次序无关。',
+      formulas: ['二阶偏导数：f_xx, f_yy, f_xy, f_yx', '若 f_xy 与 f_yx 连续，则 f_xy=f_yx'],
+      params: [],
+      page: 242,
+      excerpt: '混合偏导相等是化简二阶偏导计算的重要依据。'
+    },
+    {
+      id: 'm-k165', chapterId: 'm-c7', sectionId: 'm-c7s3', title: '全微分的定义',
+      summary: '若函数的全增量可表示为自变量增量的线性主部加高阶无穷小，则函数可微，线性主部称为全微分。',
+      formulas: ['若 Δz=AΔx+BΔy+o(ρ)（ρ=√(Δx²+Δy²)），则 dz=AΔx+BΔy=f_x dx+f_y dy'],
+      params: [],
+      page: 248,
+      excerpt: '一元函数在某点可导即可微，多元函数偏导存在只是可微的必要条件。'
+    },
+    {
+      id: 'm-k166', chapterId: 'm-c7', sectionId: 'm-c7s3', title: '可微、偏导存在与连续的关系',
+      summary: '多元函数中，可微、偏导存在、连续三者关系比一元复杂：可微最强，偏导连续可推出可微。',
+      formulas: ['可微 ⇒ 偏导存在且连续 ⇒ 可微（偏导连续是充分条件）', '可微 ⇒ 连续', '偏导存在 ⇏ 连续，也 ⇏ 可微'],
+      params: [],
+      page: 248,
+      excerpt: '判断可微通常先求偏导，再验证其连续性。'
+    },
+    {
+      id: 'm-k167', chapterId: 'm-c7', sectionId: 'm-c7s4', title: '链式法则',
+      summary: '多元复合函数求偏导遵循链式法则：对每个中间变量求导再乘以该中间变量对自变量的偏导，然后相加。',
+      formulas: ['z=f(u,v), u=φ(x,y), v=ψ(x,y)：∂z/∂x=∂z/∂u·∂u/∂x+∂z/∂v·∂v/∂x', '∂z/∂y=∂z/∂u·∂u/∂y+∂z/∂v·∂v/∂y'],
+      params: [],
+      page: 252,
+      excerpt: '画变量关系图有助于写出正确的链式公式。'
+    },
+    {
+      id: 'm-k168', chapterId: 'm-c7', sectionId: 'm-c7s4', title: '全导数',
+      summary: '当中间变量都只是同一个自变量的函数时，得到全导数，是一元函数的导数。',
+      formulas: ['z=f(u,v), u=u(t), v=v(t)：dz/dt=∂z/∂u·du/dt+∂z/∂v·dv/dt'],
+      params: [],
+      page: 252,
+      excerpt: '全导数公式可推广到多个中间变量的情形。'
+    },
+    {
+      id: 'm-k169', chapterId: 'm-c7', sectionId: 'm-c7s5', title: '一个方程确定的隐函数',
+      summary: '由方程 F(x,y,z)=0 确定的隐函数 z=z(x,y)，其偏导数可用 F 的偏导数之比（带负号）求得。',
+      formulas: ['F(x,y)=0：dy/dx=−F_x/F_y', 'F(x,y,z)=0：∂z/∂x=−F_x/F_z，∂z/∂y=−F_y/F_z'],
+      params: [],
+      page: 260,
+      excerpt: '使用公式的前提是相应的分母偏导数不为零（隐函数存在定理）。'
+    },
+    {
+      id: 'm-k170', chapterId: 'm-c7', sectionId: 'm-c7s5', title: '方程组确定的隐函数',
+      summary: '由方程组确定多个隐函数时，可用雅可比行列式按克莱姆法则求各偏导数。',
+      formulas: ['用雅可比行列式 J=∂(F,G)/∂(u,v) 求解偏导数'],
+      params: [],
+      page: 260,
+      excerpt: '雅可比行列式不为零是隐函数组存在的条件。'
+    },
+    {
+      id: 'm-k171', chapterId: 'm-c7', sectionId: 'm-c7s6', title: '方向导数',
+      summary: '方向导数是函数沿指定方向的变化率，等于函数对各坐标的偏导数与该方向余弦乘积之和。',
+      formulas: ['∂f/∂l = f_x cos α + f_y cos β + f_z cos γ（cos α,cos β,cos γ 为方向 l 的方向余弦）'],
+      params: [],
+      page: 264,
+      excerpt: '偏导数是沿坐标轴方向的方向导数。'
+    },
+    {
+      id: 'm-k172', chapterId: 'm-c7', sectionId: 'm-c7s6', title: '梯度',
+      summary: '梯度是一个向量，其方向是函数增长最快的方向，其模是最大方向导数；负梯度方向是函数下降最快的方向。',
+      formulas: ['grad f = (f_x, f_y, f_z)', '方向导数 ∂f/∂l = grad f · l°，最大值为 |grad f|，沿梯度方向取得'],
+      params: [],
+      page: 264,
+      excerpt: '梯度方向与等值面（线）垂直。'
+    },
+    {
+      id: 'm-k173', chapterId: 'm-c7', sectionId: 'm-c7s7', title: '空间曲线的切线与法平面',
+      summary: '空间曲线的切线方向向量由参数方程的导数给出；过切点且垂直于切线的平面称为法平面。',
+      formulas: ['曲线 x=φ(t),y=ψ(t),z=ω(t) 在 t₀ 处切向量 T=(φ′(t₀),ψ′(t₀),ω′(t₀))'],
+      params: [],
+      page: 268,
+      excerpt: '切线方程用点向式，法平面方程用点法式。'
+    },
+    {
+      id: 'm-k174', chapterId: 'm-c7', sectionId: 'm-c7s7', title: '曲面的切平面与法线',
+      summary: '曲面的切平面法向量等于函数 F 的梯度；过切点且垂直于切平面的直线称为法线。',
+      formulas: ['曲面 F(x,y,z)=0 在 M₀ 处法向量 n=(F_x,F_y,F_z)|_{M₀}', '切平面：F_x(x−x₀)+F_y(y−y₀)+F_z(z−z₀)=0'],
+      params: [],
+      page: 268,
+      excerpt: '若曲面由 z=f(x,y) 给出，可令 F=f(x,y)−z 求法向量。'
+    },
+    {
+      id: 'm-k175', chapterId: 'm-c7', sectionId: 'm-c7s8', title: '无条件极值',
+      summary: '多元函数极值点必为驻点或偏导不存在的点；在驻点处用二阶偏导数构成的判别式判断是否取极值。',
+      formulas: ['驻点：f_x=f_y=0', '判别式 Δ=AC−B²（A=f_xx, B=f_xy, C=f_yy）：Δ>0 且 A>0 极小，Δ>0 且 A<0 极大，Δ<0 非极值，Δ=0 不定'],
+      params: [],
+      page: 274,
+      excerpt: '判别式为零时二阶判别法失效，需用定义或更高阶方法判断。'
+    },
+    {
+      id: 'm-k176', chapterId: 'm-c7', sectionId: 'm-c7s8', title: '条件极值与拉格朗日乘数法',
+      summary: '求带约束条件的极值，可构造拉格朗日函数，将条件极值转化为无条件极值求解。',
+      formulas: ['L(x,y,λ)=f(x,y)+λφ(x,y)，令 L_x=L_y=L_λ=0 解得可能极值点'],
+      params: [],
+      page: 274,
+      excerpt: '拉格朗日乘数法可推广到多个变量和多个约束的情形。'
+    },
+    {
+      id: 'm-k177', chapterId: 'm-c8', sectionId: 'm-c8s1', title: '二重积分的定义',
+      summary: '二重积分是曲顶柱体体积的代数和，是二元函数在平面区域上的积分。',
+      formulas: ['∬_D f(x,y) dσ = lim(λ→0) Σ f(ξ_i,η_i) Δσ_i'],
+      params: [],
+      page: 285,
+      excerpt: '当 f≥0 时，二重积分表示以 D 为底、曲面 z=f(x,y) 为顶的曲顶柱体体积。'
+    },
+    {
+      id: 'm-k178', chapterId: 'm-c8', sectionId: 'm-c8s1', title: '二重积分的性质',
+      summary: '二重积分的性质与定积分类似，包括线性性、可加性、比较性和中值定理。',
+      formulas: ['线性性质、区域可加性、比较性质、估值定理、积分中值定理：∬_D f dσ = f(ξ,η)·S_D'],
+      params: [],
+      page: 285,
+      excerpt: '利用对称性可简化奇偶函数在对称区域上的积分。'
+    },
+    {
+      id: 'm-k179', chapterId: 'm-c8', sectionId: 'm-c8s2', title: '直角坐标下的计算',
+      summary: '二重积分可化为两次定积分（累次积分）计算，关键是根据区域类型确定积分次序和上下限。',
+      formulas: ['X 型区域：∫_a^b dx ∫_{φ₁(x)}^{φ₂(x)} f(x,y) dy', 'Y 型区域：∫_c^d dy ∫_{ψ₁(y)}^{ψ₂(y)} f(x,y) dx'],
+      params: [],
+      page: 289,
+      excerpt: '积分次序选择不当会增加计算难度，必要时交换积分次序。'
+    },
+    {
+      id: 'm-k180', chapterId: 'm-c8', sectionId: 'm-c8s2', title: '极坐标下的计算',
+      summary: '当积分区域是圆、扇形或被积函数含 x²+y² 时，用极坐标计算更简便，面积元素 dσ=r dr dθ。',
+      formulas: ['∬_D f dσ = ∫_α^β dθ ∫_{r₁(θ)}^{r₂(θ)} f(r cosθ, r sinθ) · r dr'],
+      params: [],
+      page: 289,
+      excerpt: '注意极坐标中面积元素多一个因子 r。'
+    },
+    {
+      id: 'm-k181', chapterId: 'm-c8', sectionId: 'm-c8s3', title: '三重积分的计算',
+      summary: '三重积分可在直角、柱面或球面坐标系下化为三次积分计算，根据区域形状选择合适坐标系。',
+      formulas: ['直角坐标：∭_Ω f(x,y,z) dV', '柱坐标：x=r cosθ, y=r sinθ, z=z，dV=r dr dθ dz', '球坐标：dV=r² sin φ dr dφ dθ'],
+      params: [],
+      page: 300,
+      excerpt: '球坐标中体积元素为 r² sin φ dr dφ dθ。'
+    },
+    {
+      id: 'm-k182', chapterId: 'm-c8', sectionId: 'm-c8s4', title: '重积分的几何与物理应用',
+      summary: '重积分可用于计算空间立体体积、物体质量、曲面面积、质心和转动惯量等。',
+      formulas: ['体积 V=∭_Ω dV', '质量 M=∭_Ω ρ dV', '曲面面积 A=∬_D √(1+z_x²+z_y²) dσ'],
+      params: [],
+      page: 310,
+      excerpt: '物理应用的关键是写出相应的微元表达式再积分。'
+    },
+    {
+      id: 'm-k183', chapterId: 'm-c8', sectionId: 'm-c8s5', title: '对弧长的曲线积分',
+      summary: '第一类曲线积分是对弧长的积分，与曲线方向无关，计算时化为参数 t 的定积分。',
+      formulas: ['∫_L f(x,y) ds = ∫_α^β f(φ(t),ψ(t)) √(φ′²(t)+ψ′²(t)) dt'],
+      params: [],
+      page: 314,
+      excerpt: '积分上下限必须满足下限小于上限，且结果与曲线方向无关。'
+    },
+    {
+      id: 'm-k184', chapterId: 'm-c8', sectionId: 'm-c8s6', title: '对面积的曲面积分',
+      summary: '第一类曲面积分是对面积的积分，与曲面方向无关，计算时投影到坐标面化为二重积分。',
+      formulas: ['∬_Σ f(x,y,z) dS = ∬_D f(x,y,z(x,y)) √(1+z_x²+z_y²) dxdy'],
+      params: [],
+      page: 319,
+      excerpt: '面积元素 dS=√(1+z_x²+z_y²) dxdy。'
+    },
+    {
+      id: 'm-k185', chapterId: 'm-c8', sectionId: 'm-c8s7', title: '对坐标的曲线积分',
+      summary: '第二类曲线积分是对坐标的积分，与曲线方向有关，反向时积分变号。',
+      formulas: ['∫_L P dx+Q dy = ∫_α^β [P(φ,ψ)φ′+Q(φ,ψ)ψ′] dt', '两类曲线积分关系：∫ P dx+Q dy = ∫ (P cos α+Q cos β) ds'],
+      params: [],
+      page: 323,
+      excerpt: '计算时同样化为参数的定积分，但上下限对应曲线的起点和终点（与方向有关）。'
+    },
+    {
+      id: 'm-k186', chapterId: 'm-c8', sectionId: 'm-c8s8', title: '格林公式',
+      summary: '格林公式建立了平面闭曲线上的第二类曲线积分与所围区域上二重积分之间的联系。',
+      formulas: ['∮_L P dx+Q dy = ∬_D (∂Q/∂x − ∂P/∂y) dxdy（L 取正向）'],
+      params: [],
+      page: 330,
+      excerpt: '应用格林公式时要注意 L 必须是正向闭合曲线，且 P、Q 在 D 上有连续偏导。'
+    },
+    {
+      id: 'm-k187', chapterId: 'm-c8', sectionId: 'm-c8s8', title: '平面曲线积分与路径无关',
+      summary: '在单连通区域内，曲线积分与路径无关等价于被积式是某个函数的全微分，此时积分只与端点有关。',
+      formulas: ['∂P/∂y=∂Q/∂x（在单连通域内）⇔ 积分与路径无关 ⇔ ∮_L P dx+Q dy=0 ⇔ 存在 u 使 du=P dx+Q dy'],
+      params: [],
+      page: 330,
+      excerpt: '可利用与路径无关性，选择便于计算的折线路径求积分。'
+    },
+    {
+      id: 'm-k188', chapterId: 'm-c8', sectionId: 'm-c8s9', title: '对坐标的曲面积分',
+      summary: '第二类曲面积分是对坐标的积分，与曲面的侧（方向）有关，取相反侧时积分变号。',
+      formulas: ['∬_Σ P dydz+Q dzdx+R dxdy', '两类关系：∬ (P cos α+Q cos β+R cos γ) dS'],
+      params: [],
+      page: 338,
+      excerpt: '计算时分别投影到相应坐标面，并注意由曲面侧决定的符号。'
+    },
+    {
+      id: 'm-k189', chapterId: 'm-c8', sectionId: 'm-c8s10', title: '高斯公式',
+      summary: '高斯公式建立了闭曲面上的第二类曲面积分与所围空间区域上三重积分之间的联系，是格林公式的空间推广。',
+      formulas: ['∯_Σ P dydz+Q dzdx+R dxdy = ∭_Ω (∂P/∂x+∂Q/∂y+∂R/∂z) dV'],
+      params: [],
+      page: 345,
+      excerpt: '应用高斯公式可将复杂的曲面积分转化为三重积分。'
+    },
+    {
+      id: 'm-k190', chapterId: 'm-c8', sectionId: 'm-c8s11', title: '梯度、散度与旋度',
+      summary: '梯度、散度、旋度是场论中的三个基本概念：梯度描述标量场变化最快的方向，散度描述向量场的源汇强度，旋度描述向量场的旋转程度。',
+      formulas: ['梯度：grad u=(u_x,u_y,u_z)', '散度：div F=∂P/∂x+∂Q/∂y+∂R/∂z', '旋度：rot F=∇×F'],
+      params: [],
+      page: 350,
+      excerpt: '高斯公式用散度表示，斯托克斯公式用旋度表示。'
+    },
+    {
+      id: 'm-k191', chapterId: 'm-c9', sectionId: 'm-c9s1', title: '级数收敛的定义',
+      summary: '数项级数的敛散性由其部分和数列的极限决定；级数收敛的必要条件是通项趋于零。',
+      formulas: ['级数 Σu_n 收敛 ⇔ 部分和数列 S_n 极限存在', '收敛 ⇒ u_n→0（必要条件，反之不成立）'],
+      params: [],
+      page: 352,
+      excerpt: '通项趋于零不能判定收敛（如调和级数），但通项不趋于零一定发散。'
+    },
+    {
+      id: 'm-k192', chapterId: 'm-c9', sectionId: 'm-c9s1', title: '收敛级数的基本性质',
+      summary: '收敛级数满足线性运算，且加括号不改变收敛性及和；但加括号收敛不能推出原级数收敛。',
+      formulas: ['线性性质：Σ(ku_n+lv_n)=kΣu_n+lΣv_n', '去掉、增加或改变有限项不改变敛散性', '收敛级数加括号后仍收敛'],
+      params: [],
+      page: 352,
+      excerpt: '利用性质可将复杂级数拆成简单级数判断敛散。'
+    },
+    {
+      id: 'm-k193', chapterId: 'm-c9', sectionId: 'm-c9s2', title: '比较判别法',
+      summary: '比较判别法通过与已知敛散性的级数比较来判断，常用比较标准是等比级数和 p 级数。',
+      formulas: ['0≤u_n≤v_n：Σv_n 收敛 ⇒ Σu_n 收敛；Σu_n 发散 ⇒ Σv_n 发散', '极限形式：lim u_n/v_n=l（0<l<∞）则同敛散'],
+      params: [],
+      page: 358,
+      excerpt: '极限形式使用更方便，只需比较通项的无穷小阶。'
+    },
+    {
+      id: 'm-k194', chapterId: 'm-c9', sectionId: 'm-c9s2', title: '比值判别法与根值判别法',
+      summary: '比值和根值判别法不需要比较级数，直接由通项自身的极限判断，适用于含阶乘或 n 次幂的通项。',
+      formulas: ['比值：lim |u_{n+1}/u_n|=ρ，ρ<1 收敛，ρ>1 发散，ρ=1 不定', '根值：lim ⁿ√|u_n|=ρ，结论同比值'],
+      params: [],
+      page: 358,
+      excerpt: '当 ρ=1 时两种判别法失效，需改用比较判别法或其他方法。'
+    },
+    {
+      id: 'm-k195', chapterId: 'm-c9', sectionId: 'm-c9s2', title: 'p 级数',
+      summary: 'p 级数是判断正项级数敛散性的重要参照级数，常作为比较判别法的比较对象。',
+      formulas: ['Σ_{n=1}^∞ 1/n^p 当 p>1 时收敛，当 p≤1 时发散'],
+      params: [],
+      page: 358,
+      excerpt: 'p=1 时为调和级数，发散；p>1 时收敛。'
+    },
+    {
+      id: 'm-k196', chapterId: 'm-c9', sectionId: 'm-c9s3', title: '莱布尼茨判别法',
+      summary: '满足莱布尼茨条件的交错级数收敛，且其和的绝对值不超过首项，余项绝对值不超过下一项。',
+      formulas: ['交错级数 Σ(−1)^{n−1}u_n（u_n>0），若 u_n 单调减少且 u_n→0，则级数收敛'],
+      params: [],
+      page: 366,
+      excerpt: '使用时需验证 u_n 单调趋于零两个条件。'
+    },
+    {
+      id: 'm-k197', chapterId: 'm-c9', sectionId: 'm-c9s3', title: '绝对收敛与条件收敛',
+      summary: '任意项级数可先取绝对值判断是否绝对收敛；绝对收敛的级数具有重排不变性等良好性质。',
+      formulas: ['若 Σ|u_n| 收敛，则 Σu_n 绝对收敛（且必收敛）', '若 Σu_n 收敛但 Σ|u_n| 发散，则称条件收敛'],
+      params: [],
+      page: 366,
+      excerpt: '交错级数常见条件收敛的例子，如 Σ(−1)^{n−1}/n。'
+    },
+    {
+      id: 'm-k198', chapterId: 'm-c9', sectionId: 'm-c9s4', title: '阿贝尔定理与收敛半径',
+      summary: '幂级数的收敛域是一个以原点为中心的对称区间（除端点外），收敛半径 R 决定收敛范围。',
+      formulas: ['幂级数 Σa_n x^n 在 |x|<R 绝对收敛，在 |x|>R 发散', 'R=lim |a_n/a_{n+1}| 或 R=1/lim ⁿ√|a_n|'],
+      params: [],
+      page: 372,
+      excerpt: '收敛半径可用比值法或根值法由系数求得。'
+    },
+    {
+      id: 'm-k199', chapterId: 'm-c9', sectionId: 'm-c9s4', title: '收敛域的求法',
+      summary: '求幂级数收敛域时，先求收敛半径，再单独判断两个端点处数项级数的敛散性。',
+      formulas: ['求 R → 检验端点 x=±R 的敛散 → 写出收敛域'],
+      params: [],
+      page: 372,
+      excerpt: '端点处可能收敛也可能发散，必须单独讨论。'
+    },
+    {
+      id: 'm-k200', chapterId: 'm-c9', sectionId: 'm-c9s5', title: '泰勒级数',
+      summary: '若函数在某点无穷次可导，可形式上写出其泰勒级数；只有当余项趋于零时，泰勒级数才收敛于函数本身。',
+      formulas: ['f(x)=Σ_{n=0}^∞ f^{(n)}(x₀)/n! · (x−x₀)^n', '展开成立 ⇔ 余项 R_n(x)→0 (n→∞)'],
+      params: [],
+      page: 380,
+      excerpt: 'x₀=0 时的泰勒级数称为麦克劳林级数。'
+    },
+    {
+      id: 'm-k201', chapterId: 'm-c9', sectionId: 'm-c9s5', title: '常用函数的幂级数展开',
+      summary: '熟记几个基本初等函数的麦克劳林展开，通过代换、逐项求导或逐项积分可得到其他函数的展开。',
+      formulas: ['e^x=Σ x^n/n!（−∞<x<∞）', 'sin x=Σ (−1)^n x^{2n+1}/(2n+1)!', '1/(1−x)=Σ x^n（|x|<1）', 'ln(1+x)=Σ (−1)^{n−1} x^n/n（−1<x≤1）'],
+      params: [],
+      page: 380,
+      excerpt: '逐项求导和积分不改变收敛半径，但端点的敛散性可能改变。'
+    },
+    {
+      id: 'm-k202', chapterId: 'm-c9', sectionId: 'm-c9s6', title: '三角级数与傅里叶系数',
+      summary: '周期为 2π 的函数可展开为三角级数，其系数由欧拉—傅里叶公式确定。',
+      formulas: ['a_n=(1/π)∫_{−π}^π f(x)cos nx dx（n=0,1,2,…）', 'b_n=(1/π)∫_{−π}^π f(x)sin nx dx（n=1,2,…）'],
+      params: [],
+      page: 390,
+      excerpt: 'a₀ 单独计算，其余 a_n、b_n 由积分公式给出。'
+    },
+    {
+      id: 'm-k203', chapterId: 'm-c9', sectionId: 'm-c9s6', title: '收敛定理（狄利克雷）',
+      summary: '满足狄利克雷条件（连续或只有有限个第一类间断点，且只有有限个极值点）的函数，其傅里叶级数处处收敛。',
+      formulas: ['连续点：级数收敛于 f(x)', '间断点：级数收敛于 [f(x⁻)+f(x⁺)]/2'],
+      params: [],
+      page: 390,
+      excerpt: '在间断点处傅里叶级数收敛于左右极限的平均值。'
+    },
+    {
+      id: 'm-k204', chapterId: 'm-c9', sectionId: 'm-c9s6', title: '奇偶函数的傅里叶级数',
+      summary: '奇函数的傅里叶级数是正弦级数，偶函数的是余弦级数，可减少一半的积分计算。',
+      formulas: ['奇函数：a_n=0，只含正弦项（正弦级数）', '偶函数：b_n=0，只含余弦项（余弦级数）'],
+      params: [],
+      page: 390,
+      excerpt: '利用对称性判断函数奇偶性能简化系数计算。'
+    },
+    {
+      id: 'm-k205', chapterId: 'm-c9', sectionId: 'm-c9s7', title: '周期为 2l 的傅里叶级数',
+      summary: '周期为 2l 的函数可作变量代换化为周期 2π 的情形，得到相应的傅里叶系数公式。',
+      formulas: ['a_n=(1/l)∫_{−l}^l f(x)cos(nπx/l) dx，b_n=(1/l)∫_{−l}^l f(x)sin(nπx/l) dx', 'f(x)~a₀/2+Σ[a_n cos(nπx/l)+b_n sin(nπx/l)]'],
+      params: [],
+      page: 398,
+      excerpt: '收敛定理同样适用，在间断点收敛于左右极限的平均值。'
+    },
+    {
+      id: 'm-k206', chapterId: 'm-c9', sectionId: 'm-c9s7', title: '非周期函数的奇延拓与偶延拓',
+      summary: '对只定义在有限区间上的函数，可通过奇延拓或偶延拓展开为正弦级数或余弦级数，延拓方式不同得到的级数不同。',
+      formulas: ['定义在 [0,l] 上的函数可奇延拓为正弦级数，或偶延拓为余弦级数'],
+      params: [],
+      page: 398,
+      excerpt: '在 (0,l) 内两种展开都收敛于原函数，端点处收敛值需单独验证。'
+    },
+    {
+      id: 'm-k207', chapterId: 'm-c10', sectionId: 'm-c10s1', title: '基本概念',
+      summary: '含有未知函数导数或微分的方程称为微分方程；通解含任意常数，特解是满足初始条件的确定解。',
+      formulas: ['微分方程的阶：方程中未知函数最高阶导数的阶数', '通解含独立任意常数的个数等于阶数', '特解：满足初始条件的解'],
+      params: [],
+      page: 406,
+      excerpt: '初始条件的个数通常等于方程的阶数。'
+    },
+    {
+      id: 'm-k208', chapterId: 'm-c10', sectionId: 'm-c10s2', title: '可分离变量方程',
+      summary: '能化为一端只含 y、另一端只含 x 的方程称为可分离变量方程，两边积分即可求解。',
+      formulas: ['dy/dx=f(x)g(y) ⇒ ∫ dy/g(y)=∫ f(x)dx'],
+      params: [],
+      page: 412,
+      excerpt: '分离变量时要注意 g(y)=0 的特解是否丢失。'
+    },
+    {
+      id: 'm-k209', chapterId: 'm-c10', sectionId: 'm-c10s2', title: '齐次方程',
+      summary: '齐次方程可通过变量代换 u=y/x 化为可分离变量方程求解。',
+      formulas: ['dy/dx=φ(y/x)，令 u=y/x 化为可分离变量方程 x du/dx=φ(u)−u'],
+      params: [],
+      page: 412,
+      excerpt: '有些方程可平移坐标化为齐次方程。'
+    },
+    {
+      id: 'm-k210', chapterId: 'm-c10', sectionId: 'm-c10s2', title: '一阶线性微分方程',
+      summary: '一阶线性非齐次方程的解由对应齐次通解加一个特解构成，可用常数变易法或公式法求解。',
+      formulas: ['y′+P(x)y=Q(x) ⇒ y=e^{−∫P dx}[∫Q e^{∫P dx} dx + C]'],
+      params: [],
+      page: 412,
+      excerpt: 'Q(x)≡0 时为一阶线性齐次方程，用分离变量法求解。'
+    },
+    {
+      id: 'm-k211', chapterId: 'm-c10', sectionId: 'm-c10s2', title: '全微分方程',
+      summary: '若 P dx+Q dy 是某函数的全微分，则该方程为全微分方程，通解为该函数等于任意常数。',
+      formulas: ['P dx+Q dy=0 且 ∂P/∂y=∂Q/∂x ⇒ 存在 u(x,y) 使 du=P dx+Q dy，通解 u=C'],
+      params: [],
+      page: 412,
+      excerpt: '不满足全微分条件时，有时可乘积分因子使其化为全微分方程。'
+    },
+    {
+      id: 'm-k212', chapterId: 'm-c10', sectionId: 'm-c10s3', title: 'y^{(n)}=f(x) 型与 y″=f(x,y′) 型（缺 y）',
+      summary: '对缺未知函数 y 的高阶方程，可通过令 p=y′ 降低一阶求解。',
+      formulas: ['y^{(n)}=f(x) 逐次积分 n 次', 'y″=f(x,y′) 令 p=y′，化为一阶方程 p′=f(x,p)'],
+      params: [],
+      page: 421,
+      excerpt: '每次积分都要引入一个任意常数。'
+    },
+    {
+      id: 'm-k213', chapterId: 'm-c10', sectionId: 'm-c10s3', title: 'y″=f(y,y′) 型（缺 x）',
+      summary: '对缺自变量 x 的二阶方程，令 p=y′ 并把 y 视为新的自变量，利用 y″=p dp/dy 降阶。',
+      formulas: ['令 p=y′，则 y″=p dp/dy，化为关于 p、y 的一阶方程 p dp/dy=f(y,p)'],
+      params: [],
+      page: 421,
+      excerpt: '降阶后先解出 p 与 y 的关系，再由 dy/dx=p 求出通解。'
+    },
+    {
+      id: 'm-k214', chapterId: 'm-c10', sectionId: 'm-c10s4', title: '线性微分方程解的结构',
+      summary: '线性方程解的结构是求解的基础：齐次通解叠加非齐次特解得到非齐次通解。',
+      formulas: ['非齐次通解 = 对应齐次通解 + 非齐次一个特解', '齐次方程：y″+p y′+q y=0，特征方程 r²+p r+q=0'],
+      params: [],
+      page: 426,
+      excerpt: '线性无关的齐次解构成通解的基本部分。'
+    },
+    {
+      id: 'm-k215', chapterId: 'm-c10', sectionId: 'm-c10s4', title: '二阶常系数齐次线性方程',
+      summary: '二阶常系数齐次方程由特征方程的根的三种情况（相异实根、重根、共轭复根）给出通解。',
+      formulas: ['两不等实根 r₁,r₂：y=C₁e^{r₁x}+C₂e^{r₂x}', '重根 r：y=(C₁+C₂x)e^{rx}', '共轭复根 α±βi：y=e^{αx}(C₁cos βx+C₂sin βx)'],
+      params: [],
+      page: 426,
+      excerpt: '特征根的类型决定通解的形式。'
+    },
+    {
+      id: 'm-k216', chapterId: 'm-c10', sectionId: 'm-c10s4', title: '二阶常系数非齐次线性方程（待定系数法）',
+      summary: '对右端为多项式乘指数或正余弦的非齐次项，可用待定系数法求特解，特解形式由右端函数和特征根共同决定。',
+      formulas: ['f(x)=e^{λx}P_m(x)：设特解 y*=x^k e^{λx}Q_m(x)，k=λ 是特征根的重数', 'f(x)=e^{λx}[P_l cos ωx+P_n sin ωx]：设 y*=x^k e^{λx}[R_m cos ωx+S_m sin ωx]'],
+      params: [],
+      page: 426,
+      excerpt: 'k 的取值：λ±ωi 不是特征根时 k=0，是单根时 k=1。'
+    },
+    {
+      id: 'm-k217', chapterId: 'm-c10', sectionId: 'm-c10s5', title: '微分方程建模',
+      summary: '微分方程在物理、生物、经济等领域有广泛应用，建模的关键是根据已知规律建立变量变化率的等量关系。',
+      formulas: ['建模步骤：翻译等量关系 → 列微分方程 → 确定定解条件 → 求解并验证', '典型模型：增长/衰减 dy/dt=k y，牛顿冷却定律，机械振动等'],
+      params: [],
+      page: 434,
+      excerpt: '求出解后要结合实际意义检验结果的合理性。'
     }
   ],
   questions: [
@@ -2338,19 +3375,19 @@ window.SUBJECTS.math = {
       }
     },
     {
-      id: 'm-q8', type: 'short', stem: '举例说明"函数在某点连续但不一定可导"，并解释原因。',
-      options: [], answer: null, score: 20, knowledgeId: 'm-k13',
+      id: 'm-q8', type: 'judge', stem: '函数在某点连续，则它在该点一定可导。',
+      options: [], answer: 1, score: 10, knowledgeId: 'm-k13',
       hints: [
         '先回忆可导与连续的关系：可导必连续，连续未必可导。',
-        '举一个图像有"尖点"的函数，例如 y=|x| 在 x=0 处。',
-        '完整解析：y=|x| 在 x=0 连续，但左导数为 −1、右导数为 +1，左右导数不等，故 f′(0) 不存在。'
+        '可检查图像有尖点的函数，例如 y=|x| 在 x=0 处。',
+        '完整解析：题述错误。y=|x| 在 x=0 连续，但左导数为 −1、右导数为 +1，左右导数不等，因此 f′(0) 不存在。'
       ],
-      reference: '可导一定连续，但连续不一定可导。反例：f(x)=|x| 在 x=0 处连续，但左导数 lim(Δx→0⁻)(|Δx|/Δx)=−1，右导数 lim(Δx→0⁺)(|Δx|/Δx)=+1，左右导数不相等，所以 f′(0) 不存在。几何上曲线在原点出现尖点，没有唯一切线。',
+      reference: '可导一定连续，但连续不一定可导。反例：f(x)=|x| 在 x=0 处连续，但左导数为 −1、右导数为 +1，所以 f′(0) 不存在。',
       keywords: ['连续', '可导', '左导数', '右导数', '|x|'],
       diagnosis: {
-        reason: '只写结论没有举例，或举例时没有计算左右导数说明不可导。',
-        advice: '按"结论—反例—左右导数计算—几何解释"四层作答，回到教材第 27 页。',
-        similar: '讨论 f(x)=x^(2/3) 在 x=0 处的可导性。'
+        reason: '把“连续”误认为“可导”的充分条件，忽略了尖点处左右导数可能不相等。',
+        advice: '回到教材第 27 页，用 y=|x| 在 x=0 处的左右导数理解“连续未必可导”。',
+        similar: '判断：函数在某点可导，则它在该点连续。'
       }
     }
   ],
@@ -4999,6 +6036,22 @@ window.SUBJECTS.physics = {
         advice: '按“定理形式—D 与 E 关系—简化的原因（避开极化电荷）”三层作答，参考教材第 162—164 页。',
         similar: '为什么电介质中的高斯定理右边不出现极化电荷？极化电荷的影响体现在哪里？'
       }
+    },
+    {
+      id: 'p-q5', type: 'judge', stem: '在电介质中引入电位移矢量 D 后，高斯定理右侧只需计算闭合曲面内的自由电荷。',
+      options: [], answer: 0, score: 10, knowledgeId: 'p-k14',
+      hints: [
+        '回忆电介质中的高斯定理 ∮ₛD·dS=Σq，注意等式右边电荷的类型。',
+        '引入 D 的目的正是避开难以直接确定的极化电荷。',
+        '完整解析：题述正确。∮ₛD·dS=Σq自由，且 D=ε₀εᵣE=εE；先由自由电荷求 D，再求 E，可以简化计算。'
+      ],
+      reference: '电介质中的高斯定理右侧是闭合曲面内自由电荷的代数和，不包含极化电荷；电位移矢量满足 D=ε₀εᵣE=εE。',
+      keywords: ['自由电荷', '极化电荷', 'D', 'εE'],
+      diagnosis: {
+        reason: '混淆自由电荷与极化电荷，没有理解引入电位移矢量 D 的作用。',
+        advice: '对照教材第 162—164 页，记住 D 的高斯定理只统计自由电荷。',
+        similar: '判断：电介质中的高斯定理右侧需要同时计算自由电荷和极化电荷。'
+      }
     }
   ],
   assignments: [
@@ -5012,7 +6065,7 @@ window.SUBJECTS.physics = {
     },
     {
       id: 'p-a3', mode: 'quiz', title: '第 2 次课堂问答 · 电势与电介质',
-      questionIds: ['p-q3', 'p-q4'], publishedAt: '11-28 10:20', note: '讲完电势与电介质后课堂检测', duration: 10
+      questionIds: ['p-q3', 'p-q5'], publishedAt: '11-28 10:20', note: '讲完电势与电介质后课堂检测', duration: 10
     }
   ],
   /* 自主练习真题库：基于课件知识点编制的考试风格题，供学生课下自主练习 */
@@ -5199,7 +6252,7 @@ window.SUBJECTS.physics = {
 const STORAGE_KEY = 'zhike-ai-demo:v13';
 /* 课程内容（教材/知识点/题目）的版本号：更新 SUBJECTS 数据后递增此值，
    loadDb 会检测到变化并自动刷新本地缓存的课程内容，同时保留学生答题进度与错题。 */
-const SEED_VERSION = '2026-11-29-live-class-sessions';
+const SEED_VERSION = '2026-11-29-deck-releases';
 const SUBJECT_ORDER = ['math', 'physics'];
 const SUBJECTS = window.SUBJECTS;
 
@@ -5254,6 +6307,35 @@ function useCourse(target, courseId) {
   target.examPapers = course.examPapers;
   target.textbook = course.textbook;
   target.distributed = course.distributed;
+  target.deckReleases = course.deckReleases;
+}
+
+/** 生成课件发放演示数据：历史已发放、今日已发放、明日未发放各一条，日期相对当前动态计算 */
+function buildDeckReleases(courseId) {
+  const now = Date.now();
+  const DAY = 24 * 3600 * 1000;
+  const deck = (typeof SLIDE_DECKS !== 'undefined' && SLIDE_DECKS[courseId]) ? SLIDE_DECKS[courseId] : null;
+  const max = deck ? deck.count : 16;
+  const half = Math.max(1, Math.floor(max / 2));
+  const titles = courseId === 'physics'
+    ? ['第1讲 静电场的基本概念', '第2讲 高斯定理与电势', '第3讲 静电场中的导体']
+    : ['第1讲 极限与连续（上）', '第2讲 极限与连续（下）', '第3讲 导数与微分'];
+  const raw = [
+    { title: titles[0], pageStart: 1, pageEnd: half, scheduledAt: now - 3 * DAY, note: '已讲评' },
+    { title: titles[1], pageStart: half + 1, pageEnd: max, scheduledAt: now - 2 * 3600 * 1000, note: '今天上课用' },
+    { title: titles[2], pageStart: 1, pageEnd: max, scheduledAt: now + 1 * DAY, note: '明天提前发放' }
+  ];
+  return raw.map((r, i) => ({
+    id: `${courseId}-rel-${i + 1}`,
+    courseId,
+    deckId: courseId,
+    title: r.title,
+    pageStart: r.pageStart,
+    pageEnd: r.pageEnd,
+    scheduledAt: r.scheduledAt,
+    createdAt: r.scheduledAt - 3600 * 1000,
+    note: r.note
+  }));
 }
 
 /** 生成一份已由 AI 批注过的整卷 */
@@ -5452,7 +6534,8 @@ function buildSeed() {  const seed = {
         exerciseIds: textbook.exercises.slice(0, 2).map(e => e.id),
         distributedAt: '11-28 17:10',
         dueAt: Date.now() + 2 * 24 * 3600 * 1000
-      }]
+      }],
+      deckReleases: buildDeckReleases(id)
     };
     /* 课后作业默认 3 天后截止；课堂问答默认限时 10 分钟 */
     seed.courses[id].assignments.forEach(a => {
@@ -5638,7 +6721,9 @@ const ui = {
   /* 发布/修改任务时间弹窗：新建 { qid, mode }，编辑 { assignmentId } */
   publishDraft: null,
   /* 教材习题下发的截止时间（时间戳），null 表示用默认 3 天 */
-  exDueAt: null
+  exDueAt: null,
+  /* 课件发放记录弹窗：新建 {} ，编辑 { id } */
+  deckReleaseDraft: null
 };
 
 function loadDb() {
@@ -5662,6 +6747,7 @@ function loadDb() {
           });
           /* 兼容旧数据：缺少真题库或限时字段时补默认值 */
           if (!Array.isArray(data.examQuestions)) data.examQuestions = [];
+          if (!Array.isArray(data.deckReleases)) data.deckReleases = [];
           (data.assignments || []).forEach(a => {
             if (a.mode === 'quiz' && !a.duration) a.duration = 10;
           });
@@ -5733,6 +6819,7 @@ function resetDb() {
   ui.courseDraftCode = '';
   ui.publishDraft = null;
   ui.exDueAt = null;
+  ui.deckReleaseDraft = null;
   ui.exRecommendReason = '';
   ui.practiceItem = null;
   ui.learnTab = 'map';
@@ -5922,6 +7009,30 @@ function quizQuestionLocked(assignment, qid) {
 function quizAllQuestionsLocked(assignment) {
   if (!assignment || !assignment.qDuration || !assignment.questionIds.length) return false;
   return assignment.questionIds.every(qid => quizQuestionLocked(assignment, qid));
+}
+
+/** 启动某题的计时（首次进入 / 首次作答时调用），已启动返回 false */
+function startQuizQuestion(assignment, qid) {
+  if (!assignment || assignment.mode !== 'quiz' || !assignment.qDuration) return false;
+  const map = quizQStartMap(assignment.id);
+  if (map[qid]) return false;
+  map[qid] = Date.now();
+  return true;
+}
+
+/** 顺序推进：前面的题都锁定后，自动启动下一道未开始的题 */
+function advanceQuizQuestions(assignment) {
+  if (!assignment || assignment.mode !== 'quiz' || !assignment.qDuration) return false;
+  const map = quizQStartMap(assignment.id);
+  for (let i = 0; i < assignment.questionIds.length; i++) {
+    const qid = assignment.questionIds[i];
+    if (map[qid]) continue;
+    const canStart = assignment.questionIds.slice(0, i).every(pid => map[pid] && quizQuestionLocked(assignment, pid));
+    if (!canStart) return false;
+    map[qid] = Date.now();
+    return true;
+  }
+  return false;
 }
 
 /* 从课程真题库按知识点 / 难度过滤并随机抽样 */
@@ -6183,7 +7294,10 @@ const mockAi = {
   /** 分级提示，每一级都标注课件页码 */
   hint(question, level) {
     const point = P(question.knowledgeId);
-    const base = question.hints[Math.min(level, question.hints.length - 1)];
+    const hints = question.hints && question.hints.length
+      ? question.hints
+      : ['先回到题干条件，圈出已知量与待求量，再尝试写出相关公式。'];
+    const base = hints[Math.min(level, hints.length - 1)];
     return `${base}\n${citePoint(point)}`;
   },
 
@@ -6192,9 +7306,13 @@ const mockAi = {
     const point = P(question.knowledgeId);
     const cite = citePoint(point, true);
     const t = (text || '').trim();
+    if (!point) {
+      return `${t ? `关于你的问题「${t}」：` : '可以再具体一点描述卡住的地方。'}这道题是课堂新建题目，暂无课件页码。建议先圈出已知条件，再对照教师给出的参考答案逐步核对。`;
+    }
     if (!t) return `可以再具体一点描述卡住的地方，我会结合课件第 ${point.page} 页帮你拆解。`;
+    const hints = question.hints && question.hints.length ? question.hints : ['先回到题干条件，写出相关公式。'];
     if (/答案|选什么|选哪个|结果/.test(t)) {
-      return `直接给答案会削弱判断力。先看这一步：${question.hints[1]}\n对照课件第 ${point.page} 页自己推一遍，再回来看结果。\n${cite}`;
+      return `直接给答案会削弱判断力。先看这一步：${hints[Math.min(1, hints.length - 1)]}\n对照课件第 ${point.page} 页自己推一遍，再回来看结果。\n${cite}`;
     }
     if (/为什么|原因|原理/.test(t)) {
       return `这个问题对应「${point.title}」。${point.summary}\n${cite}`;
@@ -6202,28 +7320,35 @@ const mockAi = {
     if (/公式|符号|参数|怎么算/.test(t)) {
       return `「${point.title}」的核心公式是 ${point.formulas[0]}。其中 ${point.params.map(p => `${p.sym} 表示${p.name}`).join('，')}。\n${cite}`;
     }
-    return `我按课件内容理解为：${point.summary}\n如果你问的是解题步骤，建议先完成这一步——${question.hints[0]}\n${cite}`;
+    return `我按课件内容理解为：${point.summary}\n如果你问的是解题步骤，建议先完成这一步——${hints[0]}\n${cite}`;
   },
 
   /** 课后讲题步骤：提交后展示，逐步对齐课件 */
   solutionSteps(question) {
     const point = P(question.knowledgeId);
     const formula = point && point.formulas[0] ? point.formulas[0] : '见课件原文';
-    const params = point && point.params.length
+    const params = point && point.params && point.params.length
       ? point.params.map(p => `${p.sym} 表示${p.name}`).join('，')
       : '';
-    const steps = [`定位考点：本题考「${point.title}」，对应课件第 ${point.page} 页。`];
+    const where = point ? `对应课件第 ${point.page} 页。` : '本题为课堂新建题目，暂无课件页码。';
+    const steps = [`定位考点：本题考「${point ? point.title : question.stem}」，${where}`];
 
     if (question.type === 'single') {
       steps.push(`写出依据：${formula}${params ? `，其中 ${params}` : ''}。`);
-      steps.push(`逐项判断：${question.hints[0]}`);
+      steps.push(`逐项判断：${(question.hints && question.hints[0]) || '逐项代入验证，排除错误选项。'}`);
       steps.push(`得出结论：正确选项是 ${String.fromCharCode(65 + question.answer)}（${question.options[question.answer]}）。`);
+    } else if (question.type === 'judge') {
+      steps.push(`判断结论：${(question.options && question.options.length ? question.options : JUDGE_OPTIONS)[question.answer]}。`);
+      steps.push(`判断依据：${(question.keywords || []).join('、') || '结合题干条件逐条核对。'}`);
+    } else if (question.type === 'fill') {
+      steps.push(`标准答案：${question.answer}。`);
+      steps.push('核对写法：忽略空格、大小写与全角半角差异后，与标准答案一致即可。');
     } else {
       steps.push(`写出定义与公式：${formula}。`);
-      steps.push(`组织答案要点：${(question.keywords || []).join('、') || '按课件原文分点作答'}。`);
-      steps.push(`对照原文自检：${point.excerpt}`);
+      steps.push(`组织答案要点：${(question.keywords || []).join('、') || question.reference || '按参考答案分步作答'}。`);
+      steps.push(`对照原文自检：${point ? point.excerpt : (question.reference || '按参考答案逐步核对')}`);
     }
-    return { steps, page: point.page, cite: citePoint(point) };
+    return { steps, page: point ? point.page : null, cite: citePoint(point) };
   },
 
   /** 错题诊断，附带课件原文 */
@@ -8508,22 +9633,41 @@ function ensureAssignmentDraft(assignmentId) {
     if (a.qDuration) {
       if (!db.quizQStart) db.quizQStart = {};
       if (!db.quizQStart[assignmentId]) {
-        const ts = Date.now();
         db.quizQStart[assignmentId] = {};
-        a.questionIds.forEach(qid => { db.quizQStart[assignmentId][qid] = ts; });
+        const first = a.questionIds[0];
+        if (first) db.quizQStart[assignmentId][first] = Date.now();
         saveDb();
       }
     }
   }
 }
 
+function startQuizQuestionFor(a, qid) {
+  if (!a || a.mode !== 'quiz' || !a.qDuration) return;
+  if (quizQuestionLocked(a, qid)) return;
+  if (startQuizQuestion(a, qid)) saveDb();
+}
+
+/** 答完当前题后，立即启动下一道未开始题目的计时 */
+function startNextQuizQuestion(afterQid) {
+  const a = ui.draftAssignmentId ? A(ui.draftAssignmentId) : null;
+  if (!a || a.mode !== 'quiz' || !a.qDuration) return;
+  const idx = a.questionIds.indexOf(afterQid);
+  if (idx < 0) return;
+  const map = quizQStartMap(a.id);
+  const next = a.questionIds.slice(idx + 1).find(qid => qid && !map[qid]);
+  if (next) { map[next] = Date.now(); saveDb(); }
+}
+
 function selectOption(qid, index) {
   const a = ui.draftAssignmentId ? A(ui.draftAssignmentId) : null;
   if (a && quizQuestionLocked(a, qid)) { toast('本题已超时锁定'); return; }
+  if (a) startQuizQuestionFor(a, qid);
   const cur = ui.draft[qid];
   ui.draft[qid] = (cur && typeof cur === 'object')
     ? { text: String(index), images: cur.images || [] }
     : { text: String(index), images: [] };
+  startNextQuizQuestion(qid);
   schedulePersistQuizDraft();
   render();
 }
@@ -8531,16 +9675,20 @@ function selectOption(qid, index) {
 function setShortAnswer(qid, value) {
   const a = ui.draftAssignmentId ? A(ui.draftAssignmentId) : null;
   if (a && quizQuestionLocked(a, qid)) return;
+  if (a) startQuizQuestionFor(a, qid);
   const cur = ui.draft[qid];
   ui.draft[qid] = (cur && typeof cur === 'object') ? { text: value, images: cur.images || [] } : { text: value, images: [] };
+  startNextQuizQuestion(qid);
   schedulePersistQuizDraft();
 }
 
 function setFillAnswer(qid, value) {
   const a = ui.draftAssignmentId ? A(ui.draftAssignmentId) : null;
   if (a && quizQuestionLocked(a, qid)) return;
+  if (a) startQuizQuestionFor(a, qid);
   const cur = ui.draft[qid];
   ui.draft[qid] = (cur && typeof cur === 'object') ? { text: value, images: cur.images || [] } : { text: value, images: [] };
+  startNextQuizQuestion(qid);
   schedulePersistQuizDraft();
 }
 
@@ -8607,6 +9755,7 @@ async function handleAnswerFiles(fileList, kind, qid) {
   if (kind === 'draft') {
     const a = ui.draftAssignmentId ? A(ui.draftAssignmentId) : null;
     if (a && quizQuestionLocked(a, qid)) { toast('本题已超时锁定'); return; }
+    if (a) startQuizQuestionFor(a, qid);
   }
   const ref = answerStateRef(kind, qid);
   if (!ref) return;
@@ -8618,7 +9767,7 @@ async function handleAnswerFiles(fileList, kind, qid) {
     try { ref.images.push(await compressImageFile(f)); }
     catch (e) { toast('图片读取失败，请重试'); }
   }
-  if (kind === 'draft') persistQuizDraftNow();
+  if (kind === 'draft') { persistQuizDraftNow(); startNextQuizQuestion(qid); }
   render();
 }
 
@@ -9720,26 +10869,36 @@ const TITLES = {
   'student/messages': ['私信与问答', '向老师提问，或匿名分享给全班']
 };
 
-/* 幻灯片原图浏览模态层（学生/教师共用），图集见 js/slide-decks.js */
+/* 幻灯片原图浏览模态层（学生/教师共用），图集见 js/slide-decks.js。
+   ui.slideDeck 可带 pageStart/pageEnd/title，限定浏览范围（课件发放场景）。 */
 function slideDeckModal() {
   if (!ui || !ui.slideDeck) return '';
   const deck = SLIDE_DECKS[ui.slideDeck.id];
   if (!deck) return '';
-  const total = deck.count;
-  const page = Math.max(1, Math.min(total, Number(ui.slideDeck.page) || 1));
+  const fullTotal = deck.count;
+  const start = Math.max(1, Number(ui.slideDeck.pageStart) || 1);
+  const end = Math.min(fullTotal, Number(ui.slideDeck.pageEnd) || fullTotal);
+  const lo = Math.min(start, end);
+  const hi = Math.max(start, end);
+  const ranged = lo > 1 || hi < fullTotal;
+  const rangeTitle = ui.slideDeck.title || deck.title;
+  let page = Number(ui.slideDeck.page) || lo;
+  page = Math.max(lo, Math.min(hi, page));
   const thumbs = [];
-  for (let n = 1; n <= total; n++) {
+  for (let n = lo; n <= hi; n++) {
     thumbs.push(`<button class="sd-thumb ${n === page ? 'active' : ''}" data-act="slide-deck-page" data-page="${n}" title="第 ${n} 页">
       <img src="${esc(slideImgSrc(deck, n))}" alt="第 ${n} 页" loading="lazy"><span>${n}</span>
     </button>`);
   }
+  const rangeHint = ranged ? ` · 发放范围 第 ${lo}-${hi} 页` : '';
+  const rangeNote = ranged ? ` <span style="color:#94a3b8;font-weight:400">(全册第 ${lo}-${hi} 页)</span>` : '';
   return `
   <div class="modal-mask sd-mask" data-act="close-slide-deck">
     <div class="sd-modal" data-act="slide-deck-content">
       <div class="sd-head">
         <div class="sd-title">
-          <h3>${esc(deck.title)}</h3>
-          <div class="sub">${esc(deck.sub || '')} · 共 ${total} 页</div>
+          <h3>${esc(rangeTitle)}</h3>
+          <div class="sub">${esc(deck.sub || '')}${rangeHint} · 共 ${hi - lo + 1} 页</div>
         </div>
         <div class="sd-actions">
           <a class="btn btn-sm" href="${esc(deck.file)}" download>⬇ 下载 PPT</a>
@@ -9751,7 +10910,7 @@ function slideDeckModal() {
         <img class="sd-slide" src="${esc(slideImgSrc(deck, page))}" alt="第 ${page} 页">
         <button class="sd-nav prev" data-act="slide-deck-prev" aria-label="上一页">‹</button>
         <button class="sd-nav next" data-act="slide-deck-next" aria-label="下一页">›</button>
-        <div class="sd-counter"><b>${page}</b> / ${total}</div>
+        <div class="sd-counter"><b>${page}</b> / ${hi - lo + 1}${rangeNote}</div>
       </div>
       <div class="sd-thumbs">${thumbs.join('')}</div>
       <div class="sd-hint">← → 翻页 · 点击缩略图跳转 · 空格下一页 · Esc 关闭</div>
@@ -10866,7 +12025,7 @@ function studioView() {
             <span>${questionTypeLabel(q)}</span>
             <span>·</span><span>${q.score} 分</span>
             <span>·</span><span>${esc(point?.title || '')}</span>
-            <span>·</span><span>第 ${point?.page} 页</span>
+            <span>·</span><span>${point ? `第 ${point.page} 页` : '课堂新建'}</span>
             ${used ? `<span class="badge brand">已用于${used.mode === 'quiz' ? '课堂问答' : '课后作业'}</span>` : '<span class="badge warning">未发布</span>'}
           </div>
         </div>
@@ -11482,7 +12641,7 @@ function liveView() {
               <span>${total} 人作答</span><span>·</span>
               <span>答对 ${correct} 人</span><span>·</span>
               <span>正确答案 ${letter}</span><span>·</span>
-              <span>课件第 ${P(q.knowledgeId)?.page} 页</span>${withPhoto ? `<span>·</span><span>📷 附照片 ${withPhoto} 人</span>` : ''}
+              <span>${P(q.knowledgeId) ? `课件第 ${P(q.knowledgeId).page} 页` : '课堂新建'}</span>${withPhoto ? `<span>·</span><span>📷 附照片 ${withPhoto} 人</span>` : ''}
             </div>
           </div>
           <div class="live-rate ${rate >= 60 ? 'ok' : 'low'}"><b>${rate}%</b><small>正答率</small></div>
@@ -13804,8 +14963,8 @@ function playerView(assignmentId) {
     const value = ui.draft[qid];
     const locked = quizQuestionLocked(assignment, qid);
     const qLeft = quizQuestionRemaining(assignment, qid);
-    const timerHtml = (assignment.mode === 'quiz' && assignment.qDuration && qLeft !== null)
-      ? `<span class="quiz-timer ${qLeft <= 15 ? 'urgent' : ''}" data-qleft="${qid}">⏱ <span class="qt-text">${formatClock(qLeft)}</span></span>`
+    const timerHtml = (assignment.mode === 'quiz' && assignment.qDuration)
+      ? `<span class="quiz-timer ${qLeft !== null && qLeft <= 15 ? 'urgent' : ''}" data-qleft="${qid}">⏱ <span class="qt-text">${qLeft === null ? '待开始' : formatClock(qLeft)}</span></span>`
       : '';
 
     let answerHtml = '';
@@ -13920,7 +15079,7 @@ function resultView(assignment, sub) {
         <div class="review-card ai">
           <div class="review-head"><b>🤖 AI 初评</b><span class="badge ai">${review.score} 分</span>${review.usedLLM ? '<span class="badge" style="margin-left:6px;background:#eef2ff;color:#4f46e5">AI 生成 · 仅供参考</span>' : ''}${review.usedVision ? '<span class="badge" style="margin-left:6px;background:#fff7ed;color:#c2410c">已识别手写照片</span>' : ''}</div>
           <div class="review-text">${esc(review.comment).replace(/\n/g, '<br>')}</div>
-          <button class="btn btn-sm btn-ghost" style="margin-top:8px" data-act="open-point" data-id="${q.knowledgeId}">📖 查看课件第 ${P(q.knowledgeId)?.page} 页原文</button>
+          ${P(q.knowledgeId) ? `<button class="btn btn-sm btn-ghost" style="margin-top:8px" data-act="open-point" data-id="${q.knowledgeId}">📖 查看课件第 ${P(q.knowledgeId).page} 页原文</button>` : ''}
         </div>
         ${latexReviewHtml(review)}` : ''}
 
@@ -13988,7 +15147,7 @@ function answerAndStepsHtml(q) {
 
   return `
   <div class="review-card">
-    <div class="review-head"><b>✅ 标准答案</b><span class="badge outline">课件第 ${point.page} 页</span></div>
+    <div class="review-head"><b>✅ 标准答案</b><span class="badge outline">${point ? `课件第 ${point.page} 页` : '课堂新建题目'}</span></div>
     <div class="review-text">${standard}</div>
   </div>
   <div class="review-card ai">
@@ -14456,6 +15615,7 @@ function quizWatchdogTick() {
       if (!a || a.mode !== 'quiz' || (!a.duration && !a.qDuration)) continue;
       if (!(db.quizStart && db.quizStart[a.id])) continue;
       if (mySubmission(a.id)) continue;
+      if (a.qDuration && advanceQuizQuestions(a)) saveDb();
       const r = quizRemaining(a);
       const wholeOver = r !== null && r <= 0;
       const allLocked = quizAllQuestionsLocked(a);
