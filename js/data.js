@@ -6,7 +6,7 @@
 const STORAGE_KEY = 'zhike-ai-demo:v13';
 /* 课程内容（教材/知识点/题目）的版本号：更新 SUBJECTS 数据后递增此值，
    loadDb 会检测到变化并自动刷新本地缓存的课程内容，同时保留学生答题进度与错题。 */
-const SEED_VERSION = '2026-11-29-exam-flow';
+const SEED_VERSION = '2026-11-29-physics-visualizations';
 const SUBJECT_ORDER = ['math', 'physics'];
 const SUBJECTS = window.SUBJECTS;
 
@@ -69,6 +69,8 @@ function useCourse(target, courseId) {
   target.textbook = course.textbook;
   target.distributed = course.distributed;
   target.deckReleases = course.deckReleases;
+  target.visualizations = course.visualizations;
+  target.visualizationReleases = course.visualizationReleases;
 }
 
 /** 生成课件发放演示数据：历史已发放、今日已发放、明日未发放各一条，日期相对当前动态计算 */
@@ -300,7 +302,9 @@ function buildSeed() {  const seed = {
         distributedAt: '11-28 17:10',
         dueAt: Date.now() + 2 * 24 * 3600 * 1000
       }],
-      deckReleases: buildDeckReleases(id)
+      deckReleases: buildDeckReleases(id),
+      visualizations: clone(id === 'physics' ? (window.PHYSICS_VISUALIZATIONS || []) : []),
+      visualizationReleases: []
     };
     /* 课后作业默认 3 天后截止；课堂问答默认限时 10 分钟 */
     seed.courses[id].assignments.forEach(a => {

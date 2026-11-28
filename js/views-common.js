@@ -370,6 +370,7 @@ function shellView(pageKey, content) {
     ${previewImageModal()}
     ${courseModal()}
     ${drawerPoint()}
+    ${physicsVisualizationModal()}
     ${questionModal()}
     ${publishModal()}
     ${examBuilderModal()}
@@ -512,6 +513,15 @@ function mindmapView() {
       break;
     }
     if (!found) scope = 'all';
+  } else if (scope.startsWith('range:')) {
+    const rangeIds = scope.split(':');
+    const ids = db.mindMap.map(ch => ch.id);
+    let i = ids.indexOf(rangeIds[1]);
+    let j = ids.indexOf(rangeIds[2]);
+    if (i === -1) i = 0;
+    if (j === -1) j = ids.length - 1;
+    if (i > j) [i, j] = [j, i];
+    visibleMindMap = db.mindMap.slice(i, j + 1);
   } else scope = 'all';
   if (scope === 'all') visibleMindMap = db.mindMap;
   const checkMap = db.session.role === 'student' ? selfCheckOf(db.courseId) : {};
@@ -626,14 +636,38 @@ function mindmapView() {
       ${(ch.sections || []).map(sec => `<option value="sec:${esc(sec.id)}" ${scope === `sec:${sec.id}` ? 'selected' : ''}>${esc(sec.title)}</option>`).join('')}
     </optgroup>`).join('');
 
+  const isRange = scope.startsWith('range:');
+  const rangeFromId = isRange ? scope.split(':')[1] : (ui.mmRangeFrom || db.mindMap[0]?.id);
+  const rangeToId = isRange ? scope.split(':')[2] : (ui.mmRangeTo || db.mindMap[db.mindMap.length - 1]?.id);
+  const chapterRangeOptions = selected => db.mindMap.map(ch =>
+    `<option value="${esc(ch.id)}" ${ch.id === selected ? 'selected' : ''}>${esc(ch.title)}</option>`).join('');
+  const rangeSecCount = visibleMindMap.reduce((n, ch) => n + (ch.sections || []).length, 0);
+  const rangePointCount = visibleMindMap.reduce((n, ch) =>
+    n + (ch.sections || []).reduce((m, sec) => m + sec.points.length, 0), 0);
+  const rangeFromTitle = db.mindMap.find(ch => ch.id === rangeFromId)?.title || '';
+  const rangeToTitle = db.mindMap.find(ch => ch.id === rangeToId)?.title || '';
+  const scopeHint = isRange
+    ? `当前范围：<b>${esc(rangeFromTitle)}</b> 至 <b>${esc(rangeToTitle)}</b>，共 ${visibleMindMap.length} 章 · ${rangeSecCount} 小节 · ${rangePointCount} 个知识点；起止顺序可自动校正。`
+    : '点击章节展开小节，点击小节展开知识点；再次点击即可收起。';
+
   return `
   <div class="sc-scopebar mm-scopebar">
     <label class="sc-scope-label" for="mindmap-scope">导图范围</label>
-    <select id="mindmap-scope" class="sc-scope-select">
+    <select id="mindmap-scope" class="sc-scope-select mm-scope-mode">
       <option value="all" ${scope === 'all' ? 'selected' : ''}>整本书（全部章节）</option>
+      <option value="range" ${isRange ? 'selected' : ''}>章节范围（自选起止章）</option>
       ${scopeOptions}
     </select>
-    <div class="sc-scope-hint">点击章节展开小节，点击小节展开知识点；再次点击即可收起。</div>
+    ${isRange ? `<div class="mm-range-row">
+      <select id="mindmap-range-from" class="sc-scope-select" data-side="from" aria-label="起始章">
+        ${chapterRangeOptions(rangeFromId)}
+      </select>
+      <span class="mm-range-sep">至</span>
+      <select id="mindmap-range-to" class="sc-scope-select" data-side="to" aria-label="结束章">
+        ${chapterRangeOptions(rangeToId)}
+      </select>
+    </div>` : ''}
+    <div class="sc-scope-hint">${scopeHint}</div>
   </div>
   <div class="mindmap-toolbar">
     <span class="badge brand">章节</span>
@@ -769,6 +803,272 @@ function mindmapModal() {
   </div>`;
 }
 
+/* ---------------- 大学物理 · 定一动三公式可视化 ---------------- */
+
+function physicsVizModel(id) {
+  return (db.visualizations || []).find(v => v.id === id) || null;
+}
+
+function physicsVizDefaults(model) {
+  const values = {};
+  (model?.variables || []).forEach(v => { values[v.key] = v.value; });
+  return values;
+}
+
+function physicsVizState(model) {
+  if (!ui.vizValues) ui.vizValues = {};
+  if (!ui.vizFixed) ui.vizFixed = {};
+  if (!ui.vizValues[model.id]) ui.vizValues[model.id] = physicsVizDefaults(model);
+  const values = { ...physicsVizDefaults(model), ...ui.vizValues[model.id] };
+  ui.vizValues[model.id] = values;
+  const validFixed = model.variables.some(v => v.key === ui.vizFixed[model.id]);
+  if (!validFixed) ui.vizFixed[model.id] = model.variables[model.variables.length - 1].key;
+  return { values, fixed: ui.vizFixed[model.id] };
+}
+
+function physicsVizCalculate(model, values) {
+  const engine = window.PHYSICS_VIZ_ENGINE && window.PHYSICS_VIZ_ENGINE[model.kind];
+  if (!engine) return { value: NaN, substitution: '暂无可用的计算模型', aux: [] };
+  return engine({ ...physicsVizDefaults(model), ...values });
+}
+
+function physicsVizSceneSvg(model, values, result) {
+  const blue = '#315efb', red = '#e34d59', green = '#12977b', gray = '#64748b', orange = '#e58a23';
+  const escText = value => esc(value);
+  const charge = (x, y, r, label, name, value) => {
+    const color = value > 0 ? red : (value < 0 ? blue : gray);
+    return `<circle cx="${x}" cy="${y}" r="${r}" fill="${color}" fill-opacity=".14" stroke="${color}" stroke-width="2"/>
+      <text x="${x}" y="${y + 4}" text-anchor="middle" class="pv-svg-charge" fill="${color}">${escText(label)}</text>
+      <text x="${x}" y="${y + r + 18}" text-anchor="middle" class="pv-svg-label">${escText(name || '')}</text>`;
+  };
+  const arrow = (x1, y1, x2, y2, color = blue, width = 2.5) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="${width}" marker-end="url(#pv-arrow-${color === red ? 'red' : color === green ? 'green' : color === orange ? 'orange' : color === gray ? 'gray' : 'blue'})"/>`;
+  const text = (x, y, value, cls = '') => `<text x="${x}" y="${y}" class="pv-svg-label ${cls}" text-anchor="middle">${escText(value)}</text>`;
+  const defaults = physicsVizDefaults(model);
+  const base = physicsVizCalculate(model, defaults).value;
+  const ratio = base ? Math.abs(result.value / base) : (result.value ? 1 : 0);
+  const level = result.value === 0 ? 0 : Math.max(.22, Math.min(1, Math.sqrt(ratio)));
+  const len = 30 + 70 * level;
+  let body = '';
+
+  if (model.kind === 'charge') {
+    body = [v => v.n1, v => v.n2, v => v.n3, v => v.n4].map((get, i) => {
+      const n = get(values);
+      return charge(90 + i * 125, 115, 25 + Math.min(14, Math.abs(n) * .7), n > 0 ? '+' : (n < 0 ? '−' : '0'), `n${i + 1}=${n}`, n);
+    }).join('') + text(280, 220, `孤立系统总电荷 Σq = ${physicsVizFmt(result.value)} C`, 'pv-svg-emphasis');
+  } else if (model.kind === 'coulomb') {
+    const half = 65 + (values.r - .05) / .45 * 105;
+    const x1 = 280 - half, x2 = 280 + half;
+    const repel = values.q1 * values.q2 > 0;
+    body = arrow(x1 + 25, 125, x2 - 25, 125, gray, 1.5)
+      + charge(x1, 125, 30, values.q1 > 0 ? '+' : '−', `q₁=${values.q1} μC`, values.q1)
+      + charge(x2, 125, 30, values.q2 > 0 ? '+' : '−', `q₂=${values.q2} μC`, values.q2)
+      + (level ? arrow(x1, 78, x1 + (repel ? -len : len), 78, red) + arrow(x2, 78, x2 + (repel ? len : -len), 78, red) : '')
+      + text(280, 220, `r=${values.r} m · ${repel ? '相互排斥' : (values.q1 * values.q2 < 0 ? '相互吸引' : '作用力为零')}`, 'pv-svg-emphasis');
+  } else if (model.kind === 'netForce') {
+    const dir = values.E >= 0 ? 1 : -1;
+    body = [65, 115, 165, 215].map(y => arrow(dir > 0 ? 35 : 525, y, dir > 0 ? 525 : 35, y, green, 1.3)).join('')
+      + [values.q1, values.q2, values.q3].map((q, i) => charge(180 + i * 100, 130, 25, q > 0 ? '+' : (q < 0 ? '−' : '0'), `q${i + 1}=${q} nC`, q)).join('')
+      + (level ? arrow(280, 225, 280 + Math.sign(result.value) * len, 225, red, 3) : '')
+      + text(280, 35, `匀强电场 E=${values.E} N/C`, 'pv-svg-emphasis');
+  } else if (model.kind === 'fieldSuperposition') {
+    const rad = values.theta * Math.PI / 180;
+    const e1 = values.q1 / (values.r * values.r), e2 = values.q2 / (values.r * values.r);
+    const a1 = -rad / 2 + (e1 < 0 ? Math.PI : 0), a2 = rad / 2 + (e2 < 0 ? Math.PI : 0);
+    body = charge(95, 65, 28, values.q1 > 0 ? '+' : '−', 'Q₁', values.q1)
+      + charge(95, 195, 28, values.q2 > 0 ? '+' : '−', 'Q₂', values.q2)
+      + `<circle cx="410" cy="130" r="7" fill="#172033"/>` + text(410, 155, '场点 P')
+      + arrow(410, 130, 410 + Math.cos(a1) * len, 130 + Math.sin(a1) * len, red)
+      + arrow(410, 130, 410 + Math.cos(a2) * len, 130 + Math.sin(a2) * len, blue)
+      + text(280, 235, `E₁ 与 E₂ 夹角 θ=${values.theta}° · 矢量合成`, 'pv-svg-emphasis');
+  } else if (model.kind === 'lineField') {
+    const half = 55 + values.L / 4 * 120;
+    const py = 65 + (values.a - .1) / 1.9 * 120;
+    body = `<line x1="${280 - half}" y1="205" x2="${280 + half}" y2="205" stroke="${orange}" stroke-width="10" stroke-linecap="round"/>`
+      + text(280, 232, `均匀带电细棒 L=${values.L} m，λ=${values.lambda} μC/m`)
+      + `<circle cx="280" cy="${py}" r="7" fill="#172033"/>` + text(330, py + 5, `P，a=${values.a} m`)
+      + arrow(280, py, 280, py + (values.lambda >= 0 ? -len : len), values.lambda >= 0 ? red : blue)
+      + arrow(280, 195, 280, py + 8, gray, 1.3) + text(280, 35, '各电荷元在中垂线上的场强矢量积分', 'pv-svg-emphasis');
+  } else if (model.kind === 'flux') {
+    const c = Math.cos(values.theta * Math.PI / 180), s = Math.sin(values.theta * Math.PI / 180);
+    body = [130, 230, 330, 430].map(x => arrow(x, 30, x, 220, green, 1.5)).join('')
+      + `<polygon points="190,180 370,${180 - 65 * c} 400,${115 - 65 * c} 220,115" fill="#315efb" fill-opacity=".16" stroke="${blue}" stroke-width="3"/>`
+      + arrow(290, 145, 290 + 80 * s, 145 - 80 * c, red) + text(390, 105, `法线 θ=${values.theta}°`)
+      + text(280, 240, `矩形面积 ab=${physicsVizFmt(values.a * values.b)} m² · 有效投影决定通量`, 'pv-svg-emphasis');
+  } else if (model.kind === 'gauss') {
+    body = `<circle cx="280" cy="130" r="105" fill="#315efb" fill-opacity=".05" stroke="${blue}" stroke-width="3" stroke-dasharray="8 6"/>`
+      + charge(225, 105, 25, values.q1 > 0 ? '+' : '−', `q₁=${values.q1} nC`, values.q1)
+      + charge(330, 90, 25, values.q2 > 0 ? '+' : '−', `q₂=${values.q2} nC`, values.q2)
+      + charge(290, 175, 25, values.q3 > 0 ? '+' : '−', `q₃=${values.q3} nC`, values.q3)
+      + text(445, 70, '闭合高斯面') + text(280, 255, '总通量只取决于面内电荷代数和', 'pv-svg-emphasis');
+  } else if (model.kind === 'shell') {
+    const maxR = Math.max(values.R, values.r), rr = 105 * values.R / maxR, gr = 105 * values.r / maxR;
+    body = `<circle cx="270" cy="130" r="${rr}" fill="#e58a23" fill-opacity=".12" stroke="${orange}" stroke-width="8"/>`
+      + `<circle cx="270" cy="130" r="${gr}" fill="none" stroke="${blue}" stroke-width="2.5" stroke-dasharray="7 5"/>`
+      + text(270, 135, `q=${values.q} μC`) + text(435, 75, `R=${values.R} m`) + text(435, 100, `r=${values.r} m`)
+      + text(280, 255, values.r < values.R ? '高斯面在球壳内：E = 0' : '高斯面在球壳外：等效为球心点电荷', 'pv-svg-emphasis');
+  } else if (model.kind === 'work' || model.kind === 'potentialDifference') {
+    const rad = values.theta * Math.PI / 180, dlen = 80 + values.d / 2 * 180;
+    const bx = 125 + Math.cos(rad) * dlen, by = 185 - Math.sin(rad) * dlen;
+    body = [65, 115, 165, 215].map(y => arrow(35, y, 525, y, green, 1.2)).join('')
+      + arrow(125, 185, bx, by, orange, 3) + charge(125, 185, 22, model.kind === 'work' ? (values.q >= 0 ? '+' : '−') : 'a', '起点 a', model.kind === 'work' ? values.q : 1)
+      + `<circle cx="${bx}" cy="${by}" r="10" fill="${blue}"/>` + text(bx, by - 18, model.kind === 'work' ? '终点 b' : `b：Vᵦ=${values.Vb} V`)
+      + text(280, 245, model.kind === 'work' ? `位移 d=${values.d} m · 电场力做功与路径无关` : `Vₐ=${physicsVizFmt(result.value)} V · 沿电场方向电势降低`, 'pv-svg-emphasis');
+  } else if (model.kind === 'potentialSum') {
+    body = charge(125, 195, 30, values.q1 > 0 ? '+' : '−', `q₁=${values.q1} nC`, values.q1)
+      + charge(435, 195, 30, values.q2 > 0 ? '+' : '−', `q₂=${values.q2} nC`, values.q2)
+      + `<circle cx="280" cy="55" r="9" fill="${blue}"/>` + text(280, 32, '场点 P')
+      + `<line x1="145" y1="175" x2="273" y2="65" stroke="${gray}" stroke-dasharray="5 4"/><line x1="415" y1="175" x2="287" y2="65" stroke="${gray}" stroke-dasharray="5 4"/>`
+      + text(280, 245, `r₁=r₂=${values.r} m · V=V₁+V₂（标量相加）`, 'pv-svg-emphasis');
+  } else if (model.kind === 'gradient') {
+    const dotX = 90 + (values.x + 2) / 4 * 380;
+    const y1 = values.k >= 0 ? 195 : 55, y2 = values.k >= 0 ? 55 : 195;
+    const dotY = y1 + (dotX - 90) / 380 * (y2 - y1);
+    body = `<line x1="70" y1="210" x2="500" y2="210" stroke="${gray}"/><line x1="90" y1="230" x2="90" y2="35" stroke="${gray}"/>`
+      + `<line x1="90" y1="${y1}" x2="470" y2="${y2}" stroke="${blue}" stroke-width="4"/>`
+      + `<circle cx="${dotX}" cy="${dotY}" r="8" fill="${red}"/>` + text(dotX, 232, `x=${values.x} m`)
+      + arrow(280, 125, 280 + (values.k > 0 ? -len : len), 125, green)
+      + text(280, 30, `V(x)=${values.V0}${values.k >= 0 ? '+' : ''}${values.k}x · Eₓ=${physicsVizFmt(-values.k)} V/m`, 'pv-svg-emphasis');
+  } else if (model.kind === 'conductor') {
+    const sign = values.Q >= 0 ? '+' : '−';
+    body = `<rect x="65" y="45" width="245" height="170" rx="20" fill="#94a3b8" fill-opacity=".3" stroke="${gray}" stroke-width="3"/>`
+      + text(175, 135, '导体内部 E = 0', 'pv-svg-emphasis')
+      + [65, 100, 135, 170, 205].map(y => text(300, y, sign, 'pv-svg-charge')).join('')
+      + charge(445, 130, 26, values.q >= 0 ? '+' : '−', `q=${values.q} nC`, values.q)
+      + (level ? arrow(445, 85, 445 + Math.sign(result.value || values.Q) * len, 85, red) : '')
+      + text(280, 250, `σ=Q/A=${physicsVizFmt(values.Q * 1e-6 / values.A)} C/m² · 表面场强垂直表面`, 'pv-svg-emphasis');
+  } else if (model.kind === 'dielectric') {
+    body = `<rect x="105" y="45" width="350" height="170" fill="#8b5cf6" fill-opacity=".08" stroke="#8b5cf6" stroke-width="2"/>`
+      + `<line x1="80" y1="30" x2="80" y2="230" stroke="${red}" stroke-width="8"/><line x1="480" y1="30" x2="480" y2="230" stroke="${blue}" stroke-width="8"/>`
+      + [75, 115, 155, 195].map(y => [155, 255, 355].map(x => arrow(x - 20 - 12 * level, y, x + 20 + 12 * level, y, orange, 2)).join('')).join('')
+      + text(280, 250, `介质内 E=E₀/εᵣ=${physicsVizFmt(values.E0 / values.er)} V/m · 电偶极矩沿场方向排列`, 'pv-svg-emphasis');
+  } else if (model.kind === 'capacitance' || model.kind === 'energy') {
+    const gap = 55 + (values.d - .001) / .019 * 150, x1 = 280 - gap / 2, x2 = 280 + gap / 2;
+    const h = 90 + values.S / .1 * 100;
+    const glow = model.kind === 'energy' ? Math.min(.35, .05 + level * .25) : .08;
+    body = `<rect x="${x1}" y="${130 - h / 2}" width="${gap}" height="${h}" fill="#f4b942" fill-opacity="${glow}"/>`
+      + `<line x1="${x1}" y1="${130 - h / 2}" x2="${x1}" y2="${130 + h / 2}" stroke="${red}" stroke-width="9"/><line x1="${x2}" y1="${130 - h / 2}" x2="${x2}" y2="${130 + h / 2}" stroke="${blue}" stroke-width="9"/>`
+      + [80, 130, 180].filter(y => y > 130 - h / 2 && y < 130 + h / 2).map(y => arrow(x1 + 12, y, x2 - 12, y, green, 1.8)).join('')
+      + text(x1 - 35, 135, '+Q', 'pv-svg-charge') + text(x2 + 35, 135, '−Q', 'pv-svg-charge')
+      + text(280, 245, `d=${values.d} m · U=${values.U} V · ${model.kind === 'energy' ? '电场中储存能量' : '极板储存等量异号电荷'}`, 'pv-svg-emphasis');
+  }
+
+  return `<svg viewBox="0 0 560 270" role="img" aria-label="${esc(model.title)}动态物理场景">
+    <defs>
+      <marker id="pv-arrow-blue" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="${blue}"/></marker>
+      <marker id="pv-arrow-red" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="${red}"/></marker>
+      <marker id="pv-arrow-green" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="${green}"/></marker>
+      <marker id="pv-arrow-orange" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="${orange}"/></marker>
+      <marker id="pv-arrow-gray" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="${gray}"/></marker>
+    </defs>${body}</svg>`;
+}
+
+function physicsVizChartSvg(model, values, fixed) {
+  const candidates = model.variables.filter(v => v.key !== fixed);
+  const xVar = candidates.find(v => v.key === model.chartKey) || candidates[0];
+  const samples = [];
+  for (let i = 0; i <= 48; i++) {
+    const x = xVar.min + (xVar.max - xVar.min) * i / 48;
+    const y = physicsVizCalculate(model, { ...values, [xVar.key]: x }).value;
+    samples.push({ x, y: Number.isFinite(y) ? y : 0 });
+  }
+  let minY = Math.min(...samples.map(p => p.y)), maxY = Math.max(...samples.map(p => p.y));
+  if (minY === maxY) { minY -= Math.abs(minY || 1) * .1; maxY += Math.abs(maxY || 1) * .1; }
+  const pad = (maxY - minY) * .08;
+  minY -= pad; maxY += pad;
+  const left = 62, right = 535, top = 18, bottom = 205;
+  const sx = x => left + (x - xVar.min) / (xVar.max - xVar.min) * (right - left);
+  const sy = y => bottom - (y - minY) / (maxY - minY) * (bottom - top);
+  const path = samples.map((p, i) => `${i ? 'L' : 'M'}${sx(p.x).toFixed(2)},${sy(p.y).toFixed(2)}`).join(' ');
+  const grid = [0, .5, 1].map(t => {
+    const y = top + (bottom - top) * t, value = maxY - (maxY - minY) * t;
+    return `<line x1="${left}" y1="${y}" x2="${right}" y2="${y}" class="pv-chart-grid"/><text x="${left - 8}" y="${y + 4}" text-anchor="end" class="pv-chart-label">${physicsVizFmt(value)}</text>`;
+  }).join('');
+  const zero = minY < 0 && maxY > 0 ? `<line x1="${left}" y1="${sy(0)}" x2="${right}" y2="${sy(0)}" stroke="#94a3b8" stroke-width="1.2"/>` : '';
+  const currentY = physicsVizCalculate(model, values).value;
+  return `<svg viewBox="0 0 560 240" role="img" aria-label="${esc(model.output.symbol)}随${esc(xVar.symbol)}变化曲线">
+    ${grid}${zero}<path d="${path}" fill="none" stroke="#315efb" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="${sx(values[xVar.key])}" cy="${sy(currentY)}" r="6" fill="#fff" stroke="#e34d59" stroke-width="3"/>
+    <text x="${left}" y="228" class="pv-chart-label">${physicsVizInputFmt(xVar.min)}</text><text x="${right}" y="228" text-anchor="end" class="pv-chart-label">${physicsVizInputFmt(xVar.max)} ${esc(xVar.unit)}</text>
+    <text x="${(left + right) / 2}" y="228" text-anchor="middle" class="pv-chart-axis">横轴 ${esc(xVar.symbol)} · 纵轴 ${esc(model.output.symbol)}${model.output.unit ? ` (${esc(model.output.unit)})` : ''}</text>
+  </svg>`;
+}
+
+function physicsVizWorkspace(model) {
+  const point = P(model.pointId);
+  const state = physicsVizState(model);
+  const result = physicsVizCalculate(model, state.values);
+  const fixedVar = model.variables.find(v => v.key === state.fixed);
+  const sliders = model.variables.filter(v => v.key !== state.fixed).map(v => `
+    <div class="pv-slider-row">
+      <div class="pv-slider-head"><label for="pv-${model.id}-${v.key}"><code>${esc(v.symbol)}</code> ${esc(v.name)}</label><output data-viz-value="${v.key}">${physicsVizInputFmt(state.values[v.key])}${v.unit ? ` ${esc(v.unit)}` : ''}</output></div>
+      <input id="pv-${model.id}-${v.key}" type="range" min="${v.min}" max="${v.max}" step="${v.step}" value="${state.values[v.key]}" data-viz-id="${model.id}" data-viz-param="${v.key}">
+      <div class="pv-slider-range"><span>${physicsVizInputFmt(v.min)}</span><span>${physicsVizInputFmt(v.max)}${v.unit ? ` ${esc(v.unit)}` : ''}</span></div>
+    </div>`).join('');
+  return `<div class="pv-workspace" data-viz-workspace="${model.id}">
+    <div class="pv-formula-main"><span>课本模型</span><b>${esc(model.formula)}</b></div>
+    <div class="pv-layout">
+      <aside class="pv-controls">
+        <div class="pv-fixed-select"><label for="pv-fixed-${model.id}">固定 1 个物理量</label><select class="input" id="pv-fixed-${model.id}" data-viz-fixed="${model.id}">${model.variables.map(v => `<option value="${v.key}" ${v.key === state.fixed ? 'selected' : ''}>${esc(v.symbol)} · ${esc(v.name)}</option>`).join('')}</select></div>
+        <div class="pv-fixed-card"><span>已锁定</span><b>${esc(fixedVar.symbol)} = ${physicsVizInputFmt(state.values[fixedVar.key])}${fixedVar.unit ? ` ${esc(fixedVar.unit)}` : ''}</b><small>改变其余三个量时，此值保持不变</small></div>
+        <div class="pv-control-title"><b>调节另外 3 个量</b><span>拖动滑块</span></div>
+        ${sliders}
+        <button class="btn btn-sm btn-block" data-act="viz-reset" data-id="${model.id}">恢复课本示例初值</button>
+      </aside>
+      <div class="pv-stage">
+        <section class="pv-panel"><div class="pv-panel-title"><b>物理场景</b><span>随参数同步变化</span></div><div class="pv-scene" data-viz-scene>${physicsVizSceneSvg(model, state.values, result)}</div></section>
+        <section class="pv-panel pv-readout"><div class="pv-panel-title"><b>实时公式代入</b><span>统一使用 SI 计算</span></div>
+          <div class="pv-result" data-viz-result aria-live="polite"><span>${esc(model.output.symbol)} · ${esc(model.output.name)}</span><b>${physicsVizFmt(result.value)} <small>${esc(model.output.unit)}</small></b></div>
+          <div class="pv-substitution" data-viz-substitution>${esc(result.substitution)}</div>
+          <div class="pv-aux" data-viz-aux>${(result.aux || []).map(x => `<span>${esc(x)}</span>`).join('')}</div>
+        </section>
+        <section class="pv-panel"><div class="pv-panel-title"><b>关系曲线</b><span>红点为当前状态</span></div><div class="pv-chart" data-viz-chart>${physicsVizChartSvg(model, state.values, state.fixed)}</div></section>
+      </div>
+    </div>
+    <div class="pv-explanation"><b>观察要点</b><p>${esc(model.insight)}</p><span>教材第 ${point?.page || '—'} 页 · ${esc(point?.title || '')} · 定一动三交互模型</span></div>
+  </div>`;
+}
+
+function paintPhysicsVisualization(id) {
+  const model = physicsVizModel(id);
+  const host = document.querySelector(`[data-viz-workspace="${id}"]`);
+  if (!model || !host) return;
+  const state = physicsVizState(model);
+  host.querySelectorAll('input[data-viz-param]').forEach(input => {
+    const key = input.dataset.vizParam;
+    state.values[key] = Number(input.value);
+    const out = host.querySelector(`[data-viz-value="${key}"]`);
+    const variable = model.variables.find(v => v.key === key);
+    if (out) out.textContent = `${physicsVizInputFmt(state.values[key])}${variable?.unit ? ` ${variable.unit}` : ''}`;
+  });
+  const result = physicsVizCalculate(model, state.values);
+  const scene = host.querySelector('[data-viz-scene]');
+  const chart = host.querySelector('[data-viz-chart]');
+  const substitution = host.querySelector('[data-viz-substitution]');
+  const aux = host.querySelector('[data-viz-aux]');
+  const output = host.querySelector('[data-viz-result] b');
+  if (scene) scene.innerHTML = physicsVizSceneSvg(model, state.values, result);
+  if (chart) chart.innerHTML = physicsVizChartSvg(model, state.values, state.fixed);
+  if (substitution) substitution.textContent = result.substitution;
+  if (aux) aux.innerHTML = (result.aux || []).map(x => `<span>${esc(x)}</span>`).join('');
+  if (output) output.innerHTML = `${physicsVizFmt(result.value)} <small>${esc(model.output.unit)}</small>`;
+}
+
+function physicsVisualizationModal() {
+  if (!ui.vizActiveId || db.courseId !== 'physics') return '';
+  const model = physicsVizModel(ui.vizActiveId);
+  if (!model) return '';
+  const release = currentVisualizationReleases().find(r => r.modelId === model.id);
+  if (db.session.role === 'student' && !release) return '';
+  const point = P(model.pointId);
+  const where = sectionTitleOfPoint(point);
+  return `<div class="modal-mask pv-mask" data-act="viz-close"></div>
+  <div class="modal pv-modal" role="dialog" aria-modal="true" aria-label="${esc(model.title)}">
+    <div class="drawer-head"><div><h3>${esc(model.title)}</h3><div class="sub">${esc(where.chapter)} / ${esc(where.section)} · 教材第 ${point?.page || '—'} 页</div></div><button class="close-btn" data-act="viz-close" aria-label="关闭">×</button></div>
+    <div class="modal-body">${physicsVizWorkspace(model)}</div>
+    <div class="modal-foot"><span class="pv-foot-note">${db.session.role === 'teacher' ? '教师预览 · 学生端是否可见由发放状态决定' : `老师已于 ${formatDue(release.releasedAt)} 发放`}</span><button class="btn" data-act="viz-close">关闭</button></div>
+  </div>`;
+}
+
 /* ---------------- 知识点抽屉 ---------------- */
 
 function drawerPoint() {
@@ -787,6 +1087,8 @@ function drawerPoint() {
   const hasParams = !!(p.params && p.params.length);
   const hasExample = !!p.example;
   const hasExcerpt = !!p.excerpt;
+  const visual = db.courseId === 'physics' ? (db.visualizations || []).find(v => v.pointId === p.id) : null;
+  const visualReleased = visual && currentVisualizationReleases().some(r => r.modelId === visual.id);
   const block = (dot, title, content) => `
     <div class="kp-block">
       <div class="kp-block-title"><span class="kp-dot kp-dot-${dot}"></span>${title}</div>
@@ -823,6 +1125,7 @@ function drawerPoint() {
     <div class="drawer-foot">
       ${db.session.role === 'student'
         ? `<div style="display:flex;flex-direction:column;gap:8px;width:100%">
+             ${visualReleased ? `<button class="btn btn-primary btn-block" data-act="viz-open" data-id="${visual.id}">打开老师已发放的公式可视化</button>` : ''}
              <button class="btn btn-block" data-act="open-courseware" data-page="${p.page}">查看课件第 ${p.page} 页</button>
              <button class="btn btn-primary btn-block" data-act="ask-from-point" data-id="${p.id}">就这个知识点向老师提问</button>
            </div>`
@@ -969,7 +1272,7 @@ function publishModal() {
 
   return `
   <div class="backdrop" data-act="close-publish"></div>
-  <div class="modal">
+  <div class="modal ${isEdit ? '' : 'publish-modal'}">
     <div class="drawer-head">
       <div>
         <h3>${title}</h3>
@@ -977,10 +1280,17 @@ function publishModal() {
       </div>
       <button class="close-btn" data-act="close-publish">×</button>
     </div>
-    <form class="modal-body" id="publish-form">
+    <form class="modal-body ${isEdit ? '' : 'publish-body'}" id="publish-form">
       ${questionPreview}
-      ${body}
-      ${isEdit ? '' : publishBuilderHtml(draft)}
+      ${isEdit ? body : `
+        <section class="publish-section publish-settings">
+          <div class="publish-section-head">
+            <span class="publish-step">1</span>
+            <div><h4>发布设置</h4><p>设置学生作答时间与自动交卷规则</p></div>
+          </div>
+          ${body}
+        </section>
+        ${publishBuilderHtml(draft)}`}
     </form>
     <div class="modal-foot">
       <button class="btn" data-act="close-publish">取消</button>
@@ -1296,83 +1606,107 @@ function deckReleaseStudentListHtml() {
 function publishBuilderHtml(draft) {
   const type = draft.builderType || 'single';
   const types = [
-    ['single', '选择题'],
-    ['judge', '判断题'],
-    ['fill', '填空题'],
-    ['short', '大题']
+    { key: 'single', label: '选择题', icon: '选', hint: '4 个选项，设置唯一答案' },
+    { key: 'judge', label: '判断题', icon: '判', hint: '快速设置正确或错误' },
+    { key: 'fill', label: '填空题', icon: '填', hint: '支持多个等价答案' },
+    { key: 'short', label: '大题', icon: '答', hint: '配置参考答案与得分点' }
   ];
+  const currentType = types.find(item => item.key === type) || types[0];
   const defaultScore = type === 'short' ? 10 : 5;
+  const values = draft.builderValues || {};
+  const val = (name, fallback = '') => esc(values[name] == null ? fallback : values[name]);
+  const checked = (name, value) => String(values[name] == null ? '' : values[name]) === String(value) ? 'checked' : '';
+  const customQuestions = Array.isArray(draft.customQuestions) ? draft.customQuestions : [];
+  const customTotal = customQuestions.reduce((sum, item) => sum + (Number(item.score) || 0), 0);
 
   let fields = '';
   if (type === 'single') {
     fields = `
-      <div class="field">
-        <label>选项（勾选正确答案，固定 4 项）</label>
-        ${[0, 1, 2, 3].map(i => `
-          <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
-            <input type="radio" name="cq-answer" value="${i}" style="accent-color:#315EFB">
-            <span class="key">${String.fromCharCode(65 + i)}</span>
-            <input class="input" name="cq-option-${i}" placeholder="选项 ${String.fromCharCode(65 + i)}">
-          </div>`).join('')}
+      <div class="field cq-answer-field">
+        <label>选项与正确答案 <span class="cq-required">*</span></label>
+        <div class="form-hint cq-field-hint">填写 4 个选项，点击左侧圆点指定正确答案</div>
+        <div class="cq-option-list">
+          ${[0, 1, 2, 3].map(i => `
+            <div class="cq-option">
+              <input type="radio" name="cq-answer-single" value="${i}" ${checked('cq-answer-single', i)} aria-label="设选项 ${String.fromCharCode(65 + i)} 为正确答案">
+              <span class="cq-option-key">${String.fromCharCode(65 + i)}</span>
+              <input class="input" name="cq-option-${i}" value="${val(`cq-option-${i}`)}" placeholder="输入选项 ${String.fromCharCode(65 + i)} 内容" aria-label="选项 ${String.fromCharCode(65 + i)}">
+            </div>`).join('')}
+        </div>
       </div>`;
   } else if (type === 'judge') {
     fields = `
-      <div class="field">
-        <label>正确答案</label>
-        <div style="display:flex;gap:16px">
-          <label style="display:flex;gap:6px;align-items:center"><input type="radio" name="cq-answer" value="0"> 正确</label>
-          <label style="display:flex;gap:6px;align-items:center"><input type="radio" name="cq-answer" value="1"> 错误</label>
+      <div class="field cq-answer-field">
+        <label>正确答案 <span class="cq-required">*</span></label>
+        <div class="cq-judge-grid">
+          <label class="cq-judge-option"><input type="radio" name="cq-answer-judge" value="0" ${checked('cq-answer-judge', 0)}><span class="cq-judge-mark">✓</span><span><b>正确</b><small>题干表述成立</small></span></label>
+          <label class="cq-judge-option"><input type="radio" name="cq-answer-judge" value="1" ${checked('cq-answer-judge', 1)}><span class="cq-judge-mark">×</span><span><b>错误</b><small>题干表述不成立</small></span></label>
         </div>
       </div>`;
   } else if (type === 'fill') {
     fields = `
-      <div class="field">
-        <label>标准答案</label>
-        <input class="input" name="cq-fill-answer" placeholder="多个可接受答案用 ； 分隔，例如：0.5；1/2">
+      <div class="field cq-answer-field">
+        <label>标准答案 <span class="cq-required">*</span></label>
+        <input class="input" name="cq-fill-answer" value="${val('cq-fill-answer')}" placeholder="例如：0.5；1/2">
+        <div class="form-hint cq-field-hint">多个可接受答案用中文分号「；」分隔，学生作答会自动判分</div>
       </div>`;
   } else {
     fields = `
-      <div class="field">
-        <label>参考答案 / 得分要点</label>
-        <textarea class="textarea" name="cq-reference" style="min-height:70px" placeholder="写出标准解答或分步得分点；提交后 AI 会对照照片逐步比对"></textarea>
-      </div>
-      <div class="field">
-        <label>关键词（选填，用顿号或逗号分隔）</label>
-        <input class="input" name="cq-keywords" placeholder="例如：求导、驻点、单调递增">
+      <div class="cq-short-grid">
+        <div class="field cq-answer-field">
+          <label>参考答案 / 得分要点</label>
+          <textarea class="textarea" name="cq-reference" placeholder="写出标准解答或分步得分点，AI 将对照学生照片逐步比对">${val('cq-reference')}</textarea>
+        </div>
+        <div class="field cq-answer-field">
+          <label>判分关键词 <span class="cq-optional">选填</span></label>
+          <input class="input" name="cq-keywords" value="${val('cq-keywords')}" placeholder="例如：求导、驻点、单调递增">
+          <div class="form-hint cq-field-hint">用顿号或逗号分隔；大题由 AI 初评，教师可复核</div>
+        </div>
       </div>`;
   }
 
-  const list = (draft.customQuestions || []).map((cq, i) => `
-    <div class="privacy-note" style="margin-top:8px">
-      <span>🆕</span>
-      <div style="flex:1;min-width:0">
-        <b>${esc(cq.stem)}</b><br>
-        <span class="muted">${questionTypeLabel(cq)} · ${cq.score} 分</span>
+  const list = customQuestions.map((cq, i) => `
+    <div class="cq-added-item">
+      <span class="cq-added-index">${i + 1}</span>
+      <div class="cq-added-main">
+        <div class="cq-added-stem">${esc(cq.stem)}</div>
+        <div class="cq-added-meta"><span>${questionTypeLabel(cq)}</span><span>·</span><span>${cq.score} 分</span><span>·</span><span>课堂新建</span></div>
       </div>
-      <button type="button" class="btn btn-sm btn-ghost" data-act="publish-remove-question" data-index="${i}">移除</button>
+      <button type="button" class="btn btn-sm btn-ghost cq-remove-btn" data-act="publish-remove-question" data-index="${i}">移除</button>
     </div>`).join('');
 
   return `
-    <div class="divider"></div>
-    <div class="field">
-      <label>现场新建题目</label>
-      <div class="tabs">
-        ${types.map(([key, label]) => `<button type="button" class="tab ${type === key ? 'active' : ''}" data-act="publish-qtype" data-type="${key}">${label}</button>`).join('')}
+    <section class="publish-section publish-builder">
+      <div class="publish-section-head">
+        <span class="publish-step">2</span>
+        <div><h4>现场新建题目</h4><p>无需离开发布窗口，连续添加多道课堂题目</p></div>
+        ${customQuestions.length ? `<span class="badge brand">已加 ${customQuestions.length} 道</span>` : ''}
       </div>
-    </div>
-    <div id="publish-cq-form">
-      <div class="field">
-        <label>题干</label>
-        <textarea class="textarea" name="cq-stem" style="min-height:64px" placeholder="输入题目内容"></textarea>
+      <div class="cq-type-grid" role="group" aria-label="选择题型">
+        ${types.map(item => `<button type="button" class="cq-type-card ${type === item.key ? 'active' : ''}" data-act="publish-qtype" data-type="${item.key}" aria-pressed="${type === item.key}"><span class="cq-type-icon">${item.icon}</span><span class="cq-type-copy"><b>${item.label}</b><small>${item.hint}</small></span></button>`).join('')}
       </div>
-      ${fields}
-      <div class="field">
-        <label>分值</label>
-        <input class="input" type="number" name="cq-score" min="1" max="50" value="${defaultScore}" style="max-width:140px">
+      <div class="form-hint cq-type-hint">切换题型会保留已经填写的内容</div>
+      <div class="cq-editor" id="publish-cq-form">
+        <div class="cq-editor-head">
+          <div><span>题目内容</span><h4>新建${currentType.label}</h4></div>
+          <span class="badge ${type === 'short' ? 'ai' : 'success'}">${type === 'short' ? 'AI 初评 · 教师复核' : '提交后自动判分'}</span>
+        </div>
+        <div class="field cq-stem-field">
+          <label>题干 <span class="cq-required">*</span></label>
+          <textarea class="textarea" name="cq-stem" placeholder="请输入清晰、完整的题目内容，可包含公式或填空下划线">${val('cq-stem')}</textarea>
+        </div>
+        ${fields}
+        <div class="cq-editor-foot">
+          <div class="field cq-score-field">
+            <label>本题分值</label>
+            <div class="cq-score-input"><input class="input" type="number" name="cq-score" min="1" max="50" value="${val('cq-score', defaultScore)}"><span>分</span></div>
+          </div>
+          <button type="button" class="btn btn-primary cq-add-btn" data-act="publish-add-question">＋ 加入题目列表</button>
+        </div>
       </div>
-      <button type="button" class="btn btn-block" data-act="publish-add-question">＋ 加入本次发布</button>
-    </div>
-    ${list ? `<div class="form-hint" style="margin-top:12px">已加入 ${(draft.customQuestions || []).length} 道新题</div>${list}` : ''}`;
+      ${list ? `<div class="cq-added"><div class="cq-added-head"><b>已加入题目</b><span>${customQuestions.length} 道 · 共 ${customTotal} 分</span></div><div class="cq-added-list">${list}</div></div>` : ''}
+      <div class="cq-builder-note">新题随本次任务一起发布；确认发布前仍可移除，未加入列表的录入内容不会发布。</div>
+    </section>`;
 }
 
 /* ---------------- AI 思考中动画 ---------------- */

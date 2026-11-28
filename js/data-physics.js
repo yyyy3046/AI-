@@ -483,3 +483,300 @@ window.SUBJECTS.physics = {
     }
   ]
 };
+
+/* 定一动三公式可视化：每个知识点提供四个物理量，锁定一个后可调节其余三个。
+   数值统一使用滑块所示单位，计算引擎负责换算为 SI；图像与场景共用同一份计算结果。 */
+window.PHYSICS_VISUALIZATIONS = [
+  {
+    id: 'pv-charge-conservation', pointId: 'p-k1', kind: 'charge', chartKey: 'n1',
+    title: '电荷量子化与系统总电荷', formula: 'Σq = (n₁ + n₂ + n₃ + n₄)e',
+    insight: '每个物体的电荷量都是元电荷 e 的整数倍；四个物体组成的孤立系统只转移电荷，不改变总电荷。',
+    output: { symbol: 'Σq', name: '系统总电荷', unit: 'C' },
+    variables: [
+      { key: 'n1', symbol: 'n₁', name: '物体 1 元电荷数', unit: '个', min: -20, max: 20, step: 1, value: 6 },
+      { key: 'n2', symbol: 'n₂', name: '物体 2 元电荷数', unit: '个', min: -20, max: 20, step: 1, value: -2 },
+      { key: 'n3', symbol: 'n₃', name: '物体 3 元电荷数', unit: '个', min: -20, max: 20, step: 1, value: 4 },
+      { key: 'n4', symbol: 'n₄', name: '物体 4 元电荷数', unit: '个', min: -20, max: 20, step: 1, value: -8 }
+    ]
+  },
+  {
+    id: 'pv-coulomb', pointId: 'p-k2', kind: 'coulomb', chartKey: 'r',
+    title: '库仑定律：距离与电荷的作用', formula: 'F = k|q₁q₂| / (εᵣr²)',
+    insight: '同号电荷相斥、异号电荷相吸；距离增大时力按平方反比衰减，介质会削弱相互作用。',
+    output: { symbol: 'F', name: '库仑力大小', unit: 'N' },
+    variables: [
+      { key: 'q1', symbol: 'q₁', name: '点电荷 1', unit: 'μC', min: -10, max: 10, step: 0.1, value: 2 },
+      { key: 'q2', symbol: 'q₂', name: '点电荷 2', unit: 'μC', min: -10, max: 10, step: 0.1, value: -3 },
+      { key: 'r', symbol: 'r', name: '两电荷间距', unit: 'm', min: 0.05, max: 0.5, step: 0.01, value: 0.2 },
+      { key: 'er', symbol: 'εᵣ', name: '相对电容率', unit: '', min: 1, max: 10, step: 0.1, value: 1 }
+    ]
+  },
+  {
+    id: 'pv-electric-force', pointId: 'p-k3', kind: 'netForce', chartKey: 'E',
+    title: '匀强电场中试探电荷的受力', formula: 'Fₓ = E(q₁ + q₂ + q₃)',
+    insight: '正电荷受力沿电场方向，负电荷受力反向；三个试探电荷的合电场力等于各自受力的矢量和。',
+    output: { symbol: 'Fₓ', name: '合电场力', unit: 'N' },
+    variables: [
+      { key: 'E', symbol: 'E', name: '匀强电场强度', unit: 'N/C', min: -500, max: 500, step: 10, value: 200 },
+      { key: 'q1', symbol: 'q₁', name: '试探电荷 1', unit: 'nC', min: -20, max: 20, step: 1, value: 5 },
+      { key: 'q2', symbol: 'q₂', name: '试探电荷 2', unit: 'nC', min: -20, max: 20, step: 1, value: -3 },
+      { key: 'q3', symbol: 'q₃', name: '试探电荷 3', unit: 'nC', min: -20, max: 20, step: 1, value: 8 }
+    ]
+  },
+  {
+    id: 'pv-field-superposition', pointId: 'p-k4', kind: 'fieldSuperposition', chartKey: 'r',
+    title: '两个点电荷的场强矢量叠加', formula: 'E = √(E₁² + E₂² + 2E₁E₂cosθ)',
+    insight: '场强是矢量。两个点电荷在场点产生的场强按平行四边形定则合成，夹角会改变合场强大小。',
+    output: { symbol: 'E', name: '合场强大小', unit: 'N/C' },
+    variables: [
+      { key: 'q1', symbol: 'Q₁', name: '场源电荷 1', unit: 'μC', min: -10, max: 10, step: 0.1, value: 3 },
+      { key: 'q2', symbol: 'Q₂', name: '场源电荷 2', unit: 'μC', min: -10, max: 10, step: 0.1, value: -2 },
+      { key: 'r', symbol: 'r', name: '各电荷到场点距离', unit: 'm', min: 0.1, max: 1, step: 0.02, value: 0.4 },
+      { key: 'theta', symbol: 'θ', name: '两场强矢量夹角', unit: '°', min: 0, max: 180, step: 1, value: 60 }
+    ]
+  },
+  {
+    id: 'pv-line-charge', pointId: 'p-k5', kind: 'lineField', chartKey: 'a',
+    title: '均匀带电细棒的场强积分', formula: 'E = k|λ|L / [εᵣa√(a² + (L/2)²)]',
+    insight: '把细棒分成电荷元后逐段积分；场点位于细棒中垂线上，水平分量抵消，竖直分量相加。',
+    output: { symbol: 'E', name: '中垂线上场强', unit: 'N/C' },
+    variables: [
+      { key: 'lambda', symbol: 'λ', name: '线电荷密度', unit: 'μC/m', min: -10, max: 10, step: 0.1, value: 4 },
+      { key: 'L', symbol: 'L', name: '细棒长度', unit: 'm', min: 0.2, max: 4, step: 0.1, value: 2 },
+      { key: 'a', symbol: 'a', name: '场点到细棒距离', unit: 'm', min: 0.1, max: 2, step: 0.05, value: 0.5 },
+      { key: 'er', symbol: 'εᵣ', name: '相对电容率', unit: '', min: 1, max: 10, step: 0.1, value: 1 }
+    ]
+  },
+  {
+    id: 'pv-electric-flux', pointId: 'p-k6', kind: 'flux', chartKey: 'theta',
+    title: '匀强电场穿过矩形平面的通量', formula: 'Φₑ = E·ab·cosθ',
+    insight: '通量取决于有效投影面积。θ=0° 时穿出的通量最大，θ=90° 时平面与电场平行，通量为零。',
+    output: { symbol: 'Φₑ', name: '电场强度通量', unit: 'N·m²/C' },
+    variables: [
+      { key: 'E', symbol: 'E', name: '电场强度', unit: 'N/C', min: 0, max: 500, step: 10, value: 200 },
+      { key: 'a', symbol: 'a', name: '矩形边长 a', unit: 'm', min: 0.1, max: 2, step: 0.05, value: 1 },
+      { key: 'b', symbol: 'b', name: '矩形边长 b', unit: 'm', min: 0.1, max: 2, step: 0.05, value: 0.8 },
+      { key: 'theta', symbol: 'θ', name: '场强与法线夹角', unit: '°', min: 0, max: 180, step: 1, value: 45 }
+    ]
+  },
+  {
+    id: 'pv-gauss-law', pointId: 'p-k7', kind: 'gauss', chartKey: 'q1',
+    title: '高斯定理：闭合面内电荷与通量', formula: 'Φₑ = (q₁ + q₂ + q₃) / (ε₀εᵣ)',
+    insight: '总通量只由闭合面内电荷的代数和决定；面外电荷可改变局部场强，但不改变闭合面的总通量。',
+    output: { symbol: 'Φₑ', name: '闭合面总通量', unit: 'N·m²/C' },
+    variables: [
+      { key: 'q1', symbol: 'q₁', name: '面内电荷 1', unit: 'nC', min: -20, max: 20, step: 1, value: 8 },
+      { key: 'q2', symbol: 'q₂', name: '面内电荷 2', unit: 'nC', min: -20, max: 20, step: 1, value: -3 },
+      { key: 'q3', symbol: 'q₃', name: '面内电荷 3', unit: 'nC', min: -20, max: 20, step: 1, value: 5 },
+      { key: 'er', symbol: 'εᵣ', name: '介质相对电容率', unit: '', min: 1, max: 10, step: 0.1, value: 1 }
+    ]
+  },
+  {
+    id: 'pv-gauss-shell', pointId: 'p-k8', kind: 'shell', chartKey: 'r',
+    title: '均匀带电球壳内外的场强', formula: 'r<R：E=0；r≥R：E=k|q|/(εᵣr²)',
+    insight: '球壳内部高斯面不包围电荷，因此场强为零；球壳外部等效于全部电荷集中在球心。',
+    output: { symbol: 'E', name: '高斯面上场强', unit: 'N/C' },
+    variables: [
+      { key: 'q', symbol: 'q', name: '球壳总电荷', unit: 'μC', min: -10, max: 10, step: 0.1, value: 4 },
+      { key: 'R', symbol: 'R', name: '球壳半径', unit: 'm', min: 0.1, max: 1, step: 0.02, value: 0.4 },
+      { key: 'r', symbol: 'r', name: '高斯面半径', unit: 'm', min: 0.05, max: 1.5, step: 0.01, value: 0.8 },
+      { key: 'er', symbol: 'εᵣ', name: '相对电容率', unit: '', min: 1, max: 10, step: 0.1, value: 1 }
+    ]
+  },
+  {
+    id: 'pv-field-work', pointId: 'p-k9', kind: 'work', chartKey: 'd',
+    title: '静电场力做功与电势能变化', formula: 'Wₐᵦ = qEd·cosθ，ΔEₚ = −Wₐᵦ',
+    insight: '静电场力做功只由初末位置决定。正功使电势能减少，负功使电势能增加，闭合路径总功为零。',
+    output: { symbol: 'Wₐᵦ', name: '电场力做功', unit: 'J' },
+    variables: [
+      { key: 'q', symbol: 'q', name: '移动电荷', unit: 'μC', min: -10, max: 10, step: 0.1, value: 2 },
+      { key: 'E', symbol: 'E', name: '匀强电场强度', unit: 'N/C', min: 0, max: 500, step: 10, value: 200 },
+      { key: 'd', symbol: 'd', name: '位移大小', unit: 'm', min: 0, max: 2, step: 0.05, value: 0.8 },
+      { key: 'theta', symbol: 'θ', name: '位移与电场夹角', unit: '°', min: 0, max: 180, step: 1, value: 30 }
+    ]
+  },
+  {
+    id: 'pv-potential-difference', pointId: 'p-k10', kind: 'potentialDifference', chartKey: 'd',
+    title: '匀强电场中的电势差', formula: 'Vₐ = Vᵦ + Ed·cosθ',
+    insight: '沿电场线方向电势降低。这里 θ 是从 a 到 b 的位移与电场方向的夹角，Uₐᵦ=Vₐ−Vᵦ。',
+    output: { symbol: 'Vₐ', name: 'a 点电势', unit: 'V' },
+    variables: [
+      { key: 'E', symbol: 'E', name: '匀强电场强度', unit: 'V/m', min: 0, max: 500, step: 10, value: 200 },
+      { key: 'd', symbol: 'd', name: 'a 到 b 的位移', unit: 'm', min: 0, max: 2, step: 0.05, value: 0.5 },
+      { key: 'theta', symbol: 'θ', name: '位移与电场夹角', unit: '°', min: 0, max: 180, step: 1, value: 60 },
+      { key: 'Vb', symbol: 'Vᵦ', name: 'b 点电势', unit: 'V', min: -200, max: 200, step: 5, value: 20 }
+    ]
+  },
+  {
+    id: 'pv-potential-superposition', pointId: 'p-k11', kind: 'potentialSum', chartKey: 'r',
+    title: '两个点电荷的电势标量叠加', formula: 'V = k(q₁ + q₂) / (εᵣr)',
+    insight: '两个场源到场点的距离均为 r。电势是标量，正负电荷的电势直接代数相加，不做矢量分解。',
+    output: { symbol: 'V', name: '场点总电势', unit: 'V' },
+    variables: [
+      { key: 'q1', symbol: 'q₁', name: '点电荷 1', unit: 'nC', min: -20, max: 20, step: 1, value: 8 },
+      { key: 'q2', symbol: 'q₂', name: '点电荷 2', unit: 'nC', min: -20, max: 20, step: 1, value: -3 },
+      { key: 'r', symbol: 'r', name: '各电荷到场点距离', unit: 'm', min: 0.1, max: 2, step: 0.05, value: 0.5 },
+      { key: 'er', symbol: 'εᵣ', name: '相对电容率', unit: '', min: 1, max: 10, step: 0.1, value: 1 }
+    ]
+  },
+  {
+    id: 'pv-potential-gradient', pointId: 'p-k12', kind: 'gradient', chartKey: 'x',
+    title: '电势梯度与电荷的电势能', formula: 'V(x)=V₀+kx，Eₓ=−k，Eₚ=qV(x)',
+    insight: '电势沿 x 方向线性变化，场强指向电势降低最快的方向；电势能还取决于放入该处的电荷。',
+    output: { symbol: 'Eₚ', name: '电荷在 x 处的电势能', unit: 'J' },
+    variables: [
+      { key: 'V0', symbol: 'V₀', name: '原点电势', unit: 'V', min: -100, max: 100, step: 5, value: 50 },
+      { key: 'k', symbol: 'k', name: '电势变化率 dV/dx', unit: 'V/m', min: -100, max: 100, step: 5, value: 40 },
+      { key: 'x', symbol: 'x', name: '场点坐标', unit: 'm', min: -2, max: 2, step: 0.1, value: 0.8 },
+      { key: 'q', symbol: 'q', name: '试探电荷', unit: 'μC', min: -10, max: 10, step: 0.1, value: 2 }
+    ]
+  },
+  {
+    id: 'pv-conductor-field', pointId: 'p-k13', kind: 'conductor', chartKey: 'A',
+    title: '导体表面附近场强与试探电荷受力', formula: 'σ=Q/A，E=|σ|/(ε₀εᵣ)，F=qE',
+    insight: '静电平衡导体内部场强为零，表面附近场强垂直表面；此处用均匀表面近似计算外侧试探电荷受力。',
+    output: { symbol: 'F', name: '外侧试探电荷受力', unit: 'N' },
+    variables: [
+      { key: 'Q', symbol: 'Q', name: '导体表面电荷', unit: 'μC', min: -20, max: 20, step: 0.5, value: 6 },
+      { key: 'A', symbol: 'A', name: '所取表面面积', unit: 'm²', min: 0.1, max: 2, step: 0.05, value: 0.5 },
+      { key: 'er', symbol: 'εᵣ', name: '外部介质相对电容率', unit: '', min: 1, max: 10, step: 0.1, value: 1 },
+      { key: 'q', symbol: 'q', name: '外侧试探电荷', unit: 'nC', min: -20, max: 20, step: 1, value: 4 }
+    ]
+  },
+  {
+    id: 'pv-dielectric-polarization', pointId: 'p-k14', kind: 'dielectric', chartKey: 'er',
+    title: '电介质极化与总电偶极矩', formula: 'P=ε₀(εᵣ−1)E₀/εᵣ，p总=P·S·d',
+    insight: '外加真空参考场 E₀ 使介质内部场强变为 E₀/εᵣ；极化强度与介质体积共同决定总电偶极矩。',
+    output: { symbol: 'p总', name: '介质总电偶极矩', unit: 'C·m' },
+    variables: [
+      { key: 'E0', symbol: 'E₀', name: '真空参考场强', unit: 'V/m', min: 0, max: 500, step: 10, value: 200 },
+      { key: 'er', symbol: 'εᵣ', name: '相对电容率', unit: '', min: 1, max: 10, step: 0.1, value: 3 },
+      { key: 'S', symbol: 'S', name: '介质横截面积', unit: 'm²', min: 0.01, max: 0.2, step: 0.005, value: 0.05 },
+      { key: 'd', symbol: 'd', name: '介质厚度', unit: 'm', min: 0.001, max: 0.02, step: 0.001, value: 0.005 }
+    ]
+  },
+  {
+    id: 'pv-capacitance', pointId: 'p-k15', kind: 'capacitance', chartKey: 'd',
+    title: '平行板电容器的电荷储存', formula: 'C=ε₀εᵣS/d，Q=CU',
+    insight: '增大极板面积或插入电介质会增大电容，增大板间距会减小电容；电压一定时 Q 与 C 成正比。',
+    output: { symbol: 'Q', name: '极板电荷量大小', unit: 'C' },
+    variables: [
+      { key: 'er', symbol: 'εᵣ', name: '相对电容率', unit: '', min: 1, max: 10, step: 0.1, value: 2 },
+      { key: 'S', symbol: 'S', name: '极板有效面积', unit: 'm²', min: 0.005, max: 0.1, step: 0.005, value: 0.02 },
+      { key: 'd', symbol: 'd', name: '极板间距', unit: 'm', min: 0.001, max: 0.02, step: 0.001, value: 0.004 },
+      { key: 'U', symbol: 'U', name: '极板间电压', unit: 'V', min: 0, max: 500, step: 10, value: 100 }
+    ]
+  },
+  {
+    id: 'pv-field-energy', pointId: 'p-k16', kind: 'energy', chartKey: 'U',
+    title: '平行板电容器储存的电场能', formula: 'Wₑ=½CU²，C=ε₀εᵣS/d',
+    insight: '能量储存在极板间的电场中。电容不变时能量与电压平方成正比，能量密度为 wₑ=½εE²。',
+    output: { symbol: 'Wₑ', name: '电场总能量', unit: 'J' },
+    variables: [
+      { key: 'er', symbol: 'εᵣ', name: '相对电容率', unit: '', min: 1, max: 10, step: 0.1, value: 2 },
+      { key: 'S', symbol: 'S', name: '极板有效面积', unit: 'm²', min: 0.005, max: 0.1, step: 0.005, value: 0.02 },
+      { key: 'd', symbol: 'd', name: '极板间距', unit: 'm', min: 0.001, max: 0.02, step: 0.001, value: 0.004 },
+      { key: 'U', symbol: 'U', name: '极板间电压', unit: 'V', min: 0, max: 500, step: 10, value: 100 }
+    ]
+  }
+];
+
+function physicsVizFmt(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return '—';
+  if (Math.abs(n) < 1e-15) return '0';
+  const abs = Math.abs(n);
+  if (abs >= 10000 || abs < 0.01) {
+    const parts = n.toExponential(2).split('e');
+    const exp = String(Number(parts[1])).replace('-', '⁻').replace(/[0-9]/g, d => '⁰¹²³⁴⁵⁶⁷⁸⁹'[Number(d)]);
+    return `${parts[0]}×10${exp}`;
+  }
+  return String(Number(n.toPrecision(4)));
+}
+
+function physicsVizInputFmt(value) {
+  return String(Number(Number(value).toFixed(6)));
+}
+
+window.PHYSICS_VIZ_ENGINE = {
+  charge(v) {
+    const n = v.n1 + v.n2 + v.n3 + v.n4;
+    const value = n * 1.602e-19;
+    return { value, level: Math.min(1, Math.abs(n) / 40), substitution: `Σq = (${physicsVizInputFmt(v.n1)} + ${physicsVizInputFmt(v.n2)} + ${physicsVizInputFmt(v.n3)} + ${physicsVizInputFmt(v.n4)}) × 1.602×10⁻¹⁹ = ${physicsVizFmt(value)} C`, aux: [`净元电荷数 N = ${n}`, value === 0 ? '系统整体电中性' : (value > 0 ? '系统带正电' : '系统带负电')] };
+  },
+  coulomb(v) {
+    const value = 8.98755e9 * Math.abs(v.q1 * v.q2) * 1e-12 / (v.er * v.r * v.r);
+    return { value, substitution: `F = 8.988×10⁹ × |${v.q1}×10⁻⁶ × ${v.q2}×10⁻⁶| / (${v.er} × ${v.r}²) = ${physicsVizFmt(value)} N`, aux: [`电荷符号：${v.q1 * v.q2 > 0 ? '同号相斥' : (v.q1 * v.q2 < 0 ? '异号相吸' : '至少一个电荷为零')}`, `距离平方 r² = ${physicsVizFmt(v.r * v.r)} m²`] };
+  },
+  netForce(v) {
+    const q = (v.q1 + v.q2 + v.q3) * 1e-9;
+    const value = v.E * q;
+    return { value, substitution: `Fₓ = ${v.E} × (${v.q1} + ${v.q2} + ${v.q3})×10⁻⁹ = ${physicsVizFmt(value)} N`, aux: [`净电荷 q = ${physicsVizFmt(q)} C`, value === 0 ? '合力为零' : (value > 0 ? '合力沿 x 正方向' : '合力沿 x 负方向')] };
+  },
+  fieldSuperposition(v) {
+    const e1 = 8.98755e9 * v.q1 * 1e-6 / (v.r * v.r);
+    const e2 = 8.98755e9 * v.q2 * 1e-6 / (v.r * v.r);
+    const rad = v.theta * Math.PI / 180;
+    const value = Math.sqrt(Math.max(0, e1 * e1 + e2 * e2 + 2 * e1 * e2 * Math.cos(rad)));
+    return { value, substitution: `E = √((${physicsVizFmt(e1)})² + (${physicsVizFmt(e2)})² + 2×(${physicsVizFmt(e1)})×(${physicsVizFmt(e2)})×cos${v.theta}°) = ${physicsVizFmt(value)} N/C`, aux: [`E₁ = ${physicsVizFmt(e1)} N/C`, `E₂ = ${physicsVizFmt(e2)} N/C`] };
+  },
+  lineField(v) {
+    const value = 8.98755e9 * Math.abs(v.lambda) * 1e-6 * v.L / (v.er * v.a * Math.sqrt(v.a * v.a + (v.L / 2) ** 2));
+    return { value, substitution: `E = 8.988×10⁹×|${v.lambda}|×10⁻⁶×${v.L} / (${v.er}×${v.a}×√(${v.a}²+${physicsVizFmt((v.L / 2) ** 2)})) = ${physicsVizFmt(value)} N/C`, aux: [`半棒长 L/2 = ${physicsVizFmt(v.L / 2)} m`, v.lambda >= 0 ? '场强方向背离细棒' : '场强方向指向细棒'] };
+  },
+  flux(v) {
+    const value = v.E * v.a * v.b * Math.cos(v.theta * Math.PI / 180);
+    return { value, substitution: `Φₑ = ${v.E}×${v.a}×${v.b}×cos${v.theta}° = ${physicsVizFmt(value)} N·m²/C`, aux: [`平面面积 S = ${physicsVizFmt(v.a * v.b)} m²`, `投影面积 S⊥ = ${physicsVizFmt(v.a * v.b * Math.cos(v.theta * Math.PI / 180))} m²`] };
+  },
+  gauss(v) {
+    const q = (v.q1 + v.q2 + v.q3) * 1e-9;
+    const value = q / (8.854e-12 * v.er);
+    return { value, substitution: `Φₑ = (${v.q1}+${v.q2}+${v.q3})×10⁻⁹ / (8.854×10⁻¹²×${v.er}) = ${physicsVizFmt(value)} N·m²/C`, aux: [`面内净电荷 q = ${physicsVizFmt(q)} C`, '闭合面外电荷不计入右端'] };
+  },
+  shell(v) {
+    const inside = v.r < v.R;
+    const value = inside ? 0 : 8.98755e9 * Math.abs(v.q) * 1e-6 / (v.er * v.r * v.r);
+    return { value, substitution: inside ? `r=${v.r} m < R=${v.R} m，面内净电荷为 0，因此 E = 0` : `E = 8.988×10⁹×|${v.q}|×10⁻⁶/(${v.er}×${v.r}²) = ${physicsVizFmt(value)} N/C`, aux: [inside ? '场点位于球壳内部' : '场点位于球壳上或外部', `球壳电荷面密度 σ = ${physicsVizFmt(v.q * 1e-6 / (4 * Math.PI * v.R * v.R))} C/m²`] };
+  },
+  work(v) {
+    const value = v.q * 1e-6 * v.E * v.d * Math.cos(v.theta * Math.PI / 180);
+    return { value, substitution: `Wₐᵦ = ${v.q}×10⁻⁶×${v.E}×${v.d}×cos${v.theta}° = ${physicsVizFmt(value)} J`, aux: [`电势能变化 ΔEₚ = ${physicsVizFmt(-value)} J`, value > 0 ? '电场力做正功' : (value < 0 ? '电场力做负功' : '电场力不做功')] };
+  },
+  potentialDifference(v) {
+    const U = v.E * v.d * Math.cos(v.theta * Math.PI / 180);
+    const value = v.Vb + U;
+    return { value, substitution: `Vₐ = ${v.Vb} + ${v.E}×${v.d}×cos${v.theta}° = ${physicsVizFmt(value)} V`, aux: [`Uₐᵦ = Vₐ−Vᵦ = ${physicsVizFmt(U)} V`, U > 0 ? 'a 点电势较高' : (U < 0 ? 'b 点电势较高' : 'a、b 两点等势')] };
+  },
+  potentialSum(v) {
+    const value = 8.98755e9 * (v.q1 + v.q2) * 1e-9 / (v.er * v.r);
+    return { value, substitution: `V = 8.988×10⁹×(${v.q1}+${v.q2})×10⁻⁹/(${v.er}×${v.r}) = ${physicsVizFmt(value)} V`, aux: [`V₁ = ${physicsVizFmt(8.98755e9 * v.q1 * 1e-9 / (v.er * v.r))} V`, `V₂ = ${physicsVizFmt(8.98755e9 * v.q2 * 1e-9 / (v.er * v.r))} V`] };
+  },
+  gradient(v) {
+    const potential = v.V0 + v.k * v.x;
+    const value = v.q * 1e-6 * potential;
+    return { value, substitution: `Eₚ = ${v.q}×10⁻⁶×(${v.V0}+${v.k}×${v.x}) = ${physicsVizFmt(value)} J`, aux: [`V(x) = ${physicsVizFmt(potential)} V`, `Eₓ = −dV/dx = ${physicsVizFmt(-v.k)} V/m`] };
+  },
+  conductor(v) {
+    const sigma = v.Q * 1e-6 / v.A;
+    const field = Math.abs(sigma) / (8.854e-12 * v.er);
+    const value = v.q * 1e-9 * field;
+    return { value, substitution: `F = ${v.q}×10⁻⁹×|${v.Q}×10⁻⁶/${v.A}|/(8.854×10⁻¹²×${v.er}) = ${physicsVizFmt(value)} N`, aux: [`面电荷密度 σ = ${physicsVizFmt(sigma)} C/m²`, `表面附近 E = ${physicsVizFmt(field)} N/C，导体内部 E=0`] };
+  },
+  dielectric(v) {
+    const field = v.E0 / v.er;
+    const polarization = 8.854e-12 * (v.er - 1) * field;
+    const value = polarization * v.S * v.d;
+    return { value, substitution: `p总 = 8.854×10⁻¹²×(${v.er}−1)×(${v.E0}/${v.er})×${v.S}×${v.d} = ${physicsVizFmt(value)} C·m`, aux: [`介质内 E = ${physicsVizFmt(field)} V/m`, `极化强度 P = ${physicsVizFmt(polarization)} C/m²，D = ${physicsVizFmt(8.854e-12 * v.E0)} C/m²`] };
+  },
+  capacitance(v) {
+    const C = 8.854e-12 * v.er * v.S / v.d;
+    const value = C * v.U;
+    return { value, substitution: `Q = (8.854×10⁻¹²×${v.er}×${v.S}/${v.d})×${v.U} = ${physicsVizFmt(value)} C`, aux: [`电容 C = ${physicsVizFmt(C)} F`, `板间场强 E = ${physicsVizFmt(v.U / v.d)} V/m`] };
+  },
+  energy(v) {
+    const C = 8.854e-12 * v.er * v.S / v.d;
+    const value = 0.5 * C * v.U * v.U;
+    const density = 0.5 * 8.854e-12 * v.er * (v.U / v.d) ** 2;
+    return { value, substitution: `Wₑ = ½×(8.854×10⁻¹²×${v.er}×${v.S}/${v.d})×${v.U}² = ${physicsVizFmt(value)} J`, aux: [`电容 C = ${physicsVizFmt(C)} F`, `能量密度 wₑ = ${physicsVizFmt(density)} J/m³`] };
+  }
+};

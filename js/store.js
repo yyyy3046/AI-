@@ -13,6 +13,8 @@ const ui = {
   editQuestionId: null,
   mmCollapsed: {},
   mmScope: 'all',
+  mmRangeFrom: null,
+  mmRangeTo: null,
   mmEdit: false,
   mmScale: 1,
   editingNode: null,
@@ -72,7 +74,12 @@ const ui = {
   /* 课件发放记录弹窗：新建 {} ，编辑 { id } */
   deckReleaseDraft: null,
   /* 考试组卷面板：null=关闭；打开时 { questionIds, pendingOcr, title, openAt, closeAt, duration, pointFilter, generating, ocrBusy } */
-  examBuilder: null
+  examBuilder: null,
+  /* 大学物理定一动三可视化：目录筛选、当前预览与各模型参数（仅内存） */
+  vizSectionFilter: 'all',
+  vizActiveId: null,
+  vizValues: {},
+  vizFixed: {}
 };
 
 function loadDb() {
@@ -88,7 +95,7 @@ function loadDb() {
         if (!parsed.quizDrafts || typeof parsed.quizDrafts !== 'object') parsed.quizDrafts = {};
         if (!parsed.selfCheck || typeof parsed.selfCheck !== 'object') parsed.selfCheck = {};
         /* 学生端不再出现「课后习题」字样，旧数据统一改为中性名称 */
-        Object.values(parsed.courses).forEach(data => {
+        Object.entries(parsed.courses).forEach(([courseId, data]) => {
           (data.distributed || []).forEach(d => {
             if (typeof d.title === 'string' && d.title.indexOf('课后习题') === 0) {
               d.title = d.title.replace(/^课后习题\s*·\s*/, '');
@@ -97,6 +104,8 @@ function loadDb() {
           /* 兼容旧数据：缺少真题库或限时字段时补默认值 */
           if (!Array.isArray(data.examQuestions)) data.examQuestions = [];
           if (!Array.isArray(data.deckReleases)) data.deckReleases = [];
+          if (!Array.isArray(data.visualizations) || (courseId === 'physics' && !data.visualizations.length)) data.visualizations = clone(courseId === 'physics' ? (window.PHYSICS_VISUALIZATIONS || []) : []);
+          if (!Array.isArray(data.visualizationReleases)) data.visualizationReleases = [];
           data.deckReleases.forEach(r => {
             if (!r.lessonDate) r.lessonDate = lessonDateFromTs(r.scheduledAt || r.createdAt || Date.now());
             if (!r.kind) r.kind = 'static';
@@ -116,12 +125,15 @@ function loadDb() {
            API Key 存在独立的 localStorage 键，不受影响。 */
         if (parsed.seedVersion !== SEED_VERSION) {
           const uploadedReleases = {};
+          const visualReleases = {};
           Object.entries(parsed.courses).forEach(([courseId, data]) => {
             uploadedReleases[courseId] = (data.deckReleases || []).filter(r => r.kind === 'pptx' && r.deckKey);
+            visualReleases[courseId] = data.visualizationReleases || [];
           });
           const fresh = buildSeed();
           Object.entries(fresh.courses).forEach(([courseId, data]) => {
             data.deckReleases = [...(uploadedReleases[courseId] || []), ...(data.deckReleases || [])];
+            data.visualizationReleases = (visualReleases[courseId] || []).filter(r => (data.visualizations || []).some(v => v.id === r.modelId));
           });
           parsed.courses = fresh.courses;
           parsed.seedVersion = SEED_VERSION;
@@ -156,6 +168,8 @@ function resetDb() {
   ui.editQuestionId = null;
   ui.mmCollapsed = {};
   ui.mmScope = 'all';
+  ui.mmRangeFrom = null;
+  ui.mmRangeTo = null;
   ui.activeQuestionId = 'q1';
   ui.qaTab = 'summary';
   ui.practiceTab = 'quiz';
@@ -190,6 +204,10 @@ function resetDb() {
   ui.publishDraft = null;
   ui.exDueAt = null;
   ui.deckReleaseDraft = null;
+  ui.vizSectionFilter = 'all';
+  ui.vizActiveId = null;
+  ui.vizValues = {};
+  ui.vizFixed = {};
   ui.exRecommendReason = '';
   ui.practiceItem = null;
   ui.learnTab = 'map';

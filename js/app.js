@@ -538,6 +538,9 @@ document.addEventListener('click', async event => {
     case 'demo-generate':
       runGeneration('机器学习基础（新）.pptx');
       break;
+    case 'studio-scroll':
+      document.getElementById(target.dataset.target)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      break;
 
     case 'edit-question':
       openQuestionEditor(id);
@@ -602,6 +605,7 @@ document.addEventListener('click', async event => {
 
     case 'publish-qtype':
       if (ui.publishDraft) {
+        savePublishBuilderInputs();
         ui.publishDraft.builderType = target.dataset.type || 'single';
         render();
       }
@@ -709,6 +713,21 @@ document.addEventListener('click', async event => {
       break;
     case 'learn-tab':
       switchLearnTab(target.dataset.tab);
+      break;
+    case 'viz-open':
+      openPhysicsVisualization(id);
+      break;
+    case 'viz-close':
+      closePhysicsVisualization();
+      break;
+    case 'viz-reset':
+      resetPhysicsVisualization(id);
+      break;
+    case 'viz-release':
+      releasePhysicsVisualization(id);
+      break;
+    case 'viz-withdraw':
+      if (confirm('确定撤回这个公式可视化吗？学生端将立即隐藏。')) withdrawPhysicsVisualization(id);
       break;
     case 'learn-stat':
       openLearnStat(target.dataset.kind);
@@ -1093,6 +1112,10 @@ document.addEventListener('click', async event => {
 document.addEventListener('input', event => {
   const el = event.target;
   if (ui.examBuilder && el.dataset && el.dataset.ebField === 'title') { ui.examBuilder.title = el.value; return; }
+  if (el.dataset && el.dataset.vizParam && el.dataset.vizId) {
+    paintPhysicsVisualization(el.dataset.vizId);
+    return;
+  }
   if (ui.publishDraft && el.id === 'publish-duration') ui.publishDraft.duration = el.value;
   if (ui.publishDraft && el.id === 'publish-qduration') ui.publishDraft.qDuration = el.value;
   if (el.dataset && el.dataset.act === 'redo-short' && el.dataset.id) {
@@ -1176,8 +1199,21 @@ document.addEventListener('keydown', event => {
 
 /* 课件文件选择 */
 document.addEventListener('change', event => {
+  if (event.target.dataset && event.target.dataset.vizFixed) {
+    setPhysicsVisualizationFixed(event.target.dataset.vizFixed, event.target.value);
+    return;
+  }
+  if (event.target.id === 'viz-section-filter') {
+    ui.vizSectionFilter = event.target.value || 'all';
+    render();
+    return;
+  }
   if (event.target.id === 'mindmap-scope') {
     setMindmapScope(event.target.value);
+    return;
+  }
+  if (event.target.id === 'mindmap-range-from' || event.target.id === 'mindmap-range-to') {
+    setMindmapRange(event.target.dataset.side, event.target.value);
     return;
   }
   if (event.target.id === 'self-check-scope') {

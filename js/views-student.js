@@ -45,7 +45,7 @@ function learnView() {
     </button>`;
   }).join('');
 
-  const tab = ui.learnTab === 'ppt' ? 'ppt' : (ui.learnTab === 'check' ? 'check' : 'map');
+  const tab = ui.learnTab === 'visual' && db.courseId === 'physics' ? 'visual' : (ui.learnTab === 'ppt' ? 'ppt' : (ui.learnTab === 'check' ? 'check' : 'map'));
   const pointPages = coursewarePages();
   const pointCount = db.points.length;
   const testedCount = testedPoints.size;
@@ -53,6 +53,7 @@ function learnView() {
   const masteryRate = testedCount ? Math.min(100, Math.round(mastered.size / testedCount * 100)) : 0;
   const todayKey = lessonDateFromTs(Date.now());
   const todayReleaseCount = currentDeckReleases().filter(r => r.scheduledAt <= Date.now() && (r.lessonDate || lessonDateFromTs(r.scheduledAt)) === todayKey).length;
+  const visualCount = db.courseId === 'physics' ? currentVisualizationReleases().filter(r => physicsVizModel(r.modelId)).length : 0;
 
   return `
   <div class="course-section">
@@ -76,33 +77,40 @@ function learnView() {
   <div class="card learn-main-card">
     <div class="card-head">
       <div>
-        <h2>${esc(db.course.name)} · ${tab === 'ppt' ? '课件 PPT' : (tab === 'check' ? '自我检测' : '知识导图')}</h2>
+        <h2>${esc(db.course.name)} · ${tab === 'ppt' ? '课件 PPT' : (tab === 'visual' ? '公式可视化' : (tab === 'check' ? '自我检测' : '知识导图'))}</h2>
         <div class="sub">${tab === 'ppt'
           ? `按实际上课日期归档 · 今日已发放 ${todayReleaseCount} 份 · 到点自动出现`
-          : tab === 'check'
-            ? '可按整本书、章节或小节展开知识框架，逐个标记掌握情况'
-            : `课件来源：${esc(db.courseware.fileName)} · 教师已核对`}</div>
+          : tab === 'visual'
+            ? `老师已发放 ${visualCount} 个定一动三模型 · 参数、场景与曲线实时联动`
+            : tab === 'check'
+              ? '可按整本书、章节或小节展开知识框架，逐个标记掌握情况'
+              : `课件来源：${esc(db.courseware.fileName)} · 教师已核对`}</div>
       </div>
       <div class="tabs learn-tabs">
         <button class="tab ${tab === 'map' ? 'active' : ''}" data-act="learn-tab" data-tab="map">知识导图</button>
+        ${db.courseId === 'physics' ? `<button class="tab ${tab === 'visual' ? 'active' : ''}" data-act="learn-tab" data-tab="visual">公式可视化${visualCount ? ` <span class="tab-count">${visualCount}</span>` : ''}</button>` : ''}
         <button class="tab ${tab === 'check' ? 'active' : ''}" data-act="learn-tab" data-tab="check">自我检测</button>
         <button class="tab ${tab === 'ppt' ? 'active' : ''}" data-act="learn-tab" data-tab="ppt">课件 PPT${todayReleaseCount ? ` <span class="tab-count">${todayReleaseCount}</span>` : ''}</button>
       </div>
     </div>
     ${tab === 'map'
       ? `<div class="card-body" style="padding:0">${mindmapView()}</div>`
-      : tab === 'check'
-        ? selfCheckView()
-        : coursewareView()}
+      : tab === 'visual'
+        ? physicsVisualizationsView()
+        : tab === 'check'
+          ? selfCheckView()
+          : coursewareView()}
   </div>
 
   <div class="notice" style="margin-top:16px">
-    <span>${tab === 'ppt' ? '📽️' : (tab === 'check' ? '✅' : '🧭')}</span>
+    <span>${tab === 'ppt' ? '📽️' : (tab === 'visual' ? '📈' : (tab === 'check' ? '✅' : '🧭'))}</span>
     <div>${tab === 'ppt'
       ? '课件由老师按上课安排独立上传并按上课日期归档；到发放时间后会自动出现。点击「查看 PPT」可翻页，今日、提前发放和历史课件都可回看。'
-      : tab === 'check'
-        ? '这是<b>你自己的掌握清单</b>：逐个知识点判断「已掌握 / 待复习」，标记只保存在本地，帮你看清复习重点。'
-        : '点击「章节 → 小节 → 知识点」逐层展开，点击具体知识点可查看<b>公式、参数含义、示例与课件页码</b>。有疑问可以直接向老师提问。'}</div>
+      : tab === 'visual'
+        ? '选择一个物理量保持固定，再拖动另外三个滑块。<b>公式代入、物理场景和关系曲线会同步变化</b>；老师未发放或已撤回的内容不会出现在这里。'
+        : tab === 'check'
+          ? '这是<b>你自己的掌握清单</b>：逐个知识点判断「已掌握 / 待复习」，标记只保存在本地，帮你看清复习重点。'
+          : '点击「章节 → 小节 → 知识点」逐层展开，点击具体知识点可查看<b>公式、参数含义、示例与课件页码</b>。有疑问可以直接向老师提问。'}</div>
   </div>
 
   ${tab === 'map' ? `
@@ -141,6 +149,29 @@ function learnView() {
     <div class="metric"><div class="label">已配套练习</div><div class="value">${testedPoints.size}</div><div class="delta">其余知识点可自主阅读</div></div>
     <div class="metric"><div class="label">已掌握</div><div class="value">${mastered.size}<small>/ ${testedPoints.size}</small></div><div class="delta">客观题全部答对的知识点</div></div>
   </div>`}`;
+}
+
+/* ---------------- 学生 · 大学物理公式可视化 ---------------- */
+
+function physicsVisualizationsView() {
+  if (db.courseId !== 'physics') return '';
+  const releases = currentVisualizationReleases().slice().sort((a, b) => b.releasedAt - a.releasedAt);
+  const cards = releases.map(release => {
+    const model = physicsVizModel(release.modelId);
+    if (!model) return '';
+    const point = P(model.pointId);
+    const where = sectionTitleOfPoint(point);
+    return `<article class="pv-student-card">
+      <div class="pv-student-card-main"><div class="pv-model-meta"><span>${esc(where.section)}</span><span>教材第 ${point?.page || '—'} 页</span><span class="badge success">老师已发放</span></div>
+      <h3>${esc(point?.title || model.title)}</h3><p>${esc(model.title)}</p><div class="pv-model-formula">${esc(model.formula)}</div>
+      <div class="pv-release-time">${esc(release.teacherName || '老师')} · ${formatDue(release.releasedAt)} 发放 · 固定 1 量，调节另外 3 量</div></div>
+      <button class="btn btn-primary" data-act="viz-open" data-id="${model.id}">打开可视化</button>
+    </article>`;
+  }).join('');
+  return `<div class="pv-student-list">
+    <div class="pv-student-intro"><div><b>课本公式，动手验证</b><span>场景、数值与曲线来自同一个计算模型，不提供脱离课本的自由绘图。</span></div><span class="badge brand">${releases.filter(r => physicsVizModel(r.modelId)).length} 个已发放</span></div>
+    ${cards || '<div class="empty pv-empty"><b>老师还没有发放公式可视化</b>课程进行到相应知识点后，老师会选择性发放；发放后这里会自动出现入口。</div>'}
+  </div>`;
 }
 
 /* ---------------- 学生 · 知识点自我检测 ---------------- */

@@ -43,19 +43,48 @@ function showLoginError(message) {
 
 /* ---------------- 思维导图订正 ---------------- */
 
+/** 归一化导图章节范围：返回 { ids, i, j, from, to }，自动校正起止顺序并回写 ui */
+function resolveMindmapRange() {
+  const ids = (db.mindMap || []).map(ch => ch.id);
+  let from = ui.mmRangeFrom && ids.includes(ui.mmRangeFrom) ? ui.mmRangeFrom : ids[0];
+  let to = ui.mmRangeTo && ids.includes(ui.mmRangeTo) ? ui.mmRangeTo : ids[ids.length - 1];
+  let i = ids.indexOf(from);
+  let j = ids.indexOf(to);
+  if (i > j) {
+    [from, to] = [to, from];
+    [i, j] = [j, i];
+  }
+  ui.mmRangeFrom = from;
+  ui.mmRangeTo = to;
+  return { ids, i, j, from, to };
+}
+
 function setMindmapScope(scope) {
   const next = scope || 'all';
-  ui.mmScope = next;
   ui.mmCollapsed = ui.mmCollapsed || {};
-  if (next.startsWith('ch:')) ui.mmCollapsed[next.slice(3)] = false;
-  if (next.startsWith('sec:')) {
-    const sectionId = next.slice(4);
-    const chapter = (db.mindMap || []).find(ch =>
-      (ch.sections || []).some(sec => sec.id === sectionId));
-    if (chapter) ui.mmCollapsed[chapter.id] = false;
-    ui.mmCollapsed[sectionId] = false;
+  if (next === 'range') {
+    const { ids, i, j } = resolveMindmapRange();
+    ui.mmScope = `range:${ids[i]}:${ids[j]}`;
+    for (let k = i; k <= j; k++) ui.mmCollapsed[ids[k]] = false;
+  } else {
+    ui.mmScope = next;
+    if (next.startsWith('ch:')) ui.mmCollapsed[next.slice(3)] = false;
+    if (next.startsWith('sec:')) {
+      const sectionId = next.slice(4);
+      const chapter = (db.mindMap || []).find(ch =>
+        (ch.sections || []).some(sec => sec.id === sectionId));
+      if (chapter) ui.mmCollapsed[chapter.id] = false;
+      ui.mmCollapsed[sectionId] = false;
+    }
   }
   render();
+}
+
+/** 调整章节范围的起始章或结束章 */
+function setMindmapRange(side, chapterId) {
+  if (side === 'from') ui.mmRangeFrom = chapterId;
+  else if (side === 'to') ui.mmRangeTo = chapterId;
+  setMindmapScope('range');
 }
 
 function saveMindmapNode() {
@@ -165,6 +194,8 @@ function loginAs(role, teacherId) {
   ui.sectionId = db.mindMap[0]?.sections[0]?.id || null;
   ui.mmCollapsed = {};
   ui.mmScope = 'all';
+  ui.mmRangeFrom = null;
+  ui.mmRangeTo = null;
   ui.mmEdit = false;
   ui.editingNode = null;
   saveDb();
@@ -339,6 +370,8 @@ function createCourse() {
   ui.sectionId = db.mindMap[0]?.sections[0]?.id || null;
   ui.mmCollapsed = {};
   ui.mmScope = 'all';
+  ui.mmRangeFrom = null;
+  ui.mmRangeTo = null;
   ui.mmEdit = false;
   ui.editingNode = null;
   ui.drawerPointId = null;
@@ -366,6 +399,8 @@ function switchCourse(id) {
   ui.sectionId = db.mindMap[0]?.sections[0]?.id || null;
   ui.mmCollapsed = {};
   ui.mmScope = 'all';
+  ui.mmRangeFrom = null;
+  ui.mmRangeTo = null;
   ui.mmEdit = false;
   ui.editingNode = null;
   ui.drawerPointId = null;
@@ -376,6 +411,8 @@ function switchCourse(id) {
   ui.activeAiQuestionId = null;
   ui.reviewPointId = null;
   ui.exTargets = null;
+  ui.vizActiveId = null;
+  ui.vizSectionFilter = 'all';
   saveDb();
   render();
   toast(`已切换到「${db.course.name}」`);
@@ -408,6 +445,8 @@ function switchStudentCourse(courseId, silent) {
   ui.sectionId = db.mindMap[0]?.sections[0]?.id || null;
   ui.mmCollapsed = {};
   ui.mmScope = 'all';
+  ui.mmRangeFrom = null;
+  ui.mmRangeTo = null;
   ui.mmEdit = false;
   ui.mmScale = 1;
   ui.editingNode = null;
@@ -428,6 +467,8 @@ function switchStudentCourse(courseId, silent) {
   ui.selfCheckFilter = 'all';
   ui.selfCheckScope = 'all';
   ui.selfCheckCollapsed = {};
+  ui.vizActiveId = null;
+  if (courseId !== 'physics' && ui.learnTab === 'visual') ui.learnTab = 'map';
   saveDb();
   render();
   if (!silent) toast(`已切换到「${db.course.name}」`);
@@ -436,8 +477,84 @@ function switchStudentCourse(courseId, silent) {
 /* ---------------- 学生课件 PPT ---------------- */
 
 function switchLearnTab(tab) {
-  ui.learnTab = tab === 'ppt' ? 'ppt' : (tab === 'check' ? 'check' : 'map');
+  ui.learnTab = tab === 'visual' && db.courseId === 'physics'
+    ? 'visual'
+    : (tab === 'ppt' ? 'ppt' : (tab === 'check' ? 'check' : 'map'));
   render();
+}
+
+/* ---------------- 大学物理 · 定一动三可视化发放 ---------------- */
+
+function currentVisualizationReleases() {
+  if (!Array.isArray(db.visualizationReleases)) db.visualizationReleases = [];
+  return db.visualizationReleases;
+}
+
+function openPhysicsVisualization(id) {
+  if (db.courseId !== 'physics') return;
+  const model = physicsVizModel(id);
+  if (!model) return;
+  const released = currentVisualizationReleases().some(r => r.modelId === id);
+  if (db.session.role === 'student' && !released) { toast('老师还没有发放这个可视化'); return; }
+  if (db.session.role !== 'student' && db.session.role !== 'teacher') return;
+  physicsVizState(model);
+  ui.drawerPointId = null;
+  ui.vizActiveId = id;
+  render();
+}
+
+function closePhysicsVisualization() {
+  ui.vizActiveId = null;
+  render();
+}
+
+function resetPhysicsVisualization(id) {
+  const model = physicsVizModel(id);
+  if (!model) return;
+  ui.vizValues[id] = physicsVizDefaults(model);
+  ui.vizFixed[id] = model.variables[model.variables.length - 1].key;
+  render();
+}
+
+function setPhysicsVisualizationFixed(id, key) {
+  const model = physicsVizModel(id);
+  if (!model || !model.variables.some(v => v.key === key)) return;
+  physicsVizState(model);
+  ui.vizFixed[id] = key;
+  render();
+}
+
+function releasePhysicsVisualization(id) {
+  if (db.session.role !== 'teacher' || db.courseId !== 'physics') return;
+  const model = physicsVizModel(id);
+  if (!model) return;
+  const list = currentVisualizationReleases();
+  if (list.some(r => r.modelId === id)) { toast('这个可视化已经发放'); return; }
+  list.unshift({
+    id: `${db.courseId}-viz-${Date.now()}`,
+    courseId: db.courseId,
+    modelId: id,
+    pointId: model.pointId,
+    releasedAt: Date.now(),
+    teacherId: currentTeacher().id,
+    teacherName: currentTeacher().name
+  });
+  saveDb();
+  render();
+  toast(`已发放「${model.title}」，学生端现在可见`, 2800);
+}
+
+function withdrawPhysicsVisualization(id) {
+  if (db.session.role !== 'teacher' || db.courseId !== 'physics') return;
+  const list = currentVisualizationReleases();
+  const index = list.findIndex(r => r.modelId === id);
+  if (index < 0) return;
+  const model = physicsVizModel(id);
+  list.splice(index, 1);
+  if (ui.vizActiveId === id) ui.vizActiveId = null;
+  saveDb();
+  render();
+  toast(`已撤回「${model?.title || '可视化'}」，学生端已隐藏`);
 }
 
 /** 思维导图学习概览：回到导图、练习或自我检测 */
@@ -1439,6 +1556,22 @@ function examBuilderPublish() {
   toast(`已发布考试（${ids.length} 题）`);
 }
 
+/** 暂存现场新建题表单，切换题型或刷新列表时保留录入内容 */
+function savePublishBuilderInputs() {
+  const draft = ui.publishDraft;
+  const form = document.getElementById('publish-cq-form');
+  if (!draft || !form) return;
+  const values = draft.builderValues || {};
+  form.querySelectorAll('[name]').forEach(el => {
+    if (el.type === 'radio') {
+      if (el.checked) values[el.name] = el.value;
+    } else {
+      values[el.name] = el.value;
+    }
+  });
+  draft.builderValues = values;
+}
+
 /** 现场新建题目：读取发布弹窗表单，校验后加入待发布列表 */
 function addPublishCustomQuestion() {
   const draft = ui.publishDraft;
@@ -1461,14 +1594,14 @@ function addPublishCustomQuestion() {
   if (type === 'single') {
     const options = [0, 1, 2, 3].map(i => read(`cq-option-${i}`));
     if (options.some(opt => !opt)) { toast('选择题需要填写 4 个选项'); return; }
-    const ansEl = form.querySelector('[name="cq-answer"]:checked');
+    const ansEl = form.querySelector('[name="cq-answer-single"]:checked');
     if (!ansEl) { toast('请勾选正确选项'); return; }
     q.options = options;
     q.answer = Number(ansEl.value);
     q.reference = '';
     q.keywords = [];
   } else if (type === 'judge') {
-    const ansEl = form.querySelector('[name="cq-answer"]:checked');
+    const ansEl = form.querySelector('[name="cq-answer-judge"]:checked');
     if (!ansEl) { toast('请选择正确答案'); return; }
     q.options = JUDGE_OPTIONS.slice();
     q.answer = Number(ansEl.value);
@@ -1490,6 +1623,7 @@ function addPublishCustomQuestion() {
 
   if (!Array.isArray(draft.customQuestions)) draft.customQuestions = [];
   draft.customQuestions.push(q);
+  draft.builderValues = {};
   render();
   toast('已加入本次发布');
 }
@@ -1499,6 +1633,7 @@ function removePublishCustomQuestion(index) {
   if (!draft || !Array.isArray(draft.customQuestions)) return;
   const i = Number(index);
   if (!Number.isInteger(i) || i < 0 || i >= draft.customQuestions.length) return;
+  savePublishBuilderInputs();
   draft.customQuestions.splice(i, 1);
   render();
 }

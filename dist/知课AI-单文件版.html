@@ -515,6 +515,10 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 }
 .mm-hint { font-size: 11.5px; color: var(--text-3); margin-left: auto; }
 .sc-scopebar.mm-scopebar { margin: 0; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: var(--surface); }
+.mm-scope-mode { flex: 0 1 300px; }
+.mm-range-row { display: flex; align-items: center; gap: 8px; flex: 1 1 320px; min-width: 0; }
+.mm-range-row .sc-scope-select { flex: 1 1 0; min-width: 0; }
+.mm-range-sep { flex-shrink: 0; font-size: 13px; font-weight: 700; color: var(--text-3); }
 .mindmap-scroll {
   display: flex; align-items: flex-start; overflow: auto; max-height: 640px;
   padding: 8px 18px 22px; overscroll-behavior: contain; scrollbar-gutter: stable;
@@ -739,6 +743,108 @@ button.tree-node:active { transform: translateY(-50%); box-shadow: var(--shadow-
 .ai-context-controls .ai-context-select { width: 100%; max-width: 100%; }
 .teacher-ppt-modal { width: 860px; }
 .modal-foot { padding: 14px 20px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
+
+/* 发布任务：现场新建题目 */
+.publish-modal { width: 780px; }
+.publish-body { background: #f7f9fc; }
+.publish-section { padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.publish-section + .publish-section { margin-top: 14px; }
+.publish-section-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.publish-section-head > div { min-width: 0; }
+.publish-section-head h4 { margin: 0; font-size: 14px; }
+.publish-section-head p { margin: 3px 0 0; color: var(--text-3); font-size: 11.5px; }
+.publish-section-head > .badge { margin-left: auto; flex-shrink: 0; }
+.publish-step {
+  flex: 0 0 auto; width: 26px; height: 26px; border-radius: 8px;
+  display: grid; place-items: center; background: var(--brand-soft); color: var(--brand);
+  font-size: 12px; font-weight: 700;
+}
+.publish-settings .field:last-child { margin-bottom: 0; }
+.cq-type-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.cq-type-card {
+  min-width: 0; display: flex; align-items: center; gap: 9px; padding: 10px;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--surface);
+  color: var(--text-2); text-align: left; cursor: pointer; font-family: inherit;
+  transition: border-color .15s, background .15s, box-shadow .15s;
+}
+.cq-type-card:hover { border-color: #b8c8f8; background: var(--brand-soft); }
+.cq-type-card.active { border-color: var(--brand); background: var(--brand-soft); box-shadow: 0 0 0 2px rgba(49, 94, 251, .08); }
+.cq-type-icon {
+  flex: 0 0 auto; width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center;
+  background: var(--surface-2); color: var(--text-2); font-size: 12px; font-weight: 700;
+}
+.cq-type-card.active .cq-type-icon { background: var(--brand); color: #fff; }
+.cq-type-copy { min-width: 0; }
+.cq-type-copy b { display: block; color: var(--text); font-size: 12.5px; }
+.cq-type-copy small { display: block; margin-top: 3px; color: var(--text-3); font-size: 10.5px; line-height: 1.4; }
+.cq-type-hint { margin: 7px 0 10px; }
+.cq-editor { padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: #fbfcfe; }
+.cq-editor-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+.cq-editor-head > div > span { color: var(--text-3); font-size: 10.5px; }
+.cq-editor-head h4 { margin: 2px 0 0; font-size: 14px; }
+.cq-stem-field .textarea { min-height: 82px; background: var(--surface); }
+.cq-required { color: var(--danger); }
+.cq-optional { margin-left: 4px; color: var(--text-3); font-size: 10.5px; font-weight: 400; }
+.cq-field-hint { margin: -2px 0 8px; }
+.cq-option-list { display: grid; gap: 8px; }
+.cq-option {
+  min-width: 0; display: flex; align-items: center; gap: 9px; padding: 7px 10px;
+  border: 1px solid var(--border); border-radius: 9px; background: var(--surface);
+  transition: border-color .15s, background .15s;
+}
+.cq-option:focus-within { border-color: var(--brand); }
+.cq-option:has(input[type="radio"]:checked) { border-color: var(--success); background: #f2fbf6; }
+.cq-option input[type="radio"], .cq-judge-option input[type="radio"] { flex: 0 0 auto; accent-color: var(--brand); }
+.cq-option-key {
+  flex: 0 0 auto; width: 25px; height: 25px; border-radius: 7px; display: grid; place-items: center;
+  background: var(--surface-2); color: var(--text-2); font-size: 11.5px; font-weight: 700;
+}
+.cq-option:has(input[type="radio"]:checked) .cq-option-key { background: var(--success); color: #fff; }
+.cq-option .input { min-width: 0; padding: 3px 0; border: 0; background: transparent; box-shadow: none; }
+.cq-judge-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cq-judge-option {
+  display: flex; align-items: center; gap: 10px; padding: 12px; cursor: pointer;
+  border: 1px solid var(--border); border-radius: 9px; background: var(--surface);
+}
+.cq-judge-option:has(input:checked) { border-color: var(--brand); background: var(--brand-soft); }
+.cq-judge-mark { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: var(--surface-2); font-weight: 700; }
+.cq-judge-option b, .cq-judge-option small { display: block; }
+.cq-judge-option b { font-size: 12.5px; }
+.cq-judge-option small { margin-top: 2px; color: var(--text-3); font-size: 10.5px; }
+.cq-short-grid .textarea { min-height: 96px; background: var(--surface); }
+.cq-editor-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; margin-top: 2px; }
+.cq-score-field { flex: 0 0 auto; margin: 0; }
+.cq-score-input { display: flex; align-items: center; gap: 7px; color: var(--text-3); font-size: 12px; }
+.cq-score-input .input { width: 96px; background: var(--surface); }
+.cq-add-btn { min-width: 170px; }
+.cq-added { margin-top: 14px; }
+.cq-added-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; font-size: 12px; }
+.cq-added-head > span { color: var(--text-3); font-size: 11px; }
+.cq-added-list { overflow: hidden; border: 1px solid var(--border); border-radius: 10px; }
+.cq-added-item { display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px; background: var(--surface); }
+.cq-added-item + .cq-added-item { border-top: 1px solid var(--border); }
+.cq-added-index { flex: 0 0 auto; width: 23px; height: 23px; display: grid; place-items: center; border-radius: 7px; background: var(--brand-soft); color: var(--brand); font-size: 11px; font-weight: 700; }
+.cq-added-main { flex: 1; min-width: 0; }
+.cq-added-stem { color: var(--text); font-size: 12.5px; line-height: 1.55; overflow-wrap: anywhere; }
+.cq-added-meta { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 4px; color: var(--text-3); font-size: 10.5px; }
+.cq-remove-btn { flex: 0 0 auto; color: var(--danger); }
+.cq-builder-note { margin-top: 10px; color: var(--text-3); font-size: 11px; line-height: 1.6; }
+@media (max-width: 640px) {
+  .publish-modal { max-width: calc(100% - 24px); max-height: calc(100vh - 24px); }
+  .publish-body { padding: 12px; }
+  .publish-section { padding: 13px; }
+  .publish-section-head { align-items: flex-start; flex-wrap: wrap; }
+  .publish-section-head p { line-height: 1.5; }
+  .cq-type-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cq-type-card { padding: 9px; }
+  .cq-editor { padding: 12px; }
+  .cq-editor-head { align-items: flex-start; flex-wrap: wrap; }
+  .cq-option { padding: 7px 8px; gap: 7px; }
+  .cq-judge-grid { grid-template-columns: 1fr; }
+  .cq-editor-foot { align-items: stretch; flex-direction: column; gap: 10px; }
+  .cq-add-btn { width: 100%; min-width: 0; }
+  .cq-added-item { gap: 8px; padding: 10px; }
+}
 
 /* ============ 幻灯片原图浏览 ============ */
 .sd-mask { background: rgba(15, 23, 42, .72); z-index: 95; display: flex; align-items: center; justify-content: center; padding: 24px; }
@@ -1211,6 +1317,106 @@ button.tree-node:active { transform: translateY(-50%); box-shadow: var(--shadow-
   padding: 10px 13px; font-size: 12.5px; line-height: 1.65; margin-bottom: 16px;
 }
 .notice b { color: var(--ai); }
+
+/* ============ 大学物理 · 定一动三公式可视化 ============ */
+.pv-manage-card { margin: 16px 0; }
+.pv-manage-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 14px; padding: 12px 14px; border-radius: 10px; background: var(--surface-2); }
+.pv-manage-toolbar b, .pv-manage-toolbar span { display: block; }
+.pv-manage-toolbar b { font-size: 13px; }
+.pv-manage-toolbar span { margin-top: 3px; color: var(--text-3); font-size: 11.5px; }
+.pv-manage-toolbar .input { width: min(360px, 46%); flex-shrink: 0; }
+.pv-manage-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.pv-model-card { min-width: 0; padding: 15px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.pv-model-card.released { border-color: rgba(18, 151, 123, .38); background: linear-gradient(145deg, var(--surface), rgba(18, 151, 123, .035)); }
+.pv-model-card h3, .pv-student-card h3 { margin: 9px 0 3px; font-size: 14px; }
+.pv-model-card p, .pv-student-card p { margin: 0; color: var(--text-3); font-size: 12px; line-height: 1.55; }
+.pv-model-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; color: var(--text-3); font-size: 11px; }
+.pv-model-formula { margin: 11px 0; padding: 9px 11px; border-radius: 8px; background: #f2f5ff; color: #29499f; font: 600 12.5px/1.6 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+.pv-model-params { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 10px; color: var(--text-2); font-size: 11px; }
+.pv-model-params span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-release-time { margin-top: 11px; color: var(--text-3); font-size: 11px; }
+.pv-model-card .q-actions { margin-top: 10px; }
+.pv-student-list { padding: 18px; }
+.pv-student-intro { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 13px 15px; margin-bottom: 12px; border: 1px solid #dce5ff; border-radius: 11px; background: #f6f8ff; }
+.pv-student-intro b, .pv-student-intro span { display: block; }
+.pv-student-intro b { font-size: 14px; }
+.pv-student-intro div span { margin-top: 4px; color: var(--text-3); font-size: 12px; }
+.pv-student-card { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 16px; margin-top: 12px; border: 1px solid var(--border); border-radius: 12px; }
+.pv-student-card-main { min-width: 0; flex: 1; }
+.pv-student-card .pv-model-formula { margin-bottom: 0; }
+.pv-student-card > .btn { flex-shrink: 0; }
+.pv-empty { padding: 60px 20px; }
+.pv-modal { width: min(1180px, calc(100% - 36px)); max-height: calc(100vh - 36px); }
+.pv-modal .modal-body { padding: 0 20px 20px; }
+.pv-formula-main { display: flex; align-items: center; gap: 14px; margin: 16px 0 12px; padding: 13px 16px; border: 1px solid #dce5ff; border-radius: 11px; background: #f5f7ff; }
+.pv-formula-main span { flex-shrink: 0; padding: 3px 8px; border-radius: 999px; background: var(--brand); color: #fff; font-size: 11px; }
+.pv-formula-main b { color: #29499f; font: 600 16px/1.6 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+.pv-layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 14px; align-items: start; }
+.pv-controls { padding: 15px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.pv-fixed-select label { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 600; }
+.pv-fixed-card { margin: 10px 0 15px; padding: 11px 12px; border: 1px solid #f0d9ac; border-radius: 9px; background: #fff9ec; }
+.pv-fixed-card span, .pv-fixed-card small { display: block; color: #94702c; font-size: 10.5px; }
+.pv-fixed-card b { display: block; margin: 3px 0; color: #74500f; font-size: 15px; }
+.pv-control-title { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 12px; font-size: 12px; }
+.pv-control-title span { color: var(--text-3); font-size: 11px; }
+.pv-slider-row { margin: 0 0 15px; }
+.pv-slider-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; font-size: 11.5px; }
+.pv-slider-head label { color: var(--text-2); }
+.pv-slider-head output { flex-shrink: 0; color: var(--brand); font-weight: 700; font-variant-numeric: tabular-nums; }
+.pv-slider-row input[type="range"] { width: 100%; margin: 9px 0 2px; accent-color: var(--brand); cursor: pointer; }
+.pv-slider-range { display: flex; justify-content: space-between; color: var(--text-3); font-size: 9.5px; }
+.pv-stage { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(280px, .88fr); gap: 12px; min-width: 0; }
+.pv-panel { min-width: 0; padding: 13px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.pv-panel:first-child { grid-row: span 2; }
+.pv-panel-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.pv-panel-title b { font-size: 12.5px; }
+.pv-panel-title span { color: var(--text-3); font-size: 10.5px; }
+.pv-scene svg, .pv-chart svg { display: block; width: 100%; height: auto; }
+.pv-scene { border-radius: 9px; background: linear-gradient(160deg, #fbfcff, #f1f5fb); }
+.pv-svg-label { fill: #64748b; font-size: 11px; }
+.pv-svg-charge { font-size: 20px; font-weight: 700; }
+.pv-svg-emphasis { fill: #27364f; font-size: 12px; font-weight: 600; }
+.pv-result { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 9px; background: #edf8f5; }
+.pv-result span { color: #387568; font-size: 11px; }
+.pv-result b { color: #08775e; font-size: 21px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pv-result small { font-size: 11px; font-weight: 500; }
+.pv-substitution { margin: 10px 0; color: #29499f; font: 11.5px/1.7 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+.pv-aux { display: flex; flex-direction: column; gap: 5px; }
+.pv-aux span { padding: 5px 8px; border-radius: 6px; background: var(--surface-2); color: var(--text-2); font-size: 10.5px; line-height: 1.5; }
+.pv-chart-grid { stroke: #e5eaf2; stroke-width: 1; }
+.pv-chart-label { fill: #8590a3; font-size: 9px; }
+.pv-chart-axis { fill: #59677d; font-size: 10px; }
+.pv-explanation { margin-top: 12px; padding: 12px 15px; border-left: 3px solid var(--brand); border-radius: 0 9px 9px 0; background: var(--surface-2); }
+.pv-explanation b { font-size: 12px; }
+.pv-explanation p { margin: 4px 0; color: var(--text-2); font-size: 12px; line-height: 1.65; }
+.pv-explanation span { color: var(--text-3); font-size: 10.5px; }
+.pv-foot-note { margin-right: auto; color: var(--text-3); font-size: 11px; }
+@media (max-width: 1100px) {
+  .pv-stage { grid-template-columns: 1fr; }
+  .pv-panel:first-child { grid-row: auto; }
+}
+@media (max-width: 860px) {
+  .pv-layout { grid-template-columns: 1fr; }
+  .pv-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+  .pv-fixed-select, .pv-fixed-card, .pv-control-title, .pv-controls > .btn { grid-column: 1 / -1; }
+  .pv-manage-toolbar, .pv-student-card { align-items: stretch; flex-direction: column; }
+  .pv-manage-toolbar .input { width: 100%; }
+  .pv-student-card > .btn { align-self: flex-end; }
+}
+@media (max-width: 600px) {
+  .pv-modal { width: calc(100% - 16px); max-height: calc(100vh - 16px); }
+  .pv-modal .modal-body { padding: 0 10px 12px; }
+  .pv-controls { display: block; }
+  .pv-formula-main { align-items: flex-start; flex-direction: column; gap: 7px; }
+  .pv-formula-main b { font-size: 13px; }
+  .pv-result { align-items: flex-start; flex-direction: column; }
+  .pv-result b { font-size: 19px; white-space: normal; }
+  .pv-student-list { padding: 12px; }
+  .pv-student-intro { align-items: flex-start; }
+  .pv-model-params { grid-template-columns: 1fr; }
+  .pv-modal .modal-foot { flex-wrap: wrap; }
+  .pv-foot-note { width: 100%; }
+}
 
 /* ============ 响应式 ============ */
 @media (max-width: 1180px) {
@@ -6374,6 +6580,303 @@ window.SUBJECTS.physics = {
   ]
 };
 
+/* 定一动三公式可视化：每个知识点提供四个物理量，锁定一个后可调节其余三个。
+   数值统一使用滑块所示单位，计算引擎负责换算为 SI；图像与场景共用同一份计算结果。 */
+window.PHYSICS_VISUALIZATIONS = [
+  {
+    id: 'pv-charge-conservation', pointId: 'p-k1', kind: 'charge', chartKey: 'n1',
+    title: '电荷量子化与系统总电荷', formula: 'Σq = (n₁ + n₂ + n₃ + n₄)e',
+    insight: '每个物体的电荷量都是元电荷 e 的整数倍；四个物体组成的孤立系统只转移电荷，不改变总电荷。',
+    output: { symbol: 'Σq', name: '系统总电荷', unit: 'C' },
+    variables: [
+      { key: 'n1', symbol: 'n₁', name: '物体 1 元电荷数', unit: '个', min: -20, max: 20, step: 1, value: 6 },
+      { key: 'n2', symbol: 'n₂', name: '物体 2 元电荷数', unit: '个', min: -20, max: 20, step: 1, value: -2 },
+      { key: 'n3', symbol: 'n₃', name: '物体 3 元电荷数', unit: '个', min: -20, max: 20, step: 1, value: 4 },
+      { key: 'n4', symbol: 'n₄', name: '物体 4 元电荷数', unit: '个', min: -20, max: 20, step: 1, value: -8 }
+    ]
+  },
+  {
+    id: 'pv-coulomb', pointId: 'p-k2', kind: 'coulomb', chartKey: 'r',
+    title: '库仑定律：距离与电荷的作用', formula: 'F = k|q₁q₂| / (εᵣr²)',
+    insight: '同号电荷相斥、异号电荷相吸；距离增大时力按平方反比衰减，介质会削弱相互作用。',
+    output: { symbol: 'F', name: '库仑力大小', unit: 'N' },
+    variables: [
+      { key: 'q1', symbol: 'q₁', name: '点电荷 1', unit: 'μC', min: -10, max: 10, step: 0.1, value: 2 },
+      { key: 'q2', symbol: 'q₂', name: '点电荷 2', unit: 'μC', min: -10, max: 10, step: 0.1, value: -3 },
+      { key: 'r', symbol: 'r', name: '两电荷间距', unit: 'm', min: 0.05, max: 0.5, step: 0.01, value: 0.2 },
+      { key: 'er', symbol: 'εᵣ', name: '相对电容率', unit: '', min: 1, max: 10, step: 0.1, value: 1 }
+    ]
+  },
+  {
+    id: 'pv-electric-force', pointId: 'p-k3', kind: 'netForce', chartKey: 'E',
+    title: '匀强电场中试探电荷的受力', formula: 'Fₓ = E(q₁ + q₂ + q₃)',
+    insight: '正电荷受力沿电场方向，负电荷受力反向；三个试探电荷的合电场力等于各自受力的矢量和。',
+    output: { symbol: 'Fₓ', name: '合电场力', unit: 'N' },
+    variables: [
+      { key: 'E', symbol: 'E', name: '匀强电场强度', unit: 'N/C', min: -500, max: 500, step: 10, value: 200 },
+      { key: 'q1', symbol: 'q₁', name: '试探电荷 1', unit: 'nC', min: -20, max: 20, step: 1, value: 5 },
+      { key: 'q2', symbol: 'q₂', name: '试探电荷 2', unit: 'nC', min: -20, max: 20, step: 1, value: -3 },
+      { key: 'q3', symbol: 'q₃', name: '试探电荷 3', unit: 'nC', min: -20, max: 20, step: 1, value: 8 }
+    ]
+  },
+  {
+    id: 'pv-field-superposition', pointId: 'p-k4', kind: 'fieldSuperposition', chartKey: 'r',
+    title: '两个点电荷的场强矢量叠加', formula: 'E = √(E₁² + E₂² + 2E₁E₂cosθ)',
+    insight: '场强是矢量。两个点电荷在场点产生的场强按平行四边形定则合成，夹角会改变合场强大小。',
+    output: { symbol: 'E', name: '合场强大小', unit: 'N/C' },
+    variables: [
+      { key: 'q1', symbol: 'Q₁', name: '场源电荷 1', unit: 'μC', min: -10, max: 10, step: 0.1, value: 3 },
+      { key: 'q2', symbol: 'Q₂', name: '场源电荷 2', unit: 'μC', min: -10, max: 10, step: 0.1, value: -2 },
+      { key: 'r', symbol: 'r', name: '各电荷到场点距离', unit: 'm', min: 0.1, max: 1, step: 0.02, value: 0.4 },
+      { key: 'theta', symbol: 'θ', name: '两场强矢量夹角', unit: '°', min: 0, max: 180, step: 1, value: 60 }
+    ]
+  },
+  {
+    id: 'pv-line-charge', pointId: 'p-k5', kind: 'lineField', chartKey: 'a',
+    title: '均匀带电细棒的场强积分', formula: 'E = k|λ|L / [εᵣa√(a² + (L/2)²)]',
+    insight: '把细棒分成电荷元后逐段积分；场点位于细棒中垂线上，水平分量抵消，竖直分量相加。',
+    output: { symbol: 'E', name: '中垂线上场强', unit: 'N/C' },
+    variables: [
+      { key: 'lambda', symbol: 'λ', name: '线电荷密度', unit: 'μC/m', min: -10, max: 10, step: 0.1, value: 4 },
+      { key: 'L', symbol: 'L', name: '细棒长度', unit: 'm', min: 0.2, max: 4, step: 0.1, value: 2 },
+      { key: 'a', symbol: 'a', name: '场点到细棒距离', unit: 'm', min: 0.1, max: 2, step: 0.05, value: 0.5 },
+      { key: 'er', symbol: 'εᵣ', name: '相对电容率', unit: '', min: 1, max: 10, step: 0.1, value: 1 }
+    ]
+  },
+  {
+    id: 'pv-electric-flux', pointId: 'p-k6', kind: 'flux', chartKey: 'theta',
+    title: '匀强电场穿过矩形平面的通量', formula: 'Φₑ = E·ab·cosθ',
+    insight: '通量取决于有效投影面积。θ=0° 时穿出的通量最大，θ=90° 时平面与电场平行，通量为零。',
+    output: { symbol: 'Φₑ', name: '电场强度通量', unit: 'N·m²/C' },
+    variables: [
+      { key: 'E', symbol: 'E', name: '电场强度', unit: 'N/C', min: 0, max: 500, step: 10, value: 200 },
+      { key: 'a', symbol: 'a', name: '矩形边长 a', unit: 'm', min: 0.1, max: 2, step: 0.05, value: 1 },
+      { key: 'b', symbol: 'b', name: '矩形边长 b', unit: 'm', min: 0.1, max: 2, step: 0.05, value: 0.8 },
+      { key: 'theta', symbol: 'θ', name: '场强与法线夹角', unit: '°', min: 0, max: 180, step: 1, value: 45 }
+    ]
+  },
+  {
+    id: 'pv-gauss-law', pointId: 'p-k7', kind: 'gauss', chartKey: 'q1',
+    title: '高斯定理：闭合面内电荷与通量', formula: 'Φₑ = (q₁ + q₂ + q₃) / (ε₀εᵣ)',
+    insight: '总通量只由闭合面内电荷的代数和决定；面外电荷可改变局部场强，但不改变闭合面的总通量。',
+    output: { symbol: 'Φₑ', name: '闭合面总通量', unit: 'N·m²/C' },
+    variables: [
+      { key: 'q1', symbol: 'q₁', name: '面内电荷 1', unit: 'nC', min: -20, max: 20, step: 1, value: 8 },
+      { key: 'q2', symbol: 'q₂', name: '面内电荷 2', unit: 'nC', min: -20, max: 20, step: 1, value: -3 },
+      { key: 'q3', symbol: 'q₃', name: '面内电荷 3', unit: 'nC', min: -20, max: 20, step: 1, value: 5 },
+      { key: 'er', symbol: 'εᵣ', name: '介质相对电容率', unit: '', min: 1, max: 10, step: 0.1, value: 1 }
+    ]
+  },
+  {
+    id: 'pv-gauss-shell', pointId: 'p-k8', kind: 'shell', chartKey: 'r',
+    title: '均匀带电球壳内外的场强', formula: 'r<R：E=0；r≥R：E=k|q|/(εᵣr²)',
+    insight: '球壳内部高斯面不包围电荷，因此场强为零；球壳外部等效于全部电荷集中在球心。',
+    output: { symbol: 'E', name: '高斯面上场强', unit: 'N/C' },
+    variables: [
+      { key: 'q', symbol: 'q', name: '球壳总电荷', unit: 'μC', min: -10, max: 10, step: 0.1, value: 4 },
+      { key: 'R', symbol: 'R', name: '球壳半径', unit: 'm', min: 0.1, max: 1, step: 0.02, value: 0.4 },
+      { key: 'r', symbol: 'r', name: '高斯面半径', unit: 'm', min: 0.05, max: 1.5, step: 0.01, value: 0.8 },
+      { key: 'er', symbol: 'εᵣ', name: '相对电容率', unit: '', min: 1, max: 10, step: 0.1, value: 1 }
+    ]
+  },
+  {
+    id: 'pv-field-work', pointId: 'p-k9', kind: 'work', chartKey: 'd',
+    title: '静电场力做功与电势能变化', formula: 'Wₐᵦ = qEd·cosθ，ΔEₚ = −Wₐᵦ',
+    insight: '静电场力做功只由初末位置决定。正功使电势能减少，负功使电势能增加，闭合路径总功为零。',
+    output: { symbol: 'Wₐᵦ', name: '电场力做功', unit: 'J' },
+    variables: [
+      { key: 'q', symbol: 'q', name: '移动电荷', unit: 'μC', min: -10, max: 10, step: 0.1, value: 2 },
+      { key: 'E', symbol: 'E', name: '匀强电场强度', unit: 'N/C', min: 0, max: 500, step: 10, value: 200 },
+      { key: 'd', symbol: 'd', name: '位移大小', unit: 'm', min: 0, max: 2, step: 0.05, value: 0.8 },
+      { key: 'theta', symbol: 'θ', name: '位移与电场夹角', unit: '°', min: 0, max: 180, step: 1, value: 30 }
+    ]
+  },
+  {
+    id: 'pv-potential-difference', pointId: 'p-k10', kind: 'potentialDifference', chartKey: 'd',
+    title: '匀强电场中的电势差', formula: 'Vₐ = Vᵦ + Ed·cosθ',
+    insight: '沿电场线方向电势降低。这里 θ 是从 a 到 b 的位移与电场方向的夹角，Uₐᵦ=Vₐ−Vᵦ。',
+    output: { symbol: 'Vₐ', name: 'a 点电势', unit: 'V' },
+    variables: [
+      { key: 'E', symbol: 'E', name: '匀强电场强度', unit: 'V/m', min: 0, max: 500, step: 10, value: 200 },
+      { key: 'd', symbol: 'd', name: 'a 到 b 的位移', unit: 'm', min: 0, max: 2, step: 0.05, value: 0.5 },
+      { key: 'theta', symbol: 'θ', name: '位移与电场夹角', unit: '°', min: 0, max: 180, step: 1, value: 60 },
+      { key: 'Vb', symbol: 'Vᵦ', name: 'b 点电势', unit: 'V', min: -200, max: 200, step: 5, value: 20 }
+    ]
+  },
+  {
+    id: 'pv-potential-superposition', pointId: 'p-k11', kind: 'potentialSum', chartKey: 'r',
+    title: '两个点电荷的电势标量叠加', formula: 'V = k(q₁ + q₂) / (εᵣr)',
+    insight: '两个场源到场点的距离均为 r。电势是标量，正负电荷的电势直接代数相加，不做矢量分解。',
+    output: { symbol: 'V', name: '场点总电势', unit: 'V' },
+    variables: [
+      { key: 'q1', symbol: 'q₁', name: '点电荷 1', unit: 'nC', min: -20, max: 20, step: 1, value: 8 },
+      { key: 'q2', symbol: 'q₂', name: '点电荷 2', unit: 'nC', min: -20, max: 20, step: 1, value: -3 },
+      { key: 'r', symbol: 'r', name: '各电荷到场点距离', unit: 'm', min: 0.1, max: 2, step: 0.05, value: 0.5 },
+      { key: 'er', symbol: 'εᵣ', name: '相对电容率', unit: '', min: 1, max: 10, step: 0.1, value: 1 }
+    ]
+  },
+  {
+    id: 'pv-potential-gradient', pointId: 'p-k12', kind: 'gradient', chartKey: 'x',
+    title: '电势梯度与电荷的电势能', formula: 'V(x)=V₀+kx，Eₓ=−k，Eₚ=qV(x)',
+    insight: '电势沿 x 方向线性变化，场强指向电势降低最快的方向；电势能还取决于放入该处的电荷。',
+    output: { symbol: 'Eₚ', name: '电荷在 x 处的电势能', unit: 'J' },
+    variables: [
+      { key: 'V0', symbol: 'V₀', name: '原点电势', unit: 'V', min: -100, max: 100, step: 5, value: 50 },
+      { key: 'k', symbol: 'k', name: '电势变化率 dV/dx', unit: 'V/m', min: -100, max: 100, step: 5, value: 40 },
+      { key: 'x', symbol: 'x', name: '场点坐标', unit: 'm', min: -2, max: 2, step: 0.1, value: 0.8 },
+      { key: 'q', symbol: 'q', name: '试探电荷', unit: 'μC', min: -10, max: 10, step: 0.1, value: 2 }
+    ]
+  },
+  {
+    id: 'pv-conductor-field', pointId: 'p-k13', kind: 'conductor', chartKey: 'A',
+    title: '导体表面附近场强与试探电荷受力', formula: 'σ=Q/A，E=|σ|/(ε₀εᵣ)，F=qE',
+    insight: '静电平衡导体内部场强为零，表面附近场强垂直表面；此处用均匀表面近似计算外侧试探电荷受力。',
+    output: { symbol: 'F', name: '外侧试探电荷受力', unit: 'N' },
+    variables: [
+      { key: 'Q', symbol: 'Q', name: '导体表面电荷', unit: 'μC', min: -20, max: 20, step: 0.5, value: 6 },
+      { key: 'A', symbol: 'A', name: '所取表面面积', unit: 'm²', min: 0.1, max: 2, step: 0.05, value: 0.5 },
+      { key: 'er', symbol: 'εᵣ', name: '外部介质相对电容率', unit: '', min: 1, max: 10, step: 0.1, value: 1 },
+      { key: 'q', symbol: 'q', name: '外侧试探电荷', unit: 'nC', min: -20, max: 20, step: 1, value: 4 }
+    ]
+  },
+  {
+    id: 'pv-dielectric-polarization', pointId: 'p-k14', kind: 'dielectric', chartKey: 'er',
+    title: '电介质极化与总电偶极矩', formula: 'P=ε₀(εᵣ−1)E₀/εᵣ，p总=P·S·d',
+    insight: '外加真空参考场 E₀ 使介质内部场强变为 E₀/εᵣ；极化强度与介质体积共同决定总电偶极矩。',
+    output: { symbol: 'p总', name: '介质总电偶极矩', unit: 'C·m' },
+    variables: [
+      { key: 'E0', symbol: 'E₀', name: '真空参考场强', unit: 'V/m', min: 0, max: 500, step: 10, value: 200 },
+      { key: 'er', symbol: 'εᵣ', name: '相对电容率', unit: '', min: 1, max: 10, step: 0.1, value: 3 },
+      { key: 'S', symbol: 'S', name: '介质横截面积', unit: 'm²', min: 0.01, max: 0.2, step: 0.005, value: 0.05 },
+      { key: 'd', symbol: 'd', name: '介质厚度', unit: 'm', min: 0.001, max: 0.02, step: 0.001, value: 0.005 }
+    ]
+  },
+  {
+    id: 'pv-capacitance', pointId: 'p-k15', kind: 'capacitance', chartKey: 'd',
+    title: '平行板电容器的电荷储存', formula: 'C=ε₀εᵣS/d，Q=CU',
+    insight: '增大极板面积或插入电介质会增大电容，增大板间距会减小电容；电压一定时 Q 与 C 成正比。',
+    output: { symbol: 'Q', name: '极板电荷量大小', unit: 'C' },
+    variables: [
+      { key: 'er', symbol: 'εᵣ', name: '相对电容率', unit: '', min: 1, max: 10, step: 0.1, value: 2 },
+      { key: 'S', symbol: 'S', name: '极板有效面积', unit: 'm²', min: 0.005, max: 0.1, step: 0.005, value: 0.02 },
+      { key: 'd', symbol: 'd', name: '极板间距', unit: 'm', min: 0.001, max: 0.02, step: 0.001, value: 0.004 },
+      { key: 'U', symbol: 'U', name: '极板间电压', unit: 'V', min: 0, max: 500, step: 10, value: 100 }
+    ]
+  },
+  {
+    id: 'pv-field-energy', pointId: 'p-k16', kind: 'energy', chartKey: 'U',
+    title: '平行板电容器储存的电场能', formula: 'Wₑ=½CU²，C=ε₀εᵣS/d',
+    insight: '能量储存在极板间的电场中。电容不变时能量与电压平方成正比，能量密度为 wₑ=½εE²。',
+    output: { symbol: 'Wₑ', name: '电场总能量', unit: 'J' },
+    variables: [
+      { key: 'er', symbol: 'εᵣ', name: '相对电容率', unit: '', min: 1, max: 10, step: 0.1, value: 2 },
+      { key: 'S', symbol: 'S', name: '极板有效面积', unit: 'm²', min: 0.005, max: 0.1, step: 0.005, value: 0.02 },
+      { key: 'd', symbol: 'd', name: '极板间距', unit: 'm', min: 0.001, max: 0.02, step: 0.001, value: 0.004 },
+      { key: 'U', symbol: 'U', name: '极板间电压', unit: 'V', min: 0, max: 500, step: 10, value: 100 }
+    ]
+  }
+];
+
+function physicsVizFmt(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return '—';
+  if (Math.abs(n) < 1e-15) return '0';
+  const abs = Math.abs(n);
+  if (abs >= 10000 || abs < 0.01) {
+    const parts = n.toExponential(2).split('e');
+    const exp = String(Number(parts[1])).replace('-', '⁻').replace(/[0-9]/g, d => '⁰¹²³⁴⁵⁶⁷⁸⁹'[Number(d)]);
+    return `${parts[0]}×10${exp}`;
+  }
+  return String(Number(n.toPrecision(4)));
+}
+
+function physicsVizInputFmt(value) {
+  return String(Number(Number(value).toFixed(6)));
+}
+
+window.PHYSICS_VIZ_ENGINE = {
+  charge(v) {
+    const n = v.n1 + v.n2 + v.n3 + v.n4;
+    const value = n * 1.602e-19;
+    return { value, level: Math.min(1, Math.abs(n) / 40), substitution: `Σq = (${physicsVizInputFmt(v.n1)} + ${physicsVizInputFmt(v.n2)} + ${physicsVizInputFmt(v.n3)} + ${physicsVizInputFmt(v.n4)}) × 1.602×10⁻¹⁹ = ${physicsVizFmt(value)} C`, aux: [`净元电荷数 N = ${n}`, value === 0 ? '系统整体电中性' : (value > 0 ? '系统带正电' : '系统带负电')] };
+  },
+  coulomb(v) {
+    const value = 8.98755e9 * Math.abs(v.q1 * v.q2) * 1e-12 / (v.er * v.r * v.r);
+    return { value, substitution: `F = 8.988×10⁹ × |${v.q1}×10⁻⁶ × ${v.q2}×10⁻⁶| / (${v.er} × ${v.r}²) = ${physicsVizFmt(value)} N`, aux: [`电荷符号：${v.q1 * v.q2 > 0 ? '同号相斥' : (v.q1 * v.q2 < 0 ? '异号相吸' : '至少一个电荷为零')}`, `距离平方 r² = ${physicsVizFmt(v.r * v.r)} m²`] };
+  },
+  netForce(v) {
+    const q = (v.q1 + v.q2 + v.q3) * 1e-9;
+    const value = v.E * q;
+    return { value, substitution: `Fₓ = ${v.E} × (${v.q1} + ${v.q2} + ${v.q3})×10⁻⁹ = ${physicsVizFmt(value)} N`, aux: [`净电荷 q = ${physicsVizFmt(q)} C`, value === 0 ? '合力为零' : (value > 0 ? '合力沿 x 正方向' : '合力沿 x 负方向')] };
+  },
+  fieldSuperposition(v) {
+    const e1 = 8.98755e9 * v.q1 * 1e-6 / (v.r * v.r);
+    const e2 = 8.98755e9 * v.q2 * 1e-6 / (v.r * v.r);
+    const rad = v.theta * Math.PI / 180;
+    const value = Math.sqrt(Math.max(0, e1 * e1 + e2 * e2 + 2 * e1 * e2 * Math.cos(rad)));
+    return { value, substitution: `E = √((${physicsVizFmt(e1)})² + (${physicsVizFmt(e2)})² + 2×(${physicsVizFmt(e1)})×(${physicsVizFmt(e2)})×cos${v.theta}°) = ${physicsVizFmt(value)} N/C`, aux: [`E₁ = ${physicsVizFmt(e1)} N/C`, `E₂ = ${physicsVizFmt(e2)} N/C`] };
+  },
+  lineField(v) {
+    const value = 8.98755e9 * Math.abs(v.lambda) * 1e-6 * v.L / (v.er * v.a * Math.sqrt(v.a * v.a + (v.L / 2) ** 2));
+    return { value, substitution: `E = 8.988×10⁹×|${v.lambda}|×10⁻⁶×${v.L} / (${v.er}×${v.a}×√(${v.a}²+${physicsVizFmt((v.L / 2) ** 2)})) = ${physicsVizFmt(value)} N/C`, aux: [`半棒长 L/2 = ${physicsVizFmt(v.L / 2)} m`, v.lambda >= 0 ? '场强方向背离细棒' : '场强方向指向细棒'] };
+  },
+  flux(v) {
+    const value = v.E * v.a * v.b * Math.cos(v.theta * Math.PI / 180);
+    return { value, substitution: `Φₑ = ${v.E}×${v.a}×${v.b}×cos${v.theta}° = ${physicsVizFmt(value)} N·m²/C`, aux: [`平面面积 S = ${physicsVizFmt(v.a * v.b)} m²`, `投影面积 S⊥ = ${physicsVizFmt(v.a * v.b * Math.cos(v.theta * Math.PI / 180))} m²`] };
+  },
+  gauss(v) {
+    const q = (v.q1 + v.q2 + v.q3) * 1e-9;
+    const value = q / (8.854e-12 * v.er);
+    return { value, substitution: `Φₑ = (${v.q1}+${v.q2}+${v.q3})×10⁻⁹ / (8.854×10⁻¹²×${v.er}) = ${physicsVizFmt(value)} N·m²/C`, aux: [`面内净电荷 q = ${physicsVizFmt(q)} C`, '闭合面外电荷不计入右端'] };
+  },
+  shell(v) {
+    const inside = v.r < v.R;
+    const value = inside ? 0 : 8.98755e9 * Math.abs(v.q) * 1e-6 / (v.er * v.r * v.r);
+    return { value, substitution: inside ? `r=${v.r} m < R=${v.R} m，面内净电荷为 0，因此 E = 0` : `E = 8.988×10⁹×|${v.q}|×10⁻⁶/(${v.er}×${v.r}²) = ${physicsVizFmt(value)} N/C`, aux: [inside ? '场点位于球壳内部' : '场点位于球壳上或外部', `球壳电荷面密度 σ = ${physicsVizFmt(v.q * 1e-6 / (4 * Math.PI * v.R * v.R))} C/m²`] };
+  },
+  work(v) {
+    const value = v.q * 1e-6 * v.E * v.d * Math.cos(v.theta * Math.PI / 180);
+    return { value, substitution: `Wₐᵦ = ${v.q}×10⁻⁶×${v.E}×${v.d}×cos${v.theta}° = ${physicsVizFmt(value)} J`, aux: [`电势能变化 ΔEₚ = ${physicsVizFmt(-value)} J`, value > 0 ? '电场力做正功' : (value < 0 ? '电场力做负功' : '电场力不做功')] };
+  },
+  potentialDifference(v) {
+    const U = v.E * v.d * Math.cos(v.theta * Math.PI / 180);
+    const value = v.Vb + U;
+    return { value, substitution: `Vₐ = ${v.Vb} + ${v.E}×${v.d}×cos${v.theta}° = ${physicsVizFmt(value)} V`, aux: [`Uₐᵦ = Vₐ−Vᵦ = ${physicsVizFmt(U)} V`, U > 0 ? 'a 点电势较高' : (U < 0 ? 'b 点电势较高' : 'a、b 两点等势')] };
+  },
+  potentialSum(v) {
+    const value = 8.98755e9 * (v.q1 + v.q2) * 1e-9 / (v.er * v.r);
+    return { value, substitution: `V = 8.988×10⁹×(${v.q1}+${v.q2})×10⁻⁹/(${v.er}×${v.r}) = ${physicsVizFmt(value)} V`, aux: [`V₁ = ${physicsVizFmt(8.98755e9 * v.q1 * 1e-9 / (v.er * v.r))} V`, `V₂ = ${physicsVizFmt(8.98755e9 * v.q2 * 1e-9 / (v.er * v.r))} V`] };
+  },
+  gradient(v) {
+    const potential = v.V0 + v.k * v.x;
+    const value = v.q * 1e-6 * potential;
+    return { value, substitution: `Eₚ = ${v.q}×10⁻⁶×(${v.V0}+${v.k}×${v.x}) = ${physicsVizFmt(value)} J`, aux: [`V(x) = ${physicsVizFmt(potential)} V`, `Eₓ = −dV/dx = ${physicsVizFmt(-v.k)} V/m`] };
+  },
+  conductor(v) {
+    const sigma = v.Q * 1e-6 / v.A;
+    const field = Math.abs(sigma) / (8.854e-12 * v.er);
+    const value = v.q * 1e-9 * field;
+    return { value, substitution: `F = ${v.q}×10⁻⁹×|${v.Q}×10⁻⁶/${v.A}|/(8.854×10⁻¹²×${v.er}) = ${physicsVizFmt(value)} N`, aux: [`面电荷密度 σ = ${physicsVizFmt(sigma)} C/m²`, `表面附近 E = ${physicsVizFmt(field)} N/C，导体内部 E=0`] };
+  },
+  dielectric(v) {
+    const field = v.E0 / v.er;
+    const polarization = 8.854e-12 * (v.er - 1) * field;
+    const value = polarization * v.S * v.d;
+    return { value, substitution: `p总 = 8.854×10⁻¹²×(${v.er}−1)×(${v.E0}/${v.er})×${v.S}×${v.d} = ${physicsVizFmt(value)} C·m`, aux: [`介质内 E = ${physicsVizFmt(field)} V/m`, `极化强度 P = ${physicsVizFmt(polarization)} C/m²，D = ${physicsVizFmt(8.854e-12 * v.E0)} C/m²`] };
+  },
+  capacitance(v) {
+    const C = 8.854e-12 * v.er * v.S / v.d;
+    const value = C * v.U;
+    return { value, substitution: `Q = (8.854×10⁻¹²×${v.er}×${v.S}/${v.d})×${v.U} = ${physicsVizFmt(value)} C`, aux: [`电容 C = ${physicsVizFmt(C)} F`, `板间场强 E = ${physicsVizFmt(v.U / v.d)} V/m`] };
+  },
+  energy(v) {
+    const C = 8.854e-12 * v.er * v.S / v.d;
+    const value = 0.5 * C * v.U * v.U;
+    const density = 0.5 * 8.854e-12 * v.er * (v.U / v.d) ** 2;
+    return { value, substitution: `Wₑ = ½×(8.854×10⁻¹²×${v.er}×${v.S}/${v.d})×${v.U}² = ${physicsVizFmt(value)} J`, aux: [`电容 C = ${physicsVizFmt(C)} F`, `能量密度 wₑ = ${physicsVizFmt(density)} J/m³`] };
+  }
+};
+
 </script>
 <script>
 /* ===== js/data.js ===== */
@@ -6385,7 +6888,7 @@ window.SUBJECTS.physics = {
 const STORAGE_KEY = 'zhike-ai-demo:v13';
 /* 课程内容（教材/知识点/题目）的版本号：更新 SUBJECTS 数据后递增此值，
    loadDb 会检测到变化并自动刷新本地缓存的课程内容，同时保留学生答题进度与错题。 */
-const SEED_VERSION = '2026-11-29-exam-flow';
+const SEED_VERSION = '2026-11-29-physics-visualizations';
 const SUBJECT_ORDER = ['math', 'physics'];
 const SUBJECTS = window.SUBJECTS;
 
@@ -6448,6 +6951,8 @@ function useCourse(target, courseId) {
   target.textbook = course.textbook;
   target.distributed = course.distributed;
   target.deckReleases = course.deckReleases;
+  target.visualizations = course.visualizations;
+  target.visualizationReleases = course.visualizationReleases;
 }
 
 /** 生成课件发放演示数据：历史已发放、今日已发放、明日未发放各一条，日期相对当前动态计算 */
@@ -6679,7 +7184,9 @@ function buildSeed() {  const seed = {
         distributedAt: '11-28 17:10',
         dueAt: Date.now() + 2 * 24 * 3600 * 1000
       }],
-      deckReleases: buildDeckReleases(id)
+      deckReleases: buildDeckReleases(id),
+      visualizations: clone(id === 'physics' ? (window.PHYSICS_VISUALIZATIONS || []) : []),
+      visualizationReleases: []
     };
     /* 课后作业默认 3 天后截止；课堂问答默认限时 10 分钟 */
     seed.courses[id].assignments.forEach(a => {
@@ -7523,6 +8030,8 @@ const ui = {
   editQuestionId: null,
   mmCollapsed: {},
   mmScope: 'all',
+  mmRangeFrom: null,
+  mmRangeTo: null,
   mmEdit: false,
   mmScale: 1,
   editingNode: null,
@@ -7582,7 +8091,12 @@ const ui = {
   /* 课件发放记录弹窗：新建 {} ，编辑 { id } */
   deckReleaseDraft: null,
   /* 考试组卷面板：null=关闭；打开时 { questionIds, pendingOcr, title, openAt, closeAt, duration, pointFilter, generating, ocrBusy } */
-  examBuilder: null
+  examBuilder: null,
+  /* 大学物理定一动三可视化：目录筛选、当前预览与各模型参数（仅内存） */
+  vizSectionFilter: 'all',
+  vizActiveId: null,
+  vizValues: {},
+  vizFixed: {}
 };
 
 function loadDb() {
@@ -7598,7 +8112,7 @@ function loadDb() {
         if (!parsed.quizDrafts || typeof parsed.quizDrafts !== 'object') parsed.quizDrafts = {};
         if (!parsed.selfCheck || typeof parsed.selfCheck !== 'object') parsed.selfCheck = {};
         /* 学生端不再出现「课后习题」字样，旧数据统一改为中性名称 */
-        Object.values(parsed.courses).forEach(data => {
+        Object.entries(parsed.courses).forEach(([courseId, data]) => {
           (data.distributed || []).forEach(d => {
             if (typeof d.title === 'string' && d.title.indexOf('课后习题') === 0) {
               d.title = d.title.replace(/^课后习题\s*·\s*/, '');
@@ -7607,6 +8121,8 @@ function loadDb() {
           /* 兼容旧数据：缺少真题库或限时字段时补默认值 */
           if (!Array.isArray(data.examQuestions)) data.examQuestions = [];
           if (!Array.isArray(data.deckReleases)) data.deckReleases = [];
+          if (!Array.isArray(data.visualizations) || (courseId === 'physics' && !data.visualizations.length)) data.visualizations = clone(courseId === 'physics' ? (window.PHYSICS_VISUALIZATIONS || []) : []);
+          if (!Array.isArray(data.visualizationReleases)) data.visualizationReleases = [];
           data.deckReleases.forEach(r => {
             if (!r.lessonDate) r.lessonDate = lessonDateFromTs(r.scheduledAt || r.createdAt || Date.now());
             if (!r.kind) r.kind = 'static';
@@ -7626,12 +8142,15 @@ function loadDb() {
            API Key 存在独立的 localStorage 键，不受影响。 */
         if (parsed.seedVersion !== SEED_VERSION) {
           const uploadedReleases = {};
+          const visualReleases = {};
           Object.entries(parsed.courses).forEach(([courseId, data]) => {
             uploadedReleases[courseId] = (data.deckReleases || []).filter(r => r.kind === 'pptx' && r.deckKey);
+            visualReleases[courseId] = data.visualizationReleases || [];
           });
           const fresh = buildSeed();
           Object.entries(fresh.courses).forEach(([courseId, data]) => {
             data.deckReleases = [...(uploadedReleases[courseId] || []), ...(data.deckReleases || [])];
+            data.visualizationReleases = (visualReleases[courseId] || []).filter(r => (data.visualizations || []).some(v => v.id === r.modelId));
           });
           parsed.courses = fresh.courses;
           parsed.seedVersion = SEED_VERSION;
@@ -7666,6 +8185,8 @@ function resetDb() {
   ui.editQuestionId = null;
   ui.mmCollapsed = {};
   ui.mmScope = 'all';
+  ui.mmRangeFrom = null;
+  ui.mmRangeTo = null;
   ui.activeQuestionId = 'q1';
   ui.qaTab = 'summary';
   ui.practiceTab = 'quiz';
@@ -7700,6 +8221,10 @@ function resetDb() {
   ui.publishDraft = null;
   ui.exDueAt = null;
   ui.deckReleaseDraft = null;
+  ui.vizSectionFilter = 'all';
+  ui.vizActiveId = null;
+  ui.vizValues = {};
+  ui.vizFixed = {};
   ui.exRecommendReason = '';
   ui.practiceItem = null;
   ui.learnTab = 'map';
@@ -8635,19 +9160,48 @@ function showLoginError(message) {
 
 /* ---------------- 思维导图订正 ---------------- */
 
+/** 归一化导图章节范围：返回 { ids, i, j, from, to }，自动校正起止顺序并回写 ui */
+function resolveMindmapRange() {
+  const ids = (db.mindMap || []).map(ch => ch.id);
+  let from = ui.mmRangeFrom && ids.includes(ui.mmRangeFrom) ? ui.mmRangeFrom : ids[0];
+  let to = ui.mmRangeTo && ids.includes(ui.mmRangeTo) ? ui.mmRangeTo : ids[ids.length - 1];
+  let i = ids.indexOf(from);
+  let j = ids.indexOf(to);
+  if (i > j) {
+    [from, to] = [to, from];
+    [i, j] = [j, i];
+  }
+  ui.mmRangeFrom = from;
+  ui.mmRangeTo = to;
+  return { ids, i, j, from, to };
+}
+
 function setMindmapScope(scope) {
   const next = scope || 'all';
-  ui.mmScope = next;
   ui.mmCollapsed = ui.mmCollapsed || {};
-  if (next.startsWith('ch:')) ui.mmCollapsed[next.slice(3)] = false;
-  if (next.startsWith('sec:')) {
-    const sectionId = next.slice(4);
-    const chapter = (db.mindMap || []).find(ch =>
-      (ch.sections || []).some(sec => sec.id === sectionId));
-    if (chapter) ui.mmCollapsed[chapter.id] = false;
-    ui.mmCollapsed[sectionId] = false;
+  if (next === 'range') {
+    const { ids, i, j } = resolveMindmapRange();
+    ui.mmScope = `range:${ids[i]}:${ids[j]}`;
+    for (let k = i; k <= j; k++) ui.mmCollapsed[ids[k]] = false;
+  } else {
+    ui.mmScope = next;
+    if (next.startsWith('ch:')) ui.mmCollapsed[next.slice(3)] = false;
+    if (next.startsWith('sec:')) {
+      const sectionId = next.slice(4);
+      const chapter = (db.mindMap || []).find(ch =>
+        (ch.sections || []).some(sec => sec.id === sectionId));
+      if (chapter) ui.mmCollapsed[chapter.id] = false;
+      ui.mmCollapsed[sectionId] = false;
+    }
   }
   render();
+}
+
+/** 调整章节范围的起始章或结束章 */
+function setMindmapRange(side, chapterId) {
+  if (side === 'from') ui.mmRangeFrom = chapterId;
+  else if (side === 'to') ui.mmRangeTo = chapterId;
+  setMindmapScope('range');
 }
 
 function saveMindmapNode() {
@@ -8757,6 +9311,8 @@ function loginAs(role, teacherId) {
   ui.sectionId = db.mindMap[0]?.sections[0]?.id || null;
   ui.mmCollapsed = {};
   ui.mmScope = 'all';
+  ui.mmRangeFrom = null;
+  ui.mmRangeTo = null;
   ui.mmEdit = false;
   ui.editingNode = null;
   saveDb();
@@ -8931,6 +9487,8 @@ function createCourse() {
   ui.sectionId = db.mindMap[0]?.sections[0]?.id || null;
   ui.mmCollapsed = {};
   ui.mmScope = 'all';
+  ui.mmRangeFrom = null;
+  ui.mmRangeTo = null;
   ui.mmEdit = false;
   ui.editingNode = null;
   ui.drawerPointId = null;
@@ -8958,6 +9516,8 @@ function switchCourse(id) {
   ui.sectionId = db.mindMap[0]?.sections[0]?.id || null;
   ui.mmCollapsed = {};
   ui.mmScope = 'all';
+  ui.mmRangeFrom = null;
+  ui.mmRangeTo = null;
   ui.mmEdit = false;
   ui.editingNode = null;
   ui.drawerPointId = null;
@@ -8968,6 +9528,8 @@ function switchCourse(id) {
   ui.activeAiQuestionId = null;
   ui.reviewPointId = null;
   ui.exTargets = null;
+  ui.vizActiveId = null;
+  ui.vizSectionFilter = 'all';
   saveDb();
   render();
   toast(`已切换到「${db.course.name}」`);
@@ -9000,6 +9562,8 @@ function switchStudentCourse(courseId, silent) {
   ui.sectionId = db.mindMap[0]?.sections[0]?.id || null;
   ui.mmCollapsed = {};
   ui.mmScope = 'all';
+  ui.mmRangeFrom = null;
+  ui.mmRangeTo = null;
   ui.mmEdit = false;
   ui.mmScale = 1;
   ui.editingNode = null;
@@ -9020,6 +9584,8 @@ function switchStudentCourse(courseId, silent) {
   ui.selfCheckFilter = 'all';
   ui.selfCheckScope = 'all';
   ui.selfCheckCollapsed = {};
+  ui.vizActiveId = null;
+  if (courseId !== 'physics' && ui.learnTab === 'visual') ui.learnTab = 'map';
   saveDb();
   render();
   if (!silent) toast(`已切换到「${db.course.name}」`);
@@ -9028,8 +9594,84 @@ function switchStudentCourse(courseId, silent) {
 /* ---------------- 学生课件 PPT ---------------- */
 
 function switchLearnTab(tab) {
-  ui.learnTab = tab === 'ppt' ? 'ppt' : (tab === 'check' ? 'check' : 'map');
+  ui.learnTab = tab === 'visual' && db.courseId === 'physics'
+    ? 'visual'
+    : (tab === 'ppt' ? 'ppt' : (tab === 'check' ? 'check' : 'map'));
   render();
+}
+
+/* ---------------- 大学物理 · 定一动三可视化发放 ---------------- */
+
+function currentVisualizationReleases() {
+  if (!Array.isArray(db.visualizationReleases)) db.visualizationReleases = [];
+  return db.visualizationReleases;
+}
+
+function openPhysicsVisualization(id) {
+  if (db.courseId !== 'physics') return;
+  const model = physicsVizModel(id);
+  if (!model) return;
+  const released = currentVisualizationReleases().some(r => r.modelId === id);
+  if (db.session.role === 'student' && !released) { toast('老师还没有发放这个可视化'); return; }
+  if (db.session.role !== 'student' && db.session.role !== 'teacher') return;
+  physicsVizState(model);
+  ui.drawerPointId = null;
+  ui.vizActiveId = id;
+  render();
+}
+
+function closePhysicsVisualization() {
+  ui.vizActiveId = null;
+  render();
+}
+
+function resetPhysicsVisualization(id) {
+  const model = physicsVizModel(id);
+  if (!model) return;
+  ui.vizValues[id] = physicsVizDefaults(model);
+  ui.vizFixed[id] = model.variables[model.variables.length - 1].key;
+  render();
+}
+
+function setPhysicsVisualizationFixed(id, key) {
+  const model = physicsVizModel(id);
+  if (!model || !model.variables.some(v => v.key === key)) return;
+  physicsVizState(model);
+  ui.vizFixed[id] = key;
+  render();
+}
+
+function releasePhysicsVisualization(id) {
+  if (db.session.role !== 'teacher' || db.courseId !== 'physics') return;
+  const model = physicsVizModel(id);
+  if (!model) return;
+  const list = currentVisualizationReleases();
+  if (list.some(r => r.modelId === id)) { toast('这个可视化已经发放'); return; }
+  list.unshift({
+    id: `${db.courseId}-viz-${Date.now()}`,
+    courseId: db.courseId,
+    modelId: id,
+    pointId: model.pointId,
+    releasedAt: Date.now(),
+    teacherId: currentTeacher().id,
+    teacherName: currentTeacher().name
+  });
+  saveDb();
+  render();
+  toast(`已发放「${model.title}」，学生端现在可见`, 2800);
+}
+
+function withdrawPhysicsVisualization(id) {
+  if (db.session.role !== 'teacher' || db.courseId !== 'physics') return;
+  const list = currentVisualizationReleases();
+  const index = list.findIndex(r => r.modelId === id);
+  if (index < 0) return;
+  const model = physicsVizModel(id);
+  list.splice(index, 1);
+  if (ui.vizActiveId === id) ui.vizActiveId = null;
+  saveDb();
+  render();
+  toast(`已撤回「${model?.title || '可视化'}」，学生端已隐藏`);
 }
 
 /** 思维导图学习概览：回到导图、练习或自我检测 */
@@ -10031,6 +10673,22 @@ function examBuilderPublish() {
   toast(`已发布考试（${ids.length} 题）`);
 }
 
+/** 暂存现场新建题表单，切换题型或刷新列表时保留录入内容 */
+function savePublishBuilderInputs() {
+  const draft = ui.publishDraft;
+  const form = document.getElementById('publish-cq-form');
+  if (!draft || !form) return;
+  const values = draft.builderValues || {};
+  form.querySelectorAll('[name]').forEach(el => {
+    if (el.type === 'radio') {
+      if (el.checked) values[el.name] = el.value;
+    } else {
+      values[el.name] = el.value;
+    }
+  });
+  draft.builderValues = values;
+}
+
 /** 现场新建题目：读取发布弹窗表单，校验后加入待发布列表 */
 function addPublishCustomQuestion() {
   const draft = ui.publishDraft;
@@ -10053,14 +10711,14 @@ function addPublishCustomQuestion() {
   if (type === 'single') {
     const options = [0, 1, 2, 3].map(i => read(`cq-option-${i}`));
     if (options.some(opt => !opt)) { toast('选择题需要填写 4 个选项'); return; }
-    const ansEl = form.querySelector('[name="cq-answer"]:checked');
+    const ansEl = form.querySelector('[name="cq-answer-single"]:checked');
     if (!ansEl) { toast('请勾选正确选项'); return; }
     q.options = options;
     q.answer = Number(ansEl.value);
     q.reference = '';
     q.keywords = [];
   } else if (type === 'judge') {
-    const ansEl = form.querySelector('[name="cq-answer"]:checked');
+    const ansEl = form.querySelector('[name="cq-answer-judge"]:checked');
     if (!ansEl) { toast('请选择正确答案'); return; }
     q.options = JUDGE_OPTIONS.slice();
     q.answer = Number(ansEl.value);
@@ -10082,6 +10740,7 @@ function addPublishCustomQuestion() {
 
   if (!Array.isArray(draft.customQuestions)) draft.customQuestions = [];
   draft.customQuestions.push(q);
+  draft.builderValues = {};
   render();
   toast('已加入本次发布');
 }
@@ -10091,6 +10750,7 @@ function removePublishCustomQuestion(index) {
   if (!draft || !Array.isArray(draft.customQuestions)) return;
   const i = Number(index);
   if (!Number.isInteger(i) || i < 0 || i >= draft.customQuestions.length) return;
+  savePublishBuilderInputs();
   draft.customQuestions.splice(i, 1);
   render();
 }
@@ -12461,6 +13121,7 @@ function shellView(pageKey, content) {
     ${previewImageModal()}
     ${courseModal()}
     ${drawerPoint()}
+    ${physicsVisualizationModal()}
     ${questionModal()}
     ${publishModal()}
     ${examBuilderModal()}
@@ -12603,6 +13264,15 @@ function mindmapView() {
       break;
     }
     if (!found) scope = 'all';
+  } else if (scope.startsWith('range:')) {
+    const rangeIds = scope.split(':');
+    const ids = db.mindMap.map(ch => ch.id);
+    let i = ids.indexOf(rangeIds[1]);
+    let j = ids.indexOf(rangeIds[2]);
+    if (i === -1) i = 0;
+    if (j === -1) j = ids.length - 1;
+    if (i > j) [i, j] = [j, i];
+    visibleMindMap = db.mindMap.slice(i, j + 1);
   } else scope = 'all';
   if (scope === 'all') visibleMindMap = db.mindMap;
   const checkMap = db.session.role === 'student' ? selfCheckOf(db.courseId) : {};
@@ -12717,14 +13387,38 @@ function mindmapView() {
       ${(ch.sections || []).map(sec => `<option value="sec:${esc(sec.id)}" ${scope === `sec:${sec.id}` ? 'selected' : ''}>${esc(sec.title)}</option>`).join('')}
     </optgroup>`).join('');
 
+  const isRange = scope.startsWith('range:');
+  const rangeFromId = isRange ? scope.split(':')[1] : (ui.mmRangeFrom || db.mindMap[0]?.id);
+  const rangeToId = isRange ? scope.split(':')[2] : (ui.mmRangeTo || db.mindMap[db.mindMap.length - 1]?.id);
+  const chapterRangeOptions = selected => db.mindMap.map(ch =>
+    `<option value="${esc(ch.id)}" ${ch.id === selected ? 'selected' : ''}>${esc(ch.title)}</option>`).join('');
+  const rangeSecCount = visibleMindMap.reduce((n, ch) => n + (ch.sections || []).length, 0);
+  const rangePointCount = visibleMindMap.reduce((n, ch) =>
+    n + (ch.sections || []).reduce((m, sec) => m + sec.points.length, 0), 0);
+  const rangeFromTitle = db.mindMap.find(ch => ch.id === rangeFromId)?.title || '';
+  const rangeToTitle = db.mindMap.find(ch => ch.id === rangeToId)?.title || '';
+  const scopeHint = isRange
+    ? `当前范围：<b>${esc(rangeFromTitle)}</b> 至 <b>${esc(rangeToTitle)}</b>，共 ${visibleMindMap.length} 章 · ${rangeSecCount} 小节 · ${rangePointCount} 个知识点；起止顺序可自动校正。`
+    : '点击章节展开小节，点击小节展开知识点；再次点击即可收起。';
+
   return `
   <div class="sc-scopebar mm-scopebar">
     <label class="sc-scope-label" for="mindmap-scope">导图范围</label>
-    <select id="mindmap-scope" class="sc-scope-select">
+    <select id="mindmap-scope" class="sc-scope-select mm-scope-mode">
       <option value="all" ${scope === 'all' ? 'selected' : ''}>整本书（全部章节）</option>
+      <option value="range" ${isRange ? 'selected' : ''}>章节范围（自选起止章）</option>
       ${scopeOptions}
     </select>
-    <div class="sc-scope-hint">点击章节展开小节，点击小节展开知识点；再次点击即可收起。</div>
+    ${isRange ? `<div class="mm-range-row">
+      <select id="mindmap-range-from" class="sc-scope-select" data-side="from" aria-label="起始章">
+        ${chapterRangeOptions(rangeFromId)}
+      </select>
+      <span class="mm-range-sep">至</span>
+      <select id="mindmap-range-to" class="sc-scope-select" data-side="to" aria-label="结束章">
+        ${chapterRangeOptions(rangeToId)}
+      </select>
+    </div>` : ''}
+    <div class="sc-scope-hint">${scopeHint}</div>
   </div>
   <div class="mindmap-toolbar">
     <span class="badge brand">章节</span>
@@ -12860,6 +13554,272 @@ function mindmapModal() {
   </div>`;
 }
 
+/* ---------------- 大学物理 · 定一动三公式可视化 ---------------- */
+
+function physicsVizModel(id) {
+  return (db.visualizations || []).find(v => v.id === id) || null;
+}
+
+function physicsVizDefaults(model) {
+  const values = {};
+  (model?.variables || []).forEach(v => { values[v.key] = v.value; });
+  return values;
+}
+
+function physicsVizState(model) {
+  if (!ui.vizValues) ui.vizValues = {};
+  if (!ui.vizFixed) ui.vizFixed = {};
+  if (!ui.vizValues[model.id]) ui.vizValues[model.id] = physicsVizDefaults(model);
+  const values = { ...physicsVizDefaults(model), ...ui.vizValues[model.id] };
+  ui.vizValues[model.id] = values;
+  const validFixed = model.variables.some(v => v.key === ui.vizFixed[model.id]);
+  if (!validFixed) ui.vizFixed[model.id] = model.variables[model.variables.length - 1].key;
+  return { values, fixed: ui.vizFixed[model.id] };
+}
+
+function physicsVizCalculate(model, values) {
+  const engine = window.PHYSICS_VIZ_ENGINE && window.PHYSICS_VIZ_ENGINE[model.kind];
+  if (!engine) return { value: NaN, substitution: '暂无可用的计算模型', aux: [] };
+  return engine({ ...physicsVizDefaults(model), ...values });
+}
+
+function physicsVizSceneSvg(model, values, result) {
+  const blue = '#315efb', red = '#e34d59', green = '#12977b', gray = '#64748b', orange = '#e58a23';
+  const escText = value => esc(value);
+  const charge = (x, y, r, label, name, value) => {
+    const color = value > 0 ? red : (value < 0 ? blue : gray);
+    return `<circle cx="${x}" cy="${y}" r="${r}" fill="${color}" fill-opacity=".14" stroke="${color}" stroke-width="2"/>
+      <text x="${x}" y="${y + 4}" text-anchor="middle" class="pv-svg-charge" fill="${color}">${escText(label)}</text>
+      <text x="${x}" y="${y + r + 18}" text-anchor="middle" class="pv-svg-label">${escText(name || '')}</text>`;
+  };
+  const arrow = (x1, y1, x2, y2, color = blue, width = 2.5) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="${width}" marker-end="url(#pv-arrow-${color === red ? 'red' : color === green ? 'green' : color === orange ? 'orange' : color === gray ? 'gray' : 'blue'})"/>`;
+  const text = (x, y, value, cls = '') => `<text x="${x}" y="${y}" class="pv-svg-label ${cls}" text-anchor="middle">${escText(value)}</text>`;
+  const defaults = physicsVizDefaults(model);
+  const base = physicsVizCalculate(model, defaults).value;
+  const ratio = base ? Math.abs(result.value / base) : (result.value ? 1 : 0);
+  const level = result.value === 0 ? 0 : Math.max(.22, Math.min(1, Math.sqrt(ratio)));
+  const len = 30 + 70 * level;
+  let body = '';
+
+  if (model.kind === 'charge') {
+    body = [v => v.n1, v => v.n2, v => v.n3, v => v.n4].map((get, i) => {
+      const n = get(values);
+      return charge(90 + i * 125, 115, 25 + Math.min(14, Math.abs(n) * .7), n > 0 ? '+' : (n < 0 ? '−' : '0'), `n${i + 1}=${n}`, n);
+    }).join('') + text(280, 220, `孤立系统总电荷 Σq = ${physicsVizFmt(result.value)} C`, 'pv-svg-emphasis');
+  } else if (model.kind === 'coulomb') {
+    const half = 65 + (values.r - .05) / .45 * 105;
+    const x1 = 280 - half, x2 = 280 + half;
+    const repel = values.q1 * values.q2 > 0;
+    body = arrow(x1 + 25, 125, x2 - 25, 125, gray, 1.5)
+      + charge(x1, 125, 30, values.q1 > 0 ? '+' : '−', `q₁=${values.q1} μC`, values.q1)
+      + charge(x2, 125, 30, values.q2 > 0 ? '+' : '−', `q₂=${values.q2} μC`, values.q2)
+      + (level ? arrow(x1, 78, x1 + (repel ? -len : len), 78, red) + arrow(x2, 78, x2 + (repel ? len : -len), 78, red) : '')
+      + text(280, 220, `r=${values.r} m · ${repel ? '相互排斥' : (values.q1 * values.q2 < 0 ? '相互吸引' : '作用力为零')}`, 'pv-svg-emphasis');
+  } else if (model.kind === 'netForce') {
+    const dir = values.E >= 0 ? 1 : -1;
+    body = [65, 115, 165, 215].map(y => arrow(dir > 0 ? 35 : 525, y, dir > 0 ? 525 : 35, y, green, 1.3)).join('')
+      + [values.q1, values.q2, values.q3].map((q, i) => charge(180 + i * 100, 130, 25, q > 0 ? '+' : (q < 0 ? '−' : '0'), `q${i + 1}=${q} nC`, q)).join('')
+      + (level ? arrow(280, 225, 280 + Math.sign(result.value) * len, 225, red, 3) : '')
+      + text(280, 35, `匀强电场 E=${values.E} N/C`, 'pv-svg-emphasis');
+  } else if (model.kind === 'fieldSuperposition') {
+    const rad = values.theta * Math.PI / 180;
+    const e1 = values.q1 / (values.r * values.r), e2 = values.q2 / (values.r * values.r);
+    const a1 = -rad / 2 + (e1 < 0 ? Math.PI : 0), a2 = rad / 2 + (e2 < 0 ? Math.PI : 0);
+    body = charge(95, 65, 28, values.q1 > 0 ? '+' : '−', 'Q₁', values.q1)
+      + charge(95, 195, 28, values.q2 > 0 ? '+' : '−', 'Q₂', values.q2)
+      + `<circle cx="410" cy="130" r="7" fill="#172033"/>` + text(410, 155, '场点 P')
+      + arrow(410, 130, 410 + Math.cos(a1) * len, 130 + Math.sin(a1) * len, red)
+      + arrow(410, 130, 410 + Math.cos(a2) * len, 130 + Math.sin(a2) * len, blue)
+      + text(280, 235, `E₁ 与 E₂ 夹角 θ=${values.theta}° · 矢量合成`, 'pv-svg-emphasis');
+  } else if (model.kind === 'lineField') {
+    const half = 55 + values.L / 4 * 120;
+    const py = 65 + (values.a - .1) / 1.9 * 120;
+    body = `<line x1="${280 - half}" y1="205" x2="${280 + half}" y2="205" stroke="${orange}" stroke-width="10" stroke-linecap="round"/>`
+      + text(280, 232, `均匀带电细棒 L=${values.L} m，λ=${values.lambda} μC/m`)
+      + `<circle cx="280" cy="${py}" r="7" fill="#172033"/>` + text(330, py + 5, `P，a=${values.a} m`)
+      + arrow(280, py, 280, py + (values.lambda >= 0 ? -len : len), values.lambda >= 0 ? red : blue)
+      + arrow(280, 195, 280, py + 8, gray, 1.3) + text(280, 35, '各电荷元在中垂线上的场强矢量积分', 'pv-svg-emphasis');
+  } else if (model.kind === 'flux') {
+    const c = Math.cos(values.theta * Math.PI / 180), s = Math.sin(values.theta * Math.PI / 180);
+    body = [130, 230, 330, 430].map(x => arrow(x, 30, x, 220, green, 1.5)).join('')
+      + `<polygon points="190,180 370,${180 - 65 * c} 400,${115 - 65 * c} 220,115" fill="#315efb" fill-opacity=".16" stroke="${blue}" stroke-width="3"/>`
+      + arrow(290, 145, 290 + 80 * s, 145 - 80 * c, red) + text(390, 105, `法线 θ=${values.theta}°`)
+      + text(280, 240, `矩形面积 ab=${physicsVizFmt(values.a * values.b)} m² · 有效投影决定通量`, 'pv-svg-emphasis');
+  } else if (model.kind === 'gauss') {
+    body = `<circle cx="280" cy="130" r="105" fill="#315efb" fill-opacity=".05" stroke="${blue}" stroke-width="3" stroke-dasharray="8 6"/>`
+      + charge(225, 105, 25, values.q1 > 0 ? '+' : '−', `q₁=${values.q1} nC`, values.q1)
+      + charge(330, 90, 25, values.q2 > 0 ? '+' : '−', `q₂=${values.q2} nC`, values.q2)
+      + charge(290, 175, 25, values.q3 > 0 ? '+' : '−', `q₃=${values.q3} nC`, values.q3)
+      + text(445, 70, '闭合高斯面') + text(280, 255, '总通量只取决于面内电荷代数和', 'pv-svg-emphasis');
+  } else if (model.kind === 'shell') {
+    const maxR = Math.max(values.R, values.r), rr = 105 * values.R / maxR, gr = 105 * values.r / maxR;
+    body = `<circle cx="270" cy="130" r="${rr}" fill="#e58a23" fill-opacity=".12" stroke="${orange}" stroke-width="8"/>`
+      + `<circle cx="270" cy="130" r="${gr}" fill="none" stroke="${blue}" stroke-width="2.5" stroke-dasharray="7 5"/>`
+      + text(270, 135, `q=${values.q} μC`) + text(435, 75, `R=${values.R} m`) + text(435, 100, `r=${values.r} m`)
+      + text(280, 255, values.r < values.R ? '高斯面在球壳内：E = 0' : '高斯面在球壳外：等效为球心点电荷', 'pv-svg-emphasis');
+  } else if (model.kind === 'work' || model.kind === 'potentialDifference') {
+    const rad = values.theta * Math.PI / 180, dlen = 80 + values.d / 2 * 180;
+    const bx = 125 + Math.cos(rad) * dlen, by = 185 - Math.sin(rad) * dlen;
+    body = [65, 115, 165, 215].map(y => arrow(35, y, 525, y, green, 1.2)).join('')
+      + arrow(125, 185, bx, by, orange, 3) + charge(125, 185, 22, model.kind === 'work' ? (values.q >= 0 ? '+' : '−') : 'a', '起点 a', model.kind === 'work' ? values.q : 1)
+      + `<circle cx="${bx}" cy="${by}" r="10" fill="${blue}"/>` + text(bx, by - 18, model.kind === 'work' ? '终点 b' : `b：Vᵦ=${values.Vb} V`)
+      + text(280, 245, model.kind === 'work' ? `位移 d=${values.d} m · 电场力做功与路径无关` : `Vₐ=${physicsVizFmt(result.value)} V · 沿电场方向电势降低`, 'pv-svg-emphasis');
+  } else if (model.kind === 'potentialSum') {
+    body = charge(125, 195, 30, values.q1 > 0 ? '+' : '−', `q₁=${values.q1} nC`, values.q1)
+      + charge(435, 195, 30, values.q2 > 0 ? '+' : '−', `q₂=${values.q2} nC`, values.q2)
+      + `<circle cx="280" cy="55" r="9" fill="${blue}"/>` + text(280, 32, '场点 P')
+      + `<line x1="145" y1="175" x2="273" y2="65" stroke="${gray}" stroke-dasharray="5 4"/><line x1="415" y1="175" x2="287" y2="65" stroke="${gray}" stroke-dasharray="5 4"/>`
+      + text(280, 245, `r₁=r₂=${values.r} m · V=V₁+V₂（标量相加）`, 'pv-svg-emphasis');
+  } else if (model.kind === 'gradient') {
+    const dotX = 90 + (values.x + 2) / 4 * 380;
+    const y1 = values.k >= 0 ? 195 : 55, y2 = values.k >= 0 ? 55 : 195;
+    const dotY = y1 + (dotX - 90) / 380 * (y2 - y1);
+    body = `<line x1="70" y1="210" x2="500" y2="210" stroke="${gray}"/><line x1="90" y1="230" x2="90" y2="35" stroke="${gray}"/>`
+      + `<line x1="90" y1="${y1}" x2="470" y2="${y2}" stroke="${blue}" stroke-width="4"/>`
+      + `<circle cx="${dotX}" cy="${dotY}" r="8" fill="${red}"/>` + text(dotX, 232, `x=${values.x} m`)
+      + arrow(280, 125, 280 + (values.k > 0 ? -len : len), 125, green)
+      + text(280, 30, `V(x)=${values.V0}${values.k >= 0 ? '+' : ''}${values.k}x · Eₓ=${physicsVizFmt(-values.k)} V/m`, 'pv-svg-emphasis');
+  } else if (model.kind === 'conductor') {
+    const sign = values.Q >= 0 ? '+' : '−';
+    body = `<rect x="65" y="45" width="245" height="170" rx="20" fill="#94a3b8" fill-opacity=".3" stroke="${gray}" stroke-width="3"/>`
+      + text(175, 135, '导体内部 E = 0', 'pv-svg-emphasis')
+      + [65, 100, 135, 170, 205].map(y => text(300, y, sign, 'pv-svg-charge')).join('')
+      + charge(445, 130, 26, values.q >= 0 ? '+' : '−', `q=${values.q} nC`, values.q)
+      + (level ? arrow(445, 85, 445 + Math.sign(result.value || values.Q) * len, 85, red) : '')
+      + text(280, 250, `σ=Q/A=${physicsVizFmt(values.Q * 1e-6 / values.A)} C/m² · 表面场强垂直表面`, 'pv-svg-emphasis');
+  } else if (model.kind === 'dielectric') {
+    body = `<rect x="105" y="45" width="350" height="170" fill="#8b5cf6" fill-opacity=".08" stroke="#8b5cf6" stroke-width="2"/>`
+      + `<line x1="80" y1="30" x2="80" y2="230" stroke="${red}" stroke-width="8"/><line x1="480" y1="30" x2="480" y2="230" stroke="${blue}" stroke-width="8"/>`
+      + [75, 115, 155, 195].map(y => [155, 255, 355].map(x => arrow(x - 20 - 12 * level, y, x + 20 + 12 * level, y, orange, 2)).join('')).join('')
+      + text(280, 250, `介质内 E=E₀/εᵣ=${physicsVizFmt(values.E0 / values.er)} V/m · 电偶极矩沿场方向排列`, 'pv-svg-emphasis');
+  } else if (model.kind === 'capacitance' || model.kind === 'energy') {
+    const gap = 55 + (values.d - .001) / .019 * 150, x1 = 280 - gap / 2, x2 = 280 + gap / 2;
+    const h = 90 + values.S / .1 * 100;
+    const glow = model.kind === 'energy' ? Math.min(.35, .05 + level * .25) : .08;
+    body = `<rect x="${x1}" y="${130 - h / 2}" width="${gap}" height="${h}" fill="#f4b942" fill-opacity="${glow}"/>`
+      + `<line x1="${x1}" y1="${130 - h / 2}" x2="${x1}" y2="${130 + h / 2}" stroke="${red}" stroke-width="9"/><line x1="${x2}" y1="${130 - h / 2}" x2="${x2}" y2="${130 + h / 2}" stroke="${blue}" stroke-width="9"/>`
+      + [80, 130, 180].filter(y => y > 130 - h / 2 && y < 130 + h / 2).map(y => arrow(x1 + 12, y, x2 - 12, y, green, 1.8)).join('')
+      + text(x1 - 35, 135, '+Q', 'pv-svg-charge') + text(x2 + 35, 135, '−Q', 'pv-svg-charge')
+      + text(280, 245, `d=${values.d} m · U=${values.U} V · ${model.kind === 'energy' ? '电场中储存能量' : '极板储存等量异号电荷'}`, 'pv-svg-emphasis');
+  }
+
+  return `<svg viewBox="0 0 560 270" role="img" aria-label="${esc(model.title)}动态物理场景">
+    <defs>
+      <marker id="pv-arrow-blue" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="${blue}"/></marker>
+      <marker id="pv-arrow-red" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="${red}"/></marker>
+      <marker id="pv-arrow-green" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="${green}"/></marker>
+      <marker id="pv-arrow-orange" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="${orange}"/></marker>
+      <marker id="pv-arrow-gray" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="${gray}"/></marker>
+    </defs>${body}</svg>`;
+}
+
+function physicsVizChartSvg(model, values, fixed) {
+  const candidates = model.variables.filter(v => v.key !== fixed);
+  const xVar = candidates.find(v => v.key === model.chartKey) || candidates[0];
+  const samples = [];
+  for (let i = 0; i <= 48; i++) {
+    const x = xVar.min + (xVar.max - xVar.min) * i / 48;
+    const y = physicsVizCalculate(model, { ...values, [xVar.key]: x }).value;
+    samples.push({ x, y: Number.isFinite(y) ? y : 0 });
+  }
+  let minY = Math.min(...samples.map(p => p.y)), maxY = Math.max(...samples.map(p => p.y));
+  if (minY === maxY) { minY -= Math.abs(minY || 1) * .1; maxY += Math.abs(maxY || 1) * .1; }
+  const pad = (maxY - minY) * .08;
+  minY -= pad; maxY += pad;
+  const left = 62, right = 535, top = 18, bottom = 205;
+  const sx = x => left + (x - xVar.min) / (xVar.max - xVar.min) * (right - left);
+  const sy = y => bottom - (y - minY) / (maxY - minY) * (bottom - top);
+  const path = samples.map((p, i) => `${i ? 'L' : 'M'}${sx(p.x).toFixed(2)},${sy(p.y).toFixed(2)}`).join(' ');
+  const grid = [0, .5, 1].map(t => {
+    const y = top + (bottom - top) * t, value = maxY - (maxY - minY) * t;
+    return `<line x1="${left}" y1="${y}" x2="${right}" y2="${y}" class="pv-chart-grid"/><text x="${left - 8}" y="${y + 4}" text-anchor="end" class="pv-chart-label">${physicsVizFmt(value)}</text>`;
+  }).join('');
+  const zero = minY < 0 && maxY > 0 ? `<line x1="${left}" y1="${sy(0)}" x2="${right}" y2="${sy(0)}" stroke="#94a3b8" stroke-width="1.2"/>` : '';
+  const currentY = physicsVizCalculate(model, values).value;
+  return `<svg viewBox="0 0 560 240" role="img" aria-label="${esc(model.output.symbol)}随${esc(xVar.symbol)}变化曲线">
+    ${grid}${zero}<path d="${path}" fill="none" stroke="#315efb" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="${sx(values[xVar.key])}" cy="${sy(currentY)}" r="6" fill="#fff" stroke="#e34d59" stroke-width="3"/>
+    <text x="${left}" y="228" class="pv-chart-label">${physicsVizInputFmt(xVar.min)}</text><text x="${right}" y="228" text-anchor="end" class="pv-chart-label">${physicsVizInputFmt(xVar.max)} ${esc(xVar.unit)}</text>
+    <text x="${(left + right) / 2}" y="228" text-anchor="middle" class="pv-chart-axis">横轴 ${esc(xVar.symbol)} · 纵轴 ${esc(model.output.symbol)}${model.output.unit ? ` (${esc(model.output.unit)})` : ''}</text>
+  </svg>`;
+}
+
+function physicsVizWorkspace(model) {
+  const point = P(model.pointId);
+  const state = physicsVizState(model);
+  const result = physicsVizCalculate(model, state.values);
+  const fixedVar = model.variables.find(v => v.key === state.fixed);
+  const sliders = model.variables.filter(v => v.key !== state.fixed).map(v => `
+    <div class="pv-slider-row">
+      <div class="pv-slider-head"><label for="pv-${model.id}-${v.key}"><code>${esc(v.symbol)}</code> ${esc(v.name)}</label><output data-viz-value="${v.key}">${physicsVizInputFmt(state.values[v.key])}${v.unit ? ` ${esc(v.unit)}` : ''}</output></div>
+      <input id="pv-${model.id}-${v.key}" type="range" min="${v.min}" max="${v.max}" step="${v.step}" value="${state.values[v.key]}" data-viz-id="${model.id}" data-viz-param="${v.key}">
+      <div class="pv-slider-range"><span>${physicsVizInputFmt(v.min)}</span><span>${physicsVizInputFmt(v.max)}${v.unit ? ` ${esc(v.unit)}` : ''}</span></div>
+    </div>`).join('');
+  return `<div class="pv-workspace" data-viz-workspace="${model.id}">
+    <div class="pv-formula-main"><span>课本模型</span><b>${esc(model.formula)}</b></div>
+    <div class="pv-layout">
+      <aside class="pv-controls">
+        <div class="pv-fixed-select"><label for="pv-fixed-${model.id}">固定 1 个物理量</label><select class="input" id="pv-fixed-${model.id}" data-viz-fixed="${model.id}">${model.variables.map(v => `<option value="${v.key}" ${v.key === state.fixed ? 'selected' : ''}>${esc(v.symbol)} · ${esc(v.name)}</option>`).join('')}</select></div>
+        <div class="pv-fixed-card"><span>已锁定</span><b>${esc(fixedVar.symbol)} = ${physicsVizInputFmt(state.values[fixedVar.key])}${fixedVar.unit ? ` ${esc(fixedVar.unit)}` : ''}</b><small>改变其余三个量时，此值保持不变</small></div>
+        <div class="pv-control-title"><b>调节另外 3 个量</b><span>拖动滑块</span></div>
+        ${sliders}
+        <button class="btn btn-sm btn-block" data-act="viz-reset" data-id="${model.id}">恢复课本示例初值</button>
+      </aside>
+      <div class="pv-stage">
+        <section class="pv-panel"><div class="pv-panel-title"><b>物理场景</b><span>随参数同步变化</span></div><div class="pv-scene" data-viz-scene>${physicsVizSceneSvg(model, state.values, result)}</div></section>
+        <section class="pv-panel pv-readout"><div class="pv-panel-title"><b>实时公式代入</b><span>统一使用 SI 计算</span></div>
+          <div class="pv-result" data-viz-result aria-live="polite"><span>${esc(model.output.symbol)} · ${esc(model.output.name)}</span><b>${physicsVizFmt(result.value)} <small>${esc(model.output.unit)}</small></b></div>
+          <div class="pv-substitution" data-viz-substitution>${esc(result.substitution)}</div>
+          <div class="pv-aux" data-viz-aux>${(result.aux || []).map(x => `<span>${esc(x)}</span>`).join('')}</div>
+        </section>
+        <section class="pv-panel"><div class="pv-panel-title"><b>关系曲线</b><span>红点为当前状态</span></div><div class="pv-chart" data-viz-chart>${physicsVizChartSvg(model, state.values, state.fixed)}</div></section>
+      </div>
+    </div>
+    <div class="pv-explanation"><b>观察要点</b><p>${esc(model.insight)}</p><span>教材第 ${point?.page || '—'} 页 · ${esc(point?.title || '')} · 定一动三交互模型</span></div>
+  </div>`;
+}
+
+function paintPhysicsVisualization(id) {
+  const model = physicsVizModel(id);
+  const host = document.querySelector(`[data-viz-workspace="${id}"]`);
+  if (!model || !host) return;
+  const state = physicsVizState(model);
+  host.querySelectorAll('input[data-viz-param]').forEach(input => {
+    const key = input.dataset.vizParam;
+    state.values[key] = Number(input.value);
+    const out = host.querySelector(`[data-viz-value="${key}"]`);
+    const variable = model.variables.find(v => v.key === key);
+    if (out) out.textContent = `${physicsVizInputFmt(state.values[key])}${variable?.unit ? ` ${variable.unit}` : ''}`;
+  });
+  const result = physicsVizCalculate(model, state.values);
+  const scene = host.querySelector('[data-viz-scene]');
+  const chart = host.querySelector('[data-viz-chart]');
+  const substitution = host.querySelector('[data-viz-substitution]');
+  const aux = host.querySelector('[data-viz-aux]');
+  const output = host.querySelector('[data-viz-result] b');
+  if (scene) scene.innerHTML = physicsVizSceneSvg(model, state.values, result);
+  if (chart) chart.innerHTML = physicsVizChartSvg(model, state.values, state.fixed);
+  if (substitution) substitution.textContent = result.substitution;
+  if (aux) aux.innerHTML = (result.aux || []).map(x => `<span>${esc(x)}</span>`).join('');
+  if (output) output.innerHTML = `${physicsVizFmt(result.value)} <small>${esc(model.output.unit)}</small>`;
+}
+
+function physicsVisualizationModal() {
+  if (!ui.vizActiveId || db.courseId !== 'physics') return '';
+  const model = physicsVizModel(ui.vizActiveId);
+  if (!model) return '';
+  const release = currentVisualizationReleases().find(r => r.modelId === model.id);
+  if (db.session.role === 'student' && !release) return '';
+  const point = P(model.pointId);
+  const where = sectionTitleOfPoint(point);
+  return `<div class="modal-mask pv-mask" data-act="viz-close"></div>
+  <div class="modal pv-modal" role="dialog" aria-modal="true" aria-label="${esc(model.title)}">
+    <div class="drawer-head"><div><h3>${esc(model.title)}</h3><div class="sub">${esc(where.chapter)} / ${esc(where.section)} · 教材第 ${point?.page || '—'} 页</div></div><button class="close-btn" data-act="viz-close" aria-label="关闭">×</button></div>
+    <div class="modal-body">${physicsVizWorkspace(model)}</div>
+    <div class="modal-foot"><span class="pv-foot-note">${db.session.role === 'teacher' ? '教师预览 · 学生端是否可见由发放状态决定' : `老师已于 ${formatDue(release.releasedAt)} 发放`}</span><button class="btn" data-act="viz-close">关闭</button></div>
+  </div>`;
+}
+
 /* ---------------- 知识点抽屉 ---------------- */
 
 function drawerPoint() {
@@ -12878,6 +13838,8 @@ function drawerPoint() {
   const hasParams = !!(p.params && p.params.length);
   const hasExample = !!p.example;
   const hasExcerpt = !!p.excerpt;
+  const visual = db.courseId === 'physics' ? (db.visualizations || []).find(v => v.pointId === p.id) : null;
+  const visualReleased = visual && currentVisualizationReleases().some(r => r.modelId === visual.id);
   const block = (dot, title, content) => `
     <div class="kp-block">
       <div class="kp-block-title"><span class="kp-dot kp-dot-${dot}"></span>${title}</div>
@@ -12914,6 +13876,7 @@ function drawerPoint() {
     <div class="drawer-foot">
       ${db.session.role === 'student'
         ? `<div style="display:flex;flex-direction:column;gap:8px;width:100%">
+             ${visualReleased ? `<button class="btn btn-primary btn-block" data-act="viz-open" data-id="${visual.id}">打开老师已发放的公式可视化</button>` : ''}
              <button class="btn btn-block" data-act="open-courseware" data-page="${p.page}">查看课件第 ${p.page} 页</button>
              <button class="btn btn-primary btn-block" data-act="ask-from-point" data-id="${p.id}">就这个知识点向老师提问</button>
            </div>`
@@ -13060,7 +14023,7 @@ function publishModal() {
 
   return `
   <div class="backdrop" data-act="close-publish"></div>
-  <div class="modal">
+  <div class="modal ${isEdit ? '' : 'publish-modal'}">
     <div class="drawer-head">
       <div>
         <h3>${title}</h3>
@@ -13068,10 +14031,17 @@ function publishModal() {
       </div>
       <button class="close-btn" data-act="close-publish">×</button>
     </div>
-    <form class="modal-body" id="publish-form">
+    <form class="modal-body ${isEdit ? '' : 'publish-body'}" id="publish-form">
       ${questionPreview}
-      ${body}
-      ${isEdit ? '' : publishBuilderHtml(draft)}
+      ${isEdit ? body : `
+        <section class="publish-section publish-settings">
+          <div class="publish-section-head">
+            <span class="publish-step">1</span>
+            <div><h4>发布设置</h4><p>设置学生作答时间与自动交卷规则</p></div>
+          </div>
+          ${body}
+        </section>
+        ${publishBuilderHtml(draft)}`}
     </form>
     <div class="modal-foot">
       <button class="btn" data-act="close-publish">取消</button>
@@ -13387,83 +14357,107 @@ function deckReleaseStudentListHtml() {
 function publishBuilderHtml(draft) {
   const type = draft.builderType || 'single';
   const types = [
-    ['single', '选择题'],
-    ['judge', '判断题'],
-    ['fill', '填空题'],
-    ['short', '大题']
+    { key: 'single', label: '选择题', icon: '选', hint: '4 个选项，设置唯一答案' },
+    { key: 'judge', label: '判断题', icon: '判', hint: '快速设置正确或错误' },
+    { key: 'fill', label: '填空题', icon: '填', hint: '支持多个等价答案' },
+    { key: 'short', label: '大题', icon: '答', hint: '配置参考答案与得分点' }
   ];
+  const currentType = types.find(item => item.key === type) || types[0];
   const defaultScore = type === 'short' ? 10 : 5;
+  const values = draft.builderValues || {};
+  const val = (name, fallback = '') => esc(values[name] == null ? fallback : values[name]);
+  const checked = (name, value) => String(values[name] == null ? '' : values[name]) === String(value) ? 'checked' : '';
+  const customQuestions = Array.isArray(draft.customQuestions) ? draft.customQuestions : [];
+  const customTotal = customQuestions.reduce((sum, item) => sum + (Number(item.score) || 0), 0);
 
   let fields = '';
   if (type === 'single') {
     fields = `
-      <div class="field">
-        <label>选项（勾选正确答案，固定 4 项）</label>
-        ${[0, 1, 2, 3].map(i => `
-          <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
-            <input type="radio" name="cq-answer" value="${i}" style="accent-color:#315EFB">
-            <span class="key">${String.fromCharCode(65 + i)}</span>
-            <input class="input" name="cq-option-${i}" placeholder="选项 ${String.fromCharCode(65 + i)}">
-          </div>`).join('')}
+      <div class="field cq-answer-field">
+        <label>选项与正确答案 <span class="cq-required">*</span></label>
+        <div class="form-hint cq-field-hint">填写 4 个选项，点击左侧圆点指定正确答案</div>
+        <div class="cq-option-list">
+          ${[0, 1, 2, 3].map(i => `
+            <div class="cq-option">
+              <input type="radio" name="cq-answer-single" value="${i}" ${checked('cq-answer-single', i)} aria-label="设选项 ${String.fromCharCode(65 + i)} 为正确答案">
+              <span class="cq-option-key">${String.fromCharCode(65 + i)}</span>
+              <input class="input" name="cq-option-${i}" value="${val(`cq-option-${i}`)}" placeholder="输入选项 ${String.fromCharCode(65 + i)} 内容" aria-label="选项 ${String.fromCharCode(65 + i)}">
+            </div>`).join('')}
+        </div>
       </div>`;
   } else if (type === 'judge') {
     fields = `
-      <div class="field">
-        <label>正确答案</label>
-        <div style="display:flex;gap:16px">
-          <label style="display:flex;gap:6px;align-items:center"><input type="radio" name="cq-answer" value="0"> 正确</label>
-          <label style="display:flex;gap:6px;align-items:center"><input type="radio" name="cq-answer" value="1"> 错误</label>
+      <div class="field cq-answer-field">
+        <label>正确答案 <span class="cq-required">*</span></label>
+        <div class="cq-judge-grid">
+          <label class="cq-judge-option"><input type="radio" name="cq-answer-judge" value="0" ${checked('cq-answer-judge', 0)}><span class="cq-judge-mark">✓</span><span><b>正确</b><small>题干表述成立</small></span></label>
+          <label class="cq-judge-option"><input type="radio" name="cq-answer-judge" value="1" ${checked('cq-answer-judge', 1)}><span class="cq-judge-mark">×</span><span><b>错误</b><small>题干表述不成立</small></span></label>
         </div>
       </div>`;
   } else if (type === 'fill') {
     fields = `
-      <div class="field">
-        <label>标准答案</label>
-        <input class="input" name="cq-fill-answer" placeholder="多个可接受答案用 ； 分隔，例如：0.5；1/2">
+      <div class="field cq-answer-field">
+        <label>标准答案 <span class="cq-required">*</span></label>
+        <input class="input" name="cq-fill-answer" value="${val('cq-fill-answer')}" placeholder="例如：0.5；1/2">
+        <div class="form-hint cq-field-hint">多个可接受答案用中文分号「；」分隔，学生作答会自动判分</div>
       </div>`;
   } else {
     fields = `
-      <div class="field">
-        <label>参考答案 / 得分要点</label>
-        <textarea class="textarea" name="cq-reference" style="min-height:70px" placeholder="写出标准解答或分步得分点；提交后 AI 会对照照片逐步比对"></textarea>
-      </div>
-      <div class="field">
-        <label>关键词（选填，用顿号或逗号分隔）</label>
-        <input class="input" name="cq-keywords" placeholder="例如：求导、驻点、单调递增">
+      <div class="cq-short-grid">
+        <div class="field cq-answer-field">
+          <label>参考答案 / 得分要点</label>
+          <textarea class="textarea" name="cq-reference" placeholder="写出标准解答或分步得分点，AI 将对照学生照片逐步比对">${val('cq-reference')}</textarea>
+        </div>
+        <div class="field cq-answer-field">
+          <label>判分关键词 <span class="cq-optional">选填</span></label>
+          <input class="input" name="cq-keywords" value="${val('cq-keywords')}" placeholder="例如：求导、驻点、单调递增">
+          <div class="form-hint cq-field-hint">用顿号或逗号分隔；大题由 AI 初评，教师可复核</div>
+        </div>
       </div>`;
   }
 
-  const list = (draft.customQuestions || []).map((cq, i) => `
-    <div class="privacy-note" style="margin-top:8px">
-      <span>🆕</span>
-      <div style="flex:1;min-width:0">
-        <b>${esc(cq.stem)}</b><br>
-        <span class="muted">${questionTypeLabel(cq)} · ${cq.score} 分</span>
+  const list = customQuestions.map((cq, i) => `
+    <div class="cq-added-item">
+      <span class="cq-added-index">${i + 1}</span>
+      <div class="cq-added-main">
+        <div class="cq-added-stem">${esc(cq.stem)}</div>
+        <div class="cq-added-meta"><span>${questionTypeLabel(cq)}</span><span>·</span><span>${cq.score} 分</span><span>·</span><span>课堂新建</span></div>
       </div>
-      <button type="button" class="btn btn-sm btn-ghost" data-act="publish-remove-question" data-index="${i}">移除</button>
+      <button type="button" class="btn btn-sm btn-ghost cq-remove-btn" data-act="publish-remove-question" data-index="${i}">移除</button>
     </div>`).join('');
 
   return `
-    <div class="divider"></div>
-    <div class="field">
-      <label>现场新建题目</label>
-      <div class="tabs">
-        ${types.map(([key, label]) => `<button type="button" class="tab ${type === key ? 'active' : ''}" data-act="publish-qtype" data-type="${key}">${label}</button>`).join('')}
+    <section class="publish-section publish-builder">
+      <div class="publish-section-head">
+        <span class="publish-step">2</span>
+        <div><h4>现场新建题目</h4><p>无需离开发布窗口，连续添加多道课堂题目</p></div>
+        ${customQuestions.length ? `<span class="badge brand">已加 ${customQuestions.length} 道</span>` : ''}
       </div>
-    </div>
-    <div id="publish-cq-form">
-      <div class="field">
-        <label>题干</label>
-        <textarea class="textarea" name="cq-stem" style="min-height:64px" placeholder="输入题目内容"></textarea>
+      <div class="cq-type-grid" role="group" aria-label="选择题型">
+        ${types.map(item => `<button type="button" class="cq-type-card ${type === item.key ? 'active' : ''}" data-act="publish-qtype" data-type="${item.key}" aria-pressed="${type === item.key}"><span class="cq-type-icon">${item.icon}</span><span class="cq-type-copy"><b>${item.label}</b><small>${item.hint}</small></span></button>`).join('')}
       </div>
-      ${fields}
-      <div class="field">
-        <label>分值</label>
-        <input class="input" type="number" name="cq-score" min="1" max="50" value="${defaultScore}" style="max-width:140px">
+      <div class="form-hint cq-type-hint">切换题型会保留已经填写的内容</div>
+      <div class="cq-editor" id="publish-cq-form">
+        <div class="cq-editor-head">
+          <div><span>题目内容</span><h4>新建${currentType.label}</h4></div>
+          <span class="badge ${type === 'short' ? 'ai' : 'success'}">${type === 'short' ? 'AI 初评 · 教师复核' : '提交后自动判分'}</span>
+        </div>
+        <div class="field cq-stem-field">
+          <label>题干 <span class="cq-required">*</span></label>
+          <textarea class="textarea" name="cq-stem" placeholder="请输入清晰、完整的题目内容，可包含公式或填空下划线">${val('cq-stem')}</textarea>
+        </div>
+        ${fields}
+        <div class="cq-editor-foot">
+          <div class="field cq-score-field">
+            <label>本题分值</label>
+            <div class="cq-score-input"><input class="input" type="number" name="cq-score" min="1" max="50" value="${val('cq-score', defaultScore)}"><span>分</span></div>
+          </div>
+          <button type="button" class="btn btn-primary cq-add-btn" data-act="publish-add-question">＋ 加入题目列表</button>
+        </div>
       </div>
-      <button type="button" class="btn btn-block" data-act="publish-add-question">＋ 加入本次发布</button>
-    </div>
-    ${list ? `<div class="form-hint" style="margin-top:12px">已加入 ${(draft.customQuestions || []).length} 道新题</div>${list}` : ''}`;
+      ${list ? `<div class="cq-added"><div class="cq-added-head"><b>已加入题目</b><span>${customQuestions.length} 道 · 共 ${customTotal} 分</span></div><div class="cq-added-list">${list}</div></div>` : ''}
+      <div class="cq-builder-note">新题随本次任务一起发布；确认发布前仍可移除，未加入列表的录入内容不会发布。</div>
+    </section>`;
 }
 
 /* ---------------- AI 思考中动画 ---------------- */
@@ -13759,6 +14753,9 @@ function studioView() {
   const totalPoints = db.points.length;
   const publishedCount = db.assignments.reduce((sum, a) => sum + a.questionIds.length, 0);
   const gen = ui.gen;
+  const pageNums = db.points.map(p => Number(p.page)).filter(n => Number.isFinite(n) && n > 0);
+  const pageRange = pageNums.length ? `P${Math.min(...pageNums)} – P${Math.max(...pageNums)}` : '未标注';
+  const unpublishedCount = db.questions.filter(q => !assignmentOfQuestion(q.id)).length;
 
   const stepsHtml = GEN_STEPS.map((label, i) => {
     let cls = '';
@@ -13808,7 +14805,7 @@ function studioView() {
   }).join('');
 
   return `
-  <div class="grid-3" style="margin-bottom:16px">
+  <div class="grid-3 studio-top-grid" style="margin-bottom:16px">
     <div class="card">
       <div class="card-head"><h2>课件 · ${esc(db.course.name)}</h2>${gen ? '<span class="badge ai">AI 处理中</span>' : '<span class="badge success">已解析</span>'}</div>
       <div class="card-body">
@@ -13830,58 +14827,68 @@ function studioView() {
       </div>
     </div>
 
-    <div class="card">
+    <div class="card studio-result-card">
       <div class="card-head"><h2>生成结果</h2><span class="badge">AI 生成</span></div>
       <div class="card-body">
-        <div class="grid-2" style="gap:10px">
-          <div class="metric" style="box-shadow:none"><div class="label">章节</div><div class="value">${db.mindMap.length}</div></div>
-          <div class="metric" style="box-shadow:none"><div class="label">知识点</div><div class="value">${totalPoints}</div></div>
-          <div class="metric" style="box-shadow:none"><div class="label">已生成题目</div><div class="value">${db.questions.length}</div></div>
-          <div class="metric" style="box-shadow:none"><div class="label">已发布题目</div><div class="value">${publishedCount}</div></div>
+        <div class="studio-metrics">
+          <div class="studio-metric"><span class="k">章节</span><b class="v">${db.mindMap.length}</b></div>
+          <div class="studio-metric"><span class="k">知识点</span><b class="v">${totalPoints}</b></div>
+          <div class="studio-metric"><span class="k">已生成题目</span><b class="v">${db.questions.length}</b></div>
+          <div class="studio-metric"><span class="k">已发布题次</span><b class="v">${publishedCount}</b></div>
         </div>
-        <div class="privacy-note" style="margin-top:12px">
+        <div class="studio-result-rows">
+          <div class="row"><span class="k">课件页码覆盖</span><b>${pageRange}</b></div>
+          <div class="row"><span class="k">待发布题目</span><b class="${unpublishedCount ? 'warn' : ''}">${unpublishedCount} 道</b></div>
+        </div>
+        <div class="studio-result-links">
+          <button class="btn btn-sm btn-ghost" data-act="studio-scroll" data-target="studio-mindmap">🧭 查看导图</button>
+          <button class="btn btn-sm btn-ghost" data-act="studio-scroll" data-target="studio-questions">📝 题目库</button>
+        </div>
+        <div class="privacy-note">
           导图与题目均标注了课件页码，学生点击知识点可直接回溯原文，避免 AI 脱离课件自由发挥。
         </div>
       </div>
     </div>
 
-    <div class="card">
+    <div class="card studio-task-card">
       <div class="card-head"><h2>课程任务</h2><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button class="btn btn-sm btn-primary" data-act="open-exam-builder">📝 新建考试</button><span class="badge">${db.assignments.length} 个</span></div></div>
       <div class="card-body">
-        ${db.assignments.map(a => `
-          <div style="padding:10px 0;border-bottom:1px solid var(--border)">
-            <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">
-              <b style="font-size:13px">${esc(a.title)}</b>
-              <span class="badge ${a.mode === 'quiz' ? 'brand' : a.mode === 'exam' ? 'warning' : 'ai'}">${a.mode === 'quiz' ? '课堂问答' : a.mode === 'exam' ? '章节小测' : '课后作业'}</span>
+        ${db.assignments.map(a => {
+          const modeLabel = a.mode === 'quiz' ? '课堂问答' : a.mode === 'exam' ? '章节小测' : '课后作业';
+          const badgeCls = a.mode === 'quiz' ? 'brand' : a.mode === 'exam' ? 'warning' : 'ai';
+          let timeHtml = '';
+          let danger = false;
+          if (a.mode === 'quiz') {
+            const parts = [];
+            if (a.qDuration) parts.push(`每题 ${a.qDuration} 秒`);
+            if (a.duration) parts.push(`整场 ${a.duration} 分钟`);
+            timeHtml = `<span class="studio-task-time">⏱ ${parts.join(' · ') || '不限时'}</span>`;
+          } else if (a.mode === 'homework') {
+            danger = isExpired(a);
+            timeHtml = a.dueAt
+              ? `<span class="studio-task-time ${danger ? 'danger' : ''}">⏰ ${formatDue(a.dueAt)} 截止</span>`
+              : '<span class="studio-task-time">⏰ 不设截止</span>';
+          } else {
+            const closed = isExamClosed(a);
+            const stateLabel = examStatus(a) === 'scheduled' ? '未开始' : closed ? '已结束' : '进行中';
+            timeHtml = `<span class="studio-task-time ${closed ? 'danger' : ''}">📝 收卷 ${formatDue(a.closeAt)} · ${stateLabel}</span>`;
+          }
+          return `
+          <div class="studio-task ${danger ? 'is-danger' : ''}">
+            <span class="badge ${badgeCls}">${modeLabel}</span>
+            <b class="studio-task-title">${esc(a.title)}</b>
+            <div class="studio-task-info">
+              <span class="studio-task-meta">${a.questionIds.length} 题 · ${totalScore(a.questionIds)} 分 · ${esc(a.publishedAt)}</span>
+              ${timeHtml}
+              ${a.mode !== 'exam' ? `<button class="btn btn-sm btn-ghost studio-task-edit" data-act="edit-schedule" data-id="${a.id}">改期</button>` : ''}
             </div>
-            <div class="q-meta"><span>${a.questionIds.length} 题</span><span>·</span><span>${totalScore(a.questionIds)} 分</span><span>·</span><span>${esc(a.publishedAt)}</span></div>
-            ${a.mode === 'quiz' && (a.duration || a.qDuration) ? `
-              <div class="deadline" style="margin-top:6px">
-                <span>⏱ ${a.qDuration ? `每题限时 ${a.qDuration} 秒` : ''}${a.duration && a.qDuration ? ' · ' : ''}${a.duration ? `整场限时 ${a.duration} 分钟` : ''}</span>
-                <span>${a.qDuration ? '超时锁定单题，' : ''}学生首次进入开始计时，到点自动交卷</span>
-              </div>` : ''}
-            ${a.mode === 'homework' && a.dueAt ? `
-              <div class="deadline ${isExpired(a) ? 'danger' : ''}" style="margin-top:6px">
-                <span>⏰ 截止 ${formatDue(a.dueAt)}</span>
-                <span>${remainingText(a)}</span>
-              </div>` : ''}
-            ${a.mode === 'homework' && !a.dueAt ? `
-              <div class="deadline" style="margin-top:6px"><span>⏰ 不设截止</span></div>` : ''}
-            ${a.mode === 'exam' ? `
-              <div class="deadline ${isExamClosed(a) ? 'danger' : ''}" style="margin-top:6px">
-                <span>📝 ${a.openAt ? `发放 ${formatDue(a.openAt)}` : '已发放'} · 收卷 ${formatDue(a.closeAt)}${a.duration ? ` · 做题 ${a.duration} 分钟` : ''}</span>
-                <span>${examStatus(a) === 'scheduled' ? '未开始' : isExamClosed(a) ? '已结束' : '进行中'}</span>
-              </div>` : ''}
-            ${a.mode !== 'exam' ? `
-            <div class="q-actions" style="margin-top:8px">
-              <button class="btn btn-sm btn-ghost" data-act="edit-schedule" data-id="${a.id}">修改时间</button>
-            </div>` : ''}
-          </div>`).join('') || '<div class="empty">暂无任务</div>'}
+          </div>`;
+        }).join('') || '<div class="empty">暂无任务</div>'}
         <a class="btn btn-block" style="margin-top:14px" href="#/teacher/analytics">查看学情看板</a>
       </div>
     </div>
 
-    <div class="card" style="margin-top:16px">
+    <div class="card" id="studio-decks" style="margin-top:16px">
       <div class="card-head">
         <div>
           <h2>课件发放</h2>
@@ -13895,7 +14902,9 @@ function studioView() {
     </div>
   </div>
 
-  <div class="card">
+  ${db.courseId === 'physics' ? physicsVisualizationManageHtml() : ''}
+
+  <div class="card" id="studio-mindmap">
     <div class="card-head">
       <div>
         <h2>课件思维导图</h2>
@@ -13938,7 +14947,7 @@ function studioView() {
     </div>
   </div>
 
-  <div class="card">
+  <div class="card" id="studio-questions">
     <div class="card-head">
       <div>
         <h2>AI 生成题目</h2>
@@ -13949,6 +14958,37 @@ function studioView() {
     <div class="card-body">${questionHtml}</div>
   </div>
   ${teacherPptModal(ui.pptPreviewPage)}`;
+}
+
+/** 大学物理公式可视化管理：教师可按课程小节筛选、预览并选择性发放 */
+function physicsVisualizationManageHtml() {
+  const models = db.visualizations || [];
+  const releases = currentVisualizationReleases();
+  const sections = db.mindMap.flatMap(chapter => chapter.sections.map(section => ({ ...section, chapterTitle: chapter.title })));
+  if (ui.vizSectionFilter !== 'all' && !sections.some(s => s.id === ui.vizSectionFilter)) ui.vizSectionFilter = 'all';
+  const visible = models.filter(model => {
+    const point = P(model.pointId);
+    return ui.vizSectionFilter === 'all' || point?.sectionId === ui.vizSectionFilter;
+  });
+  return `<div class="card pv-manage-card">
+    <div class="card-head"><div><h2>大学物理 · 定一动三公式可视化</h2><div class="sub">依据课本知识点选择性发放；学生只能看到已发放内容，撤回后立即隐藏</div></div><span class="badge brand">已发放 ${releases.length} / ${models.length}</span></div>
+    <div class="card-body">
+      <div class="pv-manage-toolbar"><div><b>按课程进展选择知识点</b><span>每个模型固定 1 量、开放 3 个滑块</span></div><select class="input" id="viz-section-filter"><option value="all">全部章节与小节</option>${sections.map(s => `<option value="${s.id}" ${s.id === ui.vizSectionFilter ? 'selected' : ''}>${esc(s.chapterTitle)} / ${esc(s.title)}</option>`).join('')}</select></div>
+      <div class="pv-manage-grid">${visible.map(model => {
+        const point = P(model.pointId);
+        const release = releases.find(r => r.modelId === model.id);
+        const where = sectionTitleOfPoint(point);
+        return `<article class="pv-model-card ${release ? 'released' : ''}">
+          <div class="pv-model-meta"><span>${esc(where.section)}</span><span>教材 P${point?.page || '—'}</span>${release ? '<span class="badge success">学生可见</span>' : '<span class="badge">未发放</span>'}</div>
+          <h3>${esc(point?.title || model.title)}</h3><p>${esc(model.title)}</p>
+          <div class="pv-model-formula">${esc(model.formula)}</div>
+          <div class="pv-model-params">${model.variables.map(v => `<span>${esc(v.symbol)} ${esc(v.name)}</span>`).join('')}</div>
+          ${release ? `<div class="pv-release-time">${esc(release.teacherName || '老师')} · ${formatDue(release.releasedAt)} 发放</div>` : '<div class="pv-release-time">学生端暂不可见，可先预览再发放</div>'}
+          <div class="q-actions"><button class="btn btn-sm" data-act="viz-open" data-id="${model.id}">预览交互</button>${release ? `<button class="btn btn-sm btn-ghost" data-act="viz-withdraw" data-id="${model.id}">撤回</button>` : `<button class="btn btn-sm btn-primary" data-act="viz-release" data-id="${model.id}">发放给学生</button>`}</div>
+        </article>`;
+      }).join('') || '<div class="empty"><b>当前小节暂无模型</b>请选择其他课程小节</div>'}</div>
+    </div>
+  </div>`;
 }
 
 /** 教师课件预览弹窗：与学生端共用幻灯片渲染 */
@@ -15477,7 +16517,7 @@ function learnView() {
     </button>`;
   }).join('');
 
-  const tab = ui.learnTab === 'ppt' ? 'ppt' : (ui.learnTab === 'check' ? 'check' : 'map');
+  const tab = ui.learnTab === 'visual' && db.courseId === 'physics' ? 'visual' : (ui.learnTab === 'ppt' ? 'ppt' : (ui.learnTab === 'check' ? 'check' : 'map'));
   const pointPages = coursewarePages();
   const pointCount = db.points.length;
   const testedCount = testedPoints.size;
@@ -15485,6 +16525,7 @@ function learnView() {
   const masteryRate = testedCount ? Math.min(100, Math.round(mastered.size / testedCount * 100)) : 0;
   const todayKey = lessonDateFromTs(Date.now());
   const todayReleaseCount = currentDeckReleases().filter(r => r.scheduledAt <= Date.now() && (r.lessonDate || lessonDateFromTs(r.scheduledAt)) === todayKey).length;
+  const visualCount = db.courseId === 'physics' ? currentVisualizationReleases().filter(r => physicsVizModel(r.modelId)).length : 0;
 
   return `
   <div class="course-section">
@@ -15508,33 +16549,40 @@ function learnView() {
   <div class="card learn-main-card">
     <div class="card-head">
       <div>
-        <h2>${esc(db.course.name)} · ${tab === 'ppt' ? '课件 PPT' : (tab === 'check' ? '自我检测' : '知识导图')}</h2>
+        <h2>${esc(db.course.name)} · ${tab === 'ppt' ? '课件 PPT' : (tab === 'visual' ? '公式可视化' : (tab === 'check' ? '自我检测' : '知识导图'))}</h2>
         <div class="sub">${tab === 'ppt'
           ? `按实际上课日期归档 · 今日已发放 ${todayReleaseCount} 份 · 到点自动出现`
-          : tab === 'check'
-            ? '可按整本书、章节或小节展开知识框架，逐个标记掌握情况'
-            : `课件来源：${esc(db.courseware.fileName)} · 教师已核对`}</div>
+          : tab === 'visual'
+            ? `老师已发放 ${visualCount} 个定一动三模型 · 参数、场景与曲线实时联动`
+            : tab === 'check'
+              ? '可按整本书、章节或小节展开知识框架，逐个标记掌握情况'
+              : `课件来源：${esc(db.courseware.fileName)} · 教师已核对`}</div>
       </div>
       <div class="tabs learn-tabs">
         <button class="tab ${tab === 'map' ? 'active' : ''}" data-act="learn-tab" data-tab="map">知识导图</button>
+        ${db.courseId === 'physics' ? `<button class="tab ${tab === 'visual' ? 'active' : ''}" data-act="learn-tab" data-tab="visual">公式可视化${visualCount ? ` <span class="tab-count">${visualCount}</span>` : ''}</button>` : ''}
         <button class="tab ${tab === 'check' ? 'active' : ''}" data-act="learn-tab" data-tab="check">自我检测</button>
         <button class="tab ${tab === 'ppt' ? 'active' : ''}" data-act="learn-tab" data-tab="ppt">课件 PPT${todayReleaseCount ? ` <span class="tab-count">${todayReleaseCount}</span>` : ''}</button>
       </div>
     </div>
     ${tab === 'map'
       ? `<div class="card-body" style="padding:0">${mindmapView()}</div>`
-      : tab === 'check'
-        ? selfCheckView()
-        : coursewareView()}
+      : tab === 'visual'
+        ? physicsVisualizationsView()
+        : tab === 'check'
+          ? selfCheckView()
+          : coursewareView()}
   </div>
 
   <div class="notice" style="margin-top:16px">
-    <span>${tab === 'ppt' ? '📽️' : (tab === 'check' ? '✅' : '🧭')}</span>
+    <span>${tab === 'ppt' ? '📽️' : (tab === 'visual' ? '📈' : (tab === 'check' ? '✅' : '🧭'))}</span>
     <div>${tab === 'ppt'
       ? '课件由老师按上课安排独立上传并按上课日期归档；到发放时间后会自动出现。点击「查看 PPT」可翻页，今日、提前发放和历史课件都可回看。'
-      : tab === 'check'
-        ? '这是<b>你自己的掌握清单</b>：逐个知识点判断「已掌握 / 待复习」，标记只保存在本地，帮你看清复习重点。'
-        : '点击「章节 → 小节 → 知识点」逐层展开，点击具体知识点可查看<b>公式、参数含义、示例与课件页码</b>。有疑问可以直接向老师提问。'}</div>
+      : tab === 'visual'
+        ? '选择一个物理量保持固定，再拖动另外三个滑块。<b>公式代入、物理场景和关系曲线会同步变化</b>；老师未发放或已撤回的内容不会出现在这里。'
+        : tab === 'check'
+          ? '这是<b>你自己的掌握清单</b>：逐个知识点判断「已掌握 / 待复习」，标记只保存在本地，帮你看清复习重点。'
+          : '点击「章节 → 小节 → 知识点」逐层展开，点击具体知识点可查看<b>公式、参数含义、示例与课件页码</b>。有疑问可以直接向老师提问。'}</div>
   </div>
 
   ${tab === 'map' ? `
@@ -15573,6 +16621,29 @@ function learnView() {
     <div class="metric"><div class="label">已配套练习</div><div class="value">${testedPoints.size}</div><div class="delta">其余知识点可自主阅读</div></div>
     <div class="metric"><div class="label">已掌握</div><div class="value">${mastered.size}<small>/ ${testedPoints.size}</small></div><div class="delta">客观题全部答对的知识点</div></div>
   </div>`}`;
+}
+
+/* ---------------- 学生 · 大学物理公式可视化 ---------------- */
+
+function physicsVisualizationsView() {
+  if (db.courseId !== 'physics') return '';
+  const releases = currentVisualizationReleases().slice().sort((a, b) => b.releasedAt - a.releasedAt);
+  const cards = releases.map(release => {
+    const model = physicsVizModel(release.modelId);
+    if (!model) return '';
+    const point = P(model.pointId);
+    const where = sectionTitleOfPoint(point);
+    return `<article class="pv-student-card">
+      <div class="pv-student-card-main"><div class="pv-model-meta"><span>${esc(where.section)}</span><span>教材第 ${point?.page || '—'} 页</span><span class="badge success">老师已发放</span></div>
+      <h3>${esc(point?.title || model.title)}</h3><p>${esc(model.title)}</p><div class="pv-model-formula">${esc(model.formula)}</div>
+      <div class="pv-release-time">${esc(release.teacherName || '老师')} · ${formatDue(release.releasedAt)} 发放 · 固定 1 量，调节另外 3 量</div></div>
+      <button class="btn btn-primary" data-act="viz-open" data-id="${model.id}">打开可视化</button>
+    </article>`;
+  }).join('');
+  return `<div class="pv-student-list">
+    <div class="pv-student-intro"><div><b>课本公式，动手验证</b><span>场景、数值与曲线来自同一个计算模型，不提供脱离课本的自由绘图。</span></div><span class="badge brand">${releases.filter(r => physicsVizModel(r.modelId)).length} 个已发放</span></div>
+    ${cards || '<div class="empty pv-empty"><b>老师还没有发放公式可视化</b>课程进行到相应知识点后，老师会选择性发放；发放后这里会自动出现入口。</div>'}
+  </div>`;
 }
 
 /* ---------------- 学生 · 知识点自我检测 ---------------- */
@@ -18080,6 +19151,9 @@ document.addEventListener('click', async event => {
     case 'demo-generate':
       runGeneration('机器学习基础（新）.pptx');
       break;
+    case 'studio-scroll':
+      document.getElementById(target.dataset.target)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      break;
 
     case 'edit-question':
       openQuestionEditor(id);
@@ -18144,6 +19218,7 @@ document.addEventListener('click', async event => {
 
     case 'publish-qtype':
       if (ui.publishDraft) {
+        savePublishBuilderInputs();
         ui.publishDraft.builderType = target.dataset.type || 'single';
         render();
       }
@@ -18251,6 +19326,21 @@ document.addEventListener('click', async event => {
       break;
     case 'learn-tab':
       switchLearnTab(target.dataset.tab);
+      break;
+    case 'viz-open':
+      openPhysicsVisualization(id);
+      break;
+    case 'viz-close':
+      closePhysicsVisualization();
+      break;
+    case 'viz-reset':
+      resetPhysicsVisualization(id);
+      break;
+    case 'viz-release':
+      releasePhysicsVisualization(id);
+      break;
+    case 'viz-withdraw':
+      if (confirm('确定撤回这个公式可视化吗？学生端将立即隐藏。')) withdrawPhysicsVisualization(id);
       break;
     case 'learn-stat':
       openLearnStat(target.dataset.kind);
@@ -18635,6 +19725,10 @@ document.addEventListener('click', async event => {
 document.addEventListener('input', event => {
   const el = event.target;
   if (ui.examBuilder && el.dataset && el.dataset.ebField === 'title') { ui.examBuilder.title = el.value; return; }
+  if (el.dataset && el.dataset.vizParam && el.dataset.vizId) {
+    paintPhysicsVisualization(el.dataset.vizId);
+    return;
+  }
   if (ui.publishDraft && el.id === 'publish-duration') ui.publishDraft.duration = el.value;
   if (ui.publishDraft && el.id === 'publish-qduration') ui.publishDraft.qDuration = el.value;
   if (el.dataset && el.dataset.act === 'redo-short' && el.dataset.id) {
@@ -18718,8 +19812,21 @@ document.addEventListener('keydown', event => {
 
 /* 课件文件选择 */
 document.addEventListener('change', event => {
+  if (event.target.dataset && event.target.dataset.vizFixed) {
+    setPhysicsVisualizationFixed(event.target.dataset.vizFixed, event.target.value);
+    return;
+  }
+  if (event.target.id === 'viz-section-filter') {
+    ui.vizSectionFilter = event.target.value || 'all';
+    render();
+    return;
+  }
   if (event.target.id === 'mindmap-scope') {
     setMindmapScope(event.target.value);
+    return;
+  }
+  if (event.target.id === 'mindmap-range-from' || event.target.id === 'mindmap-range-to') {
+    setMindmapRange(event.target.dataset.side, event.target.value);
     return;
   }
   if (event.target.id === 'self-check-scope') {

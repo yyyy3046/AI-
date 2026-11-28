@@ -6,6 +6,9 @@ function studioView() {
   const totalPoints = db.points.length;
   const publishedCount = db.assignments.reduce((sum, a) => sum + a.questionIds.length, 0);
   const gen = ui.gen;
+  const pageNums = db.points.map(p => Number(p.page)).filter(n => Number.isFinite(n) && n > 0);
+  const pageRange = pageNums.length ? `P${Math.min(...pageNums)} – P${Math.max(...pageNums)}` : '未标注';
+  const unpublishedCount = db.questions.filter(q => !assignmentOfQuestion(q.id)).length;
 
   const stepsHtml = GEN_STEPS.map((label, i) => {
     let cls = '';
@@ -55,7 +58,7 @@ function studioView() {
   }).join('');
 
   return `
-  <div class="grid-3" style="margin-bottom:16px">
+  <div class="grid-3 studio-top-grid" style="margin-bottom:16px">
     <div class="card">
       <div class="card-head"><h2>课件 · ${esc(db.course.name)}</h2>${gen ? '<span class="badge ai">AI 处理中</span>' : '<span class="badge success">已解析</span>'}</div>
       <div class="card-body">
@@ -77,58 +80,68 @@ function studioView() {
       </div>
     </div>
 
-    <div class="card">
+    <div class="card studio-result-card">
       <div class="card-head"><h2>生成结果</h2><span class="badge">AI 生成</span></div>
       <div class="card-body">
-        <div class="grid-2" style="gap:10px">
-          <div class="metric" style="box-shadow:none"><div class="label">章节</div><div class="value">${db.mindMap.length}</div></div>
-          <div class="metric" style="box-shadow:none"><div class="label">知识点</div><div class="value">${totalPoints}</div></div>
-          <div class="metric" style="box-shadow:none"><div class="label">已生成题目</div><div class="value">${db.questions.length}</div></div>
-          <div class="metric" style="box-shadow:none"><div class="label">已发布题目</div><div class="value">${publishedCount}</div></div>
+        <div class="studio-metrics">
+          <div class="studio-metric"><span class="k">章节</span><b class="v">${db.mindMap.length}</b></div>
+          <div class="studio-metric"><span class="k">知识点</span><b class="v">${totalPoints}</b></div>
+          <div class="studio-metric"><span class="k">已生成题目</span><b class="v">${db.questions.length}</b></div>
+          <div class="studio-metric"><span class="k">已发布题次</span><b class="v">${publishedCount}</b></div>
         </div>
-        <div class="privacy-note" style="margin-top:12px">
+        <div class="studio-result-rows">
+          <div class="row"><span class="k">课件页码覆盖</span><b>${pageRange}</b></div>
+          <div class="row"><span class="k">待发布题目</span><b class="${unpublishedCount ? 'warn' : ''}">${unpublishedCount} 道</b></div>
+        </div>
+        <div class="studio-result-links">
+          <button class="btn btn-sm btn-ghost" data-act="studio-scroll" data-target="studio-mindmap">🧭 查看导图</button>
+          <button class="btn btn-sm btn-ghost" data-act="studio-scroll" data-target="studio-questions">📝 题目库</button>
+        </div>
+        <div class="privacy-note">
           导图与题目均标注了课件页码，学生点击知识点可直接回溯原文，避免 AI 脱离课件自由发挥。
         </div>
       </div>
     </div>
 
-    <div class="card">
+    <div class="card studio-task-card">
       <div class="card-head"><h2>课程任务</h2><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button class="btn btn-sm btn-primary" data-act="open-exam-builder">📝 新建考试</button><span class="badge">${db.assignments.length} 个</span></div></div>
       <div class="card-body">
-        ${db.assignments.map(a => `
-          <div style="padding:10px 0;border-bottom:1px solid var(--border)">
-            <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">
-              <b style="font-size:13px">${esc(a.title)}</b>
-              <span class="badge ${a.mode === 'quiz' ? 'brand' : a.mode === 'exam' ? 'warning' : 'ai'}">${a.mode === 'quiz' ? '课堂问答' : a.mode === 'exam' ? '章节小测' : '课后作业'}</span>
+        ${db.assignments.map(a => {
+          const modeLabel = a.mode === 'quiz' ? '课堂问答' : a.mode === 'exam' ? '章节小测' : '课后作业';
+          const badgeCls = a.mode === 'quiz' ? 'brand' : a.mode === 'exam' ? 'warning' : 'ai';
+          let timeHtml = '';
+          let danger = false;
+          if (a.mode === 'quiz') {
+            const parts = [];
+            if (a.qDuration) parts.push(`每题 ${a.qDuration} 秒`);
+            if (a.duration) parts.push(`整场 ${a.duration} 分钟`);
+            timeHtml = `<span class="studio-task-time">⏱ ${parts.join(' · ') || '不限时'}</span>`;
+          } else if (a.mode === 'homework') {
+            danger = isExpired(a);
+            timeHtml = a.dueAt
+              ? `<span class="studio-task-time ${danger ? 'danger' : ''}">⏰ ${formatDue(a.dueAt)} 截止</span>`
+              : '<span class="studio-task-time">⏰ 不设截止</span>';
+          } else {
+            const closed = isExamClosed(a);
+            const stateLabel = examStatus(a) === 'scheduled' ? '未开始' : closed ? '已结束' : '进行中';
+            timeHtml = `<span class="studio-task-time ${closed ? 'danger' : ''}">📝 收卷 ${formatDue(a.closeAt)} · ${stateLabel}</span>`;
+          }
+          return `
+          <div class="studio-task ${danger ? 'is-danger' : ''}">
+            <span class="badge ${badgeCls}">${modeLabel}</span>
+            <b class="studio-task-title">${esc(a.title)}</b>
+            <div class="studio-task-info">
+              <span class="studio-task-meta">${a.questionIds.length} 题 · ${totalScore(a.questionIds)} 分 · ${esc(a.publishedAt)}</span>
+              ${timeHtml}
+              ${a.mode !== 'exam' ? `<button class="btn btn-sm btn-ghost studio-task-edit" data-act="edit-schedule" data-id="${a.id}">改期</button>` : ''}
             </div>
-            <div class="q-meta"><span>${a.questionIds.length} 题</span><span>·</span><span>${totalScore(a.questionIds)} 分</span><span>·</span><span>${esc(a.publishedAt)}</span></div>
-            ${a.mode === 'quiz' && (a.duration || a.qDuration) ? `
-              <div class="deadline" style="margin-top:6px">
-                <span>⏱ ${a.qDuration ? `每题限时 ${a.qDuration} 秒` : ''}${a.duration && a.qDuration ? ' · ' : ''}${a.duration ? `整场限时 ${a.duration} 分钟` : ''}</span>
-                <span>${a.qDuration ? '超时锁定单题，' : ''}学生首次进入开始计时，到点自动交卷</span>
-              </div>` : ''}
-            ${a.mode === 'homework' && a.dueAt ? `
-              <div class="deadline ${isExpired(a) ? 'danger' : ''}" style="margin-top:6px">
-                <span>⏰ 截止 ${formatDue(a.dueAt)}</span>
-                <span>${remainingText(a)}</span>
-              </div>` : ''}
-            ${a.mode === 'homework' && !a.dueAt ? `
-              <div class="deadline" style="margin-top:6px"><span>⏰ 不设截止</span></div>` : ''}
-            ${a.mode === 'exam' ? `
-              <div class="deadline ${isExamClosed(a) ? 'danger' : ''}" style="margin-top:6px">
-                <span>📝 ${a.openAt ? `发放 ${formatDue(a.openAt)}` : '已发放'} · 收卷 ${formatDue(a.closeAt)}${a.duration ? ` · 做题 ${a.duration} 分钟` : ''}</span>
-                <span>${examStatus(a) === 'scheduled' ? '未开始' : isExamClosed(a) ? '已结束' : '进行中'}</span>
-              </div>` : ''}
-            ${a.mode !== 'exam' ? `
-            <div class="q-actions" style="margin-top:8px">
-              <button class="btn btn-sm btn-ghost" data-act="edit-schedule" data-id="${a.id}">修改时间</button>
-            </div>` : ''}
-          </div>`).join('') || '<div class="empty">暂无任务</div>'}
+          </div>`;
+        }).join('') || '<div class="empty">暂无任务</div>'}
         <a class="btn btn-block" style="margin-top:14px" href="#/teacher/analytics">查看学情看板</a>
       </div>
     </div>
 
-    <div class="card" style="margin-top:16px">
+    <div class="card" id="studio-decks" style="margin-top:16px">
       <div class="card-head">
         <div>
           <h2>课件发放</h2>
@@ -142,7 +155,9 @@ function studioView() {
     </div>
   </div>
 
-  <div class="card">
+  ${db.courseId === 'physics' ? physicsVisualizationManageHtml() : ''}
+
+  <div class="card" id="studio-mindmap">
     <div class="card-head">
       <div>
         <h2>课件思维导图</h2>
@@ -185,7 +200,7 @@ function studioView() {
     </div>
   </div>
 
-  <div class="card">
+  <div class="card" id="studio-questions">
     <div class="card-head">
       <div>
         <h2>AI 生成题目</h2>
@@ -196,6 +211,37 @@ function studioView() {
     <div class="card-body">${questionHtml}</div>
   </div>
   ${teacherPptModal(ui.pptPreviewPage)}`;
+}
+
+/** 大学物理公式可视化管理：教师可按课程小节筛选、预览并选择性发放 */
+function physicsVisualizationManageHtml() {
+  const models = db.visualizations || [];
+  const releases = currentVisualizationReleases();
+  const sections = db.mindMap.flatMap(chapter => chapter.sections.map(section => ({ ...section, chapterTitle: chapter.title })));
+  if (ui.vizSectionFilter !== 'all' && !sections.some(s => s.id === ui.vizSectionFilter)) ui.vizSectionFilter = 'all';
+  const visible = models.filter(model => {
+    const point = P(model.pointId);
+    return ui.vizSectionFilter === 'all' || point?.sectionId === ui.vizSectionFilter;
+  });
+  return `<div class="card pv-manage-card">
+    <div class="card-head"><div><h2>大学物理 · 定一动三公式可视化</h2><div class="sub">依据课本知识点选择性发放；学生只能看到已发放内容，撤回后立即隐藏</div></div><span class="badge brand">已发放 ${releases.length} / ${models.length}</span></div>
+    <div class="card-body">
+      <div class="pv-manage-toolbar"><div><b>按课程进展选择知识点</b><span>每个模型固定 1 量、开放 3 个滑块</span></div><select class="input" id="viz-section-filter"><option value="all">全部章节与小节</option>${sections.map(s => `<option value="${s.id}" ${s.id === ui.vizSectionFilter ? 'selected' : ''}>${esc(s.chapterTitle)} / ${esc(s.title)}</option>`).join('')}</select></div>
+      <div class="pv-manage-grid">${visible.map(model => {
+        const point = P(model.pointId);
+        const release = releases.find(r => r.modelId === model.id);
+        const where = sectionTitleOfPoint(point);
+        return `<article class="pv-model-card ${release ? 'released' : ''}">
+          <div class="pv-model-meta"><span>${esc(where.section)}</span><span>教材 P${point?.page || '—'}</span>${release ? '<span class="badge success">学生可见</span>' : '<span class="badge">未发放</span>'}</div>
+          <h3>${esc(point?.title || model.title)}</h3><p>${esc(model.title)}</p>
+          <div class="pv-model-formula">${esc(model.formula)}</div>
+          <div class="pv-model-params">${model.variables.map(v => `<span>${esc(v.symbol)} ${esc(v.name)}</span>`).join('')}</div>
+          ${release ? `<div class="pv-release-time">${esc(release.teacherName || '老师')} · ${formatDue(release.releasedAt)} 发放</div>` : '<div class="pv-release-time">学生端暂不可见，可先预览再发放</div>'}
+          <div class="q-actions"><button class="btn btn-sm" data-act="viz-open" data-id="${model.id}">预览交互</button>${release ? `<button class="btn btn-sm btn-ghost" data-act="viz-withdraw" data-id="${model.id}">撤回</button>` : `<button class="btn btn-sm btn-primary" data-act="viz-release" data-id="${model.id}">发放给学生</button>`}</div>
+        </article>`;
+      }).join('') || '<div class="empty"><b>当前小节暂无模型</b>请选择其他课程小节</div>'}</div>
+    </div>
+  </div>`;
 }
 
 /** 教师课件预览弹窗：与学生端共用幻灯片渲染 */
