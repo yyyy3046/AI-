@@ -367,9 +367,17 @@ function coursewareView() {
   const deckEntry = deck
     ? `<div class="sd-entry"><button class="btn btn-sm" data-act="open-slide-deck">🖼️ 浏览幻灯片原图 · ${esc(deck.title)}（${deck.count} 页）</button></div>`
     : '';
+  const releasesHtml = `
+    <div style="margin-bottom:14px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px">
+        <b style="font-size:14px">📤 老师发放的课件</b>
+        <span class="muted" style="font-size:12px">今日高亮 · 历史可查</span>
+      </div>
+      ${deckReleaseStudentListHtml()}
+    </div>`;
   const pages = coursewarePages();
   if (!pages.length) {
-    return `<div class="card-body">${deckEntry}<div class="empty"><b>暂无可查看的课件页</b>教师标注知识点后会显示在这里</div></div>`;
+    return `<div class="card-body">${releasesHtml}${deckEntry}<div class="empty"><b>暂无可查看的课件页</b>教师标注知识点后会显示在这里</div></div>`;
   }
   const total = db.courseware.pages || pages[pages.length - 1].page;
   const current = pages.find(item => item.page === Number(ui.pptPage)) || pages[0];
@@ -377,7 +385,7 @@ function coursewareView() {
   const prev = pages[index - 1];
   const next = pages[index + 1];
 
-  return `
+  return `${releasesHtml}
   <div class="card-body ppt-layout">
     <div class="ppt-pages">
       <div class="ppt-pages-head">课件页 · 已标注 ${pages.length} 页</div>
@@ -609,6 +617,7 @@ function practiceSelfView() {
   const courseId = ui.practiceCourse || 'math';
   const points = practiceCoursePoints(courseId);
   const ready = llmReady();
+  const wrongPointIds = practiceWrongPointIds(courseId);
   const records = (db.practiceRecords || []).filter(r => r.studentId === (db.session.userId || 's1'));
 
   const courseChips = Object.keys(db.courses).map(id => `
@@ -635,6 +644,14 @@ function practiceSelfView() {
   }).join('') : '<div class="empty">还没有练习记录，组卷后开始第一次练习吧</div>';
 
   return `
+  <div class="redo-entry">
+    <div>
+      <span class="badge ai">错题举一反三</span>
+      <h2>从薄弱知识点开始强化</h2>
+      <p>先选错题做 AI 变式，或在这里选择往年真题、AI 新题、两者混合。</p>
+    </div>
+    <div class="redo-entry-actions"><a class="btn btn-primary" href="#/student/wrong">选择错题开始练习</a></div>
+  </div>
   <div class="practice-layout">
     <div>
       <div class="card">
@@ -643,13 +660,21 @@ function practiceSelfView() {
           <div class="field"><label>选择课程</label><div class="chip-row">${courseChips}</div></div>
           <div class="field"><label>难度</label><div class="chip-row">${diffChips}</div></div>
           <div class="field"><label>知识点</label><div class="chip-row">${pointChips}</div></div>
+          <div class="field">
+            <label>练习重点</label>
+            <div class="chip-row">
+              <button class="chip-btn ${ui.practiceWrongOnly ? 'active' : ''}" data-act="practice-wrong-focus" ${wrongPointIds.length ? '' : 'disabled'}>只练错题知识点（${wrongPointIds.length}）</button>
+              <span class="form-hint">从错题本进入时自动开启，也可手动切换</span>
+            </div>
+          </div>
           <div class="field"><label>题目数量（1–10）</label>
             <input class="input" type="number" id="practice-count" min="1" max="10" value="${ui.practiceCount || 5}" style="max-width:120px">
           </div>
           <div class="divider"></div>
           <div class="q-actions" style="flex-wrap:wrap">
-            <button class="btn btn-primary" data-act="practice-build-exam">🎯 从真题库抽题组卷</button>
+            <button class="btn btn-primary" data-act="practice-build-exam" ${ui.practiceGenLoading ? 'disabled' : ''}>🎯 从真题库抽题组卷</button>
             <button class="btn btn-ai" data-act="practice-build-ai" ${ready && !ui.practiceGenLoading ? '' : 'disabled'}>✨ 让 AI 现场出题${ui.practiceGenLoading ? '（生成中…）' : ''}</button>
+            <button class="btn" data-act="practice-build-mixed" ${ready && !ui.practiceGenLoading ? '' : 'disabled'}>真题＋AI 混合组卷${ui.practiceGenLoading ? '（生成中…）' : ''}</button>
           </div>
           ${!ready ? '<div class="form-hint" style="margin-top:10px">AI 出题需先在右上角「模型」配置可用的大模型；未配置时可先用真题库练习。</div>' : ''}
         </div>

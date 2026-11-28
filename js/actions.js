@@ -1186,6 +1186,242 @@ function clampQDuration(v) {
   return Math.min(600, n);
 }
 
+/* ============================================================
+ * 考试（章节小测）：组卷 / AI 出题 / 上传识别 / 定时发布
+ * ============================================================ */
+
+function openExamBuilder() {
+  ui.examBuilder = {
+    questionIds: [],
+    pendingOcr: [],
+    title: `章节小测 · ${formatToday()}`,
+    ebOpen: '',
+    ebClose: toLocalInputValue(Date.now() + 2 * 24 * 3600 * 1000),
+    duration: 30,
+    pointFilter: '',
+    aiDiff: '基础',
+    generating: false,
+    ocrBusy: false
+  };
+  render();
+}
+function closeExamBuilder() { ui.examBuilder = null; render(); }
+
+function examBuilderToggleQuestion(qid) {
+  const eb = ui.examBuilder; if (!eb) return;
+  const i = eb.questionIds.indexOf(qid);
+  if (i >= 0) eb.questionIds.splice(i, 1); else eb.questionIds.push(qid);
+  render();
+}
+function examBuilderSetField(field, value) {
+  const eb = ui.examBuilder; if (!eb) return;
+  if (field === 'duration') eb.duration = Math.max(0, Math.min(240, Number(value) || 0));
+  else if (field === 'aiDiff') eb.aiDiff = value;
+  else eb[field] = value;
+}
+function examBuilderRemoveQuestion(idx) {
+  const eb = ui.examBuilder; if (!eb) return;
+  eb.questionIds.splice(Number(idx), 1);
+  render();
+}
+function examBuilderRemoveOcr(idx) {
+  const eb = ui.examBuilder; if (!eb) return;
+  eb.pendingOcr.splice(Number(idx), 1);
+  render();
+}
+
+/** 确认一条 OCR 识别结果：写入题库并加入已选 */
+function examBuilderConfirmOcr(idx) {
+  const eb = ui.examBuilder; if (!eb) return;
+  const raw = eb.pendingOcr[Number(idx)]; if (!raw) return;
+  const q = normalizeOcrQuestion(raw);
+  if (!q) { toast('该题信息不完整，无法加入试卷'); return; }
+  db.questions.push(q);
+  eb.questionIds.push(q.id);
+  eb.pendingOcr.splice(Number(idx), 1);
+  saveDb(); render();
+  toast('已加入试卷');
+}
+
+/** AI 出题：生成后写入题库并加入已选 */
+async function examBuilderAiGenerate() {
+  const eb = ui.examBuilder; if (!eb || eb.generating) return;
+  if (!llmReady()) { toast('请先在右上角「模型」中配置可用的大模型'); return; }
+  eb.generating = true; render();
+  const res = await generateAiQuestions(db.courseId, eb.pointFilter || '', eb.aiDiff, 3);
+  eb.generating = false;
+  if (!res.ok || !res.questions.length) { toast('AI 出题失败，请重试或检查模型配置'); render(); return; }
+  res.questions.forEach(q => {
+    db.questions.push(q);
+    eb.questionIds.push(q.id);
+  });
+  saveDb(); render();
+  toast(`AI 已生成 ${res.questions.length} 道题并加入试卷`);
+}
+
+/** 把模型识别出的原始题目对象规范化为题库题目结构（容错，避免 demo 崩溃） */
+function normalizeOcrQuestion(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const stem = String(raw.stem || '').trim();
+  if (!stem) return null;
+  let type = String(raw.type || '').toLowerCase();
+  const stamp = Date.now() + Math.floor(Math.random() * 1000);
+  const base = {
+    id: `ocr-${stamp}`,
+    stem, source: 'OCR识别',
+    knowledgeId: (ui.examBuilder && ui.examBuilder.pointFilter) || firstPracticePoint(db.courseId),
+    difficulty: '基础'
+  };
+  if (type === 'judge') {
+    base.type = 'judge';
+    base.options = ['正确', '错误'];
+    const a = raw.answer;
+    base.answer = (a === 1 || a === '1' || a === true || a === '正确' || a === '对' || a === 'T') ? 0 : 1;
+    base.score = Math.max(1, Math.min(30, Math.round(Number(raw.score) || 5)));
+    return base;
+  }
+  if (type === 'fill') {
+    base.type = 'fill';
+    base.answer = String(raw.answer != null ? raw.answer : '').trim();
+    base.score = Math.max(1, Math.min(30, Math.round(Number(raw.score) || 5)));
+    return base;
+  }
+  if (type === 'short') {
+    base.type = 'short';
+    base.options = [];
+    base.answer = null;
+    base.reference = String(raw.reference != null ? raw.reference : (raw.answer || '')).trim();
+    base.keywords = Array.isArray(raw.keywords) ? raw.keywords.map(k => String(k).trim()).filter(Boolean).slice(0, 8) : [];
+    base.score = Math.max(1, Math.min(30, Math.round(Number(raw.score) || 10)));
+    return base;
+  }
+  /* 默认按单选题处理 */
+  const options = Array.isArray(raw.options) ? raw.options.map(o => String(o).trim()).filter(Boolean) : [];
+  if (options.length >= 2) {
+    base.type = 'single';
+    base.options = options.slice(0, 6);
+    let ans = Number(raw.answer);
+    if (!Number.isInteger(ans) || ans < 0 || ans >= base.options.length) ans = 0;
+    base.answer = ans;
+    base.score = Math.max(1, Math.min(30, Math.round(Number(raw.score) || 5)));
+    return base;
+  }
+  /* 实在识别不出选项，降级为简答题（标准答案取 answer 文本），老师可在题库里编辑 */
+  base.type = 'short';
+  base.options = [];
+  base.answer = null;
+  base.reference = String(raw.answer != null ? raw.answer : '').trim() || '（请教师补充标准答案）';
+  base.keywords = [];
+  base.score = Math.max(1, Math.min(30, Math.round(Number(raw.score) || 10)));
+  return base;
+}
+
+/** 加载 pdf.js（CDN），失败则 reject；用于把 PDF 每页渲染成图片再 OCR */
+function loadPdfJs() {
+  return new Promise((resolve, reject) => {
+    if (window.pdfjsLib) { resolve(window.pdfjsLib); return; }
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    s.onload = () => {
+      if (window.pdfjsLib) { window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; resolve(window.pdfjsLib); }
+      else reject(new Error('pdfjs undefined'));
+    };
+    s.onerror = () => reject(new Error('pdfjs load failed'));
+    document.head.appendChild(s);
+  });
+}
+
+/** PDF 文件 → 每页 dataURL(jpeg) */
+async function pdfPagesToImages(file) {
+  const lib = await loadPdfJs();
+  const buf = await file.arrayBuffer();
+  const pdf = await lib.getDocument({ data: buf }).promise;
+  const imgs = [];
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    const viewport = page.getViewport({ scale: 1.6 });
+    const canvas = document.createElement('canvas');
+    canvas.width = viewport.width; canvas.height = viewport.height;
+    await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+    imgs.push(canvas.toDataURL('image/jpeg', 0.82));
+  }
+  return imgs;
+}
+
+/** 上传图片 / PDF → 视觉模型识别出结构化题目，进入「待确认」列表 */
+async function ocrQuestionsFromFiles(fileList) {
+  const eb = ui.examBuilder; if (!eb || eb.ocrBusy) return;
+  const files = Array.from(fileList || []);
+  if (!files.length) return;
+  if (!llmVisionReady()) { toast('请先在右上角「模型」中配置视觉模型，才能识别图片/PDF 题目'); return; }
+  eb.ocrBusy = true; render();
+  try {
+    let images = [];
+    for (const f of files) {
+      if (!f.type || (!f.type.startsWith('image/') && f.type !== 'application/pdf' && !/\.pdf$/i.test(f.name || ''))) { toast(`已跳过不支持的文件：${f.name}`); continue; }
+      try {
+        if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '')) {
+          images = images.concat(await pdfPagesToImages(f));
+        } else {
+          images.push(await compressImageFile(f));
+        }
+      } catch (e) { toast(`文件读取失败：${f.name}`); }
+    }
+    if (!images.length) { toast('未获得可识别的图片'); return; }
+
+    const system = `你是试卷题目识别引擎。请识别图片中的每一道题，输出严格 JSON 数组，不要任何多余文字。
+每个元素结构：{"type":"single|judge|fill|short","stem":"题干完整文本","options":["A选项","B选项",...],"answer":单选/判断填正确项索引整数(从0开始；判断0=正确1=错误)，填空填答案字符串，简答填标准答案或要点字符串,"score":分值整数,"keywords":["得分关键词"],"reference":"简答题标准答案"}
+要求：1. 只识别题目本身，不要解答；2. 数学公式用文本或 LaTeX（\\frac、\\sqrt 等）；3. 图片里有几道题就输出几个元素；4. 无法确定的题型填 short。`;
+    const content = [{ type: 'text', text: '请识别图片中的所有题目，按约定返回 JSON 数组。' }];
+    images.forEach(img => content.push({ type: 'image_url', image_url: { url: img } }));
+    let res;
+    try {
+      res = await callLLM({ messages: [{ role: 'system', content: system }, { role: 'user', content }], useVision: true, temperature: 0.2, maxTokens: 2000 });
+    } catch (e) { toast('识别失败：网络或模型错误'); return; }
+    if (!res.ok) { toast('识别失败：' + (res.reason || '模型未就绪')); return; }
+    const arr = parseQuestionArray(res.text).map(deepDecodeEscapes);
+    if (!arr.length) { toast('未识别到有效题目，请重试或转为手动加入'); return; }
+    arr.forEach(raw => {
+      const stem = String(raw && raw.stem || '').trim();
+      if (stem) eb.pendingOcr.push(raw);
+    });
+    toast(`识别到 ${eb.pendingOcr.length} 道题，请逐条确认`);
+  } finally {
+    eb.ocrBusy = false; render();
+  }
+}
+
+/** 发布考试：校验题目与时间，写入 assignment（mode=exam） */
+function examBuilderPublish() {
+  const eb = ui.examBuilder; if (!eb) return;
+  const ids = (eb.questionIds || []).filter(qid => Q(qid));
+  if (!ids.length) { toast('请至少选择或生成一道题目'); return; }
+  const closeAt = eb.ebClose ? new Date(eb.ebClose).getTime() : 0;
+  if (!closeAt || closeAt <= Date.now()) { toast('收卷时间需晚于当前时间'); return; }
+  let openAt = eb.ebOpen ? new Date(eb.ebOpen).getTime() : 0;
+  if (openAt && openAt >= closeAt) { toast('发放时间需早于收卷时间'); return; }
+  if (!openAt) openAt = null;
+  const duration = eb.duration > 0 ? clampDuration(eb.duration) : null;
+
+  const stamp = Date.now();
+  const parts = [];
+  parts.push(openAt ? `发放 ${formatDue(openAt)}` : '立即发放');
+  parts.push(`收卷 ${formatDue(closeAt)}`);
+  parts.push(duration ? `做题 ${duration} 分钟` : '不限做题时长');
+  db.assignments.push({
+    id: `${db.courseId}-exam-${stamp}`,
+    mode: 'exam',
+    title: (eb.title || '').trim() || `章节小测 · ${formatToday()}`,
+    questionIds: ids,
+    publishedAt: formatToday(),
+    note: parts.join(' · '),
+    openAt, closeAt, duration
+  });
+  ui.examBuilder = null;
+  saveDb(); render();
+  toast(`已发布考试（${ids.length} 题）`);
+}
+
 /** 现场新建题目：读取发布弹窗表单，校验后加入待发布列表 */
 function addPublishCustomQuestion() {
   const draft = ui.publishDraft;
@@ -2578,7 +2814,7 @@ async function generateAiQuestions(courseId, pointId, difficulty, count, focusPo
   const arr = parseQuestionArray(res.text).map(deepDecodeEscapes);
   const questions = [];
   arr.forEach((raw, idx) => {
-    const q = normalizeAiQuestion(raw, idx, courseId, pointId, diff);
+    const q = normalizeAiQuestion(raw, idx, courseId, focusPointId, diff);
     if (q) questions.push(q);
   });
   return { ok: true, questions };
@@ -2594,10 +2830,34 @@ function startPracticePaper(questions, courseId) {
   render();
 }
 
+function practiceWrongPointIds(courseId) {
+  return [...new Set(studentWrongQuestions(courseId)
+    .map(w => (w.question && w.question.knowledgeId) || (w.point && w.point.id))
+    .filter(Boolean))];
+}
+
+function openWrongPractice() {
+  const courseId = currentWrongCourseId() || db.courseId || 'math';
+  const wrongs = studentWrongQuestions(courseId);
+  ui.practiceCourse = courseId;
+  ui.practicePoint = '';
+  ui.practiceWrongOnly = wrongs.length > 0;
+  location.hash = '#/student/practice-self';
+  render();
+}
+
+function startAllWrongRedo() {
+  const wrongs = studentWrongQuestions(currentWrongCourseId());
+  if (!wrongs.length) { toast('当前课程暂无错题'); return; }
+  ui.wrongSelected = wrongs.map(w => w.qid);
+  startWrongRedo();
+}
+
 function buildPracticeExam() {
   const courseId = ui.practiceCourse || 'math';
   const qs = sampleExamQuestions(courseId, {
     pointId: ui.practicePoint || '',
+    pointIds: ui.practiceWrongOnly ? practiceWrongPointIds(courseId) : null,
     difficulty: ui.practiceDifficulty || '',
     count: ui.practiceCount || 5
   });
@@ -2607,13 +2867,45 @@ function buildPracticeExam() {
 async function buildPracticeAi() {
   if (!llmReady()) { toast('请先在右上角「模型」中配置可用的大模型'); render(); return; }
   const courseId = ui.practiceCourse || 'math';
+  const focusPointIds = ui.practiceWrongOnly ? practiceWrongPointIds(courseId) : null;
   ui.practiceGenLoading = true;
   render();
-  const res = await generateAiQuestions(courseId, ui.practicePoint || '', ui.practiceDifficulty || '', ui.practiceCount || 5);
+  const res = await generateAiQuestions(courseId, ui.practicePoint || '', ui.practiceDifficulty || '', ui.practiceCount || 5, focusPointIds);
   ui.practiceGenLoading = false;
   if (!res.ok) { toast('AI 出题失败，请稍后重试或检查模型配置'); render(); return; }
   if (!res.questions.length) { toast('AI 未返回有效题目，请重试'); render(); return; }
   startPracticePaper(res.questions, courseId);
+}
+
+async function buildPracticeMixed() {
+  if (!llmReady()) { toast('混合组卷需要先配置可用的大模型'); render(); return; }
+  const total = Math.max(1, Math.min(10, Number(ui.practiceCount) || 5));
+  if (total < 2) { toast('混合组卷至少需要 2 道题，请增加题目数量'); return; }
+  const courseId = ui.practiceCourse || 'math';
+  const pointId = ui.practicePoint || '';
+  const difficulty = ui.practiceDifficulty || '';
+  const focusPointIds = ui.practiceWrongOnly ? practiceWrongPointIds(courseId) : null;
+  const examCount = Math.floor(total / 2);
+  const examQuestions = sampleExamQuestions(courseId, {
+    pointId, pointIds: focusPointIds, difficulty, count: examCount
+  });
+  if (!examQuestions.length) { toast('当前筛选条件下没有往年真题，请调整后再混合组卷'); return; }
+  ui.practiceGenLoading = true;
+  render();
+  const res = await generateAiQuestions(courseId, pointId, difficulty, total - examQuestions.length, focusPointIds);
+  ui.practiceGenLoading = false;
+  if (!res.ok || !res.questions.length) {
+    toast('AI 出题失败，混合组卷未开始，请检查模型配置后重试');
+    render();
+    return;
+  }
+  const questions = [];
+  const size = Math.max(examQuestions.length, res.questions.length);
+  for (let i = 0; i < size; i++) {
+    if (examQuestions[i]) questions.push(examQuestions[i]);
+    if (res.questions[i]) questions.push(res.questions[i]);
+  }
+  startPracticePaper(questions, courseId);
 }
 
 function setPracticeOption(qid, index) {

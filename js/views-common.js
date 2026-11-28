@@ -165,7 +165,7 @@ const TITLES = {
   'teacher/analytics': ['学情看板', '班级提交、正确率与知识点掌握情况'],
   'student/learn': ['知识导图', '点击章节与知识点，查看公式与课件来源'],
   'student/practice': ['课堂与作业', '完成课堂问答与课后作业'],
-  'student/practice-self': ['自主练习', '从真题库抽题或让 AI 现场出题，即时判分并记录练习历史'],
+  'student/practice-self': ['自主练习', '往年真题、AI 出题或混合组卷，支持按错题知识点强化'],
   'student/wrong': ['错题本', '按科目汇总错题，勾选后可重新做一遍'],
   'student/ai': ['AI 问答', '基于课件的 AI 答疑，提问会汇总给老师讲评'],
   'student/messages': ['私信与问答', '向老师提问，或匿名分享给全班']

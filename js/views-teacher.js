@@ -32,7 +32,7 @@ function studioView() {
             <span>·</span><span>${q.score} 分</span>
             <span>·</span><span>${esc(point?.title || '')}</span>
             <span>·</span><span>${point ? `第 ${point.page} 页` : '课堂新建'}</span>
-            ${used ? `<span class="badge brand">已用于${used.mode === 'quiz' ? '课堂问答' : '课后作业'}</span>` : '<span class="badge warning">未发布</span>'}
+            ${used ? `<span class="badge brand">已用于${used.mode === 'quiz' ? '课堂问答' : used.mode === 'exam' ? '考试' : '课后作业'}</span>` : '<span class="badge warning">未发布</span>'}
           </div>
         </div>
         <button class="btn btn-sm" data-act="edit-question" data-id="${q.id}">编辑</button>
@@ -92,7 +92,7 @@ function studioView() {
     </div>
 
     <div class="card">
-      <div class="card-head"><h2>课程任务</h2><span class="badge">${db.assignments.length} 个</span></div>
+      <div class="card-head"><h2>课程任务</h2><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button class="btn btn-sm btn-primary" data-act="open-exam-builder">📝 新建考试</button><span class="badge">${db.assignments.length} 个</span></div></div>
       <div class="card-body">
         ${db.assignments.map(a => `
           <div style="padding:10px 0;border-bottom:1px solid var(--border)">

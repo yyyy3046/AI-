@@ -58,6 +58,7 @@ const ui = {
   wrongCourseId: '',
   wrongSelected: [],
   wrongPointFilter: '',
+  practiceWrongOnly: false,
   redo: null,
   exTargets: null,
   reviewPointId: null,
@@ -155,6 +156,7 @@ function resetDb() {
   ui.practiceDifficulty = '';
   ui.practiceCount = 5;
   ui.practiceGenLoading = false;
+  ui.practiceWrongOnly = false;
   ui.previewImage = null;
   ui.aiChats = {};
   ui.gen = null;
@@ -432,6 +434,7 @@ function sampleExamQuestions(courseId, opts) {
   const o = opts || {};
   let list = pool.filter(q => {
     if (o.pointId && q.knowledgeId !== o.pointId) return false;
+    if (Array.isArray(o.pointIds) && o.pointIds.length && !o.pointIds.includes(q.knowledgeId)) return false;
     if (o.difficulty && q.difficulty !== o.difficulty) return false;
     return true;
   });

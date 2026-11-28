@@ -339,6 +339,12 @@ document.addEventListener('click', event => {
     case 'start-redo':
       startWrongRedo();
       break;
+    case 'start-redo-all':
+      startAllWrongRedo();
+      break;
+    case 'wrong-to-practice':
+      openWrongPractice();
+      break;
     case 'redo-option':
       setRedoOption(id, Number(target.dataset.index));
       break;
@@ -722,6 +728,51 @@ document.addEventListener('click', event => {
       break;
     }
 
+    /* 课件发放 */
+    case 'open-deck-release-modal':
+      ui.deckReleaseDraft = {};
+      render();
+      break;
+    case 'edit-deck-release':
+      ui.deckReleaseDraft = { id: target.dataset.id };
+      render();
+      break;
+    case 'close-deck-release':
+      ui.deckReleaseDraft = null;
+      render();
+      break;
+    case 'dr-quick': {
+      const input = document.getElementById('dr-scheduled');
+      if (!input) break;
+      const mode = target.dataset.mode;
+      const d = new Date();
+      if (mode === 'today18') { d.setHours(18, 0, 0, 0); if (d.getTime() < Date.now()) d.setDate(d.getDate() + 1); }
+      else if (mode === 'tomorrow08') { d.setDate(d.getDate() + 1); d.setHours(8, 0, 0, 0); }
+      else if (mode === 'tomorrow') { d.setDate(d.getDate() + 1); }
+      else if (mode === 'plus1d') { const cur = input.value ? new Date(input.value) : new Date(); d.setTime(cur.getTime() + 86400000); }
+      input.value = toLocalInputValue(d.getTime());
+      break;
+    }
+    case 'confirm-deck-release': {
+      const editId = target.dataset.edit || '';
+      const title = (document.getElementById('dr-title') || {}).value || '';
+      const pageStart = Number((document.getElementById('dr-page-start') || {}).value) || 1;
+      const pageEnd = Number((document.getElementById('dr-page-end') || {}).value) || 1;
+      const scheduledVal = (document.getElementById('dr-scheduled') || {}).value || '';
+      const note = (document.getElementById('dr-note') || {}).value || '';
+      const scheduledAt = scheduledVal ? new Date(scheduledVal).getTime() : Date.now();
+      if (!String(title).trim()) { toast('请填写课件标题'); break; }
+      const ok = editId
+        ? updateDeckRelease(editId, { title, pageStart, pageEnd, scheduledAt, note })
+        : createDeckRelease({ title, pageStart, pageEnd, scheduledAt, note });
+      if (ok) ui.deckReleaseDraft = null;
+      break;
+    }
+    case 'delete-deck-release': {
+      if (confirm('确定删除这条课件发放记录吗？')) deleteDeckRelease(target.dataset.id);
+      break;
+    }
+
     case 'save-point-pages':
       savePointPages();
       break;
@@ -818,15 +869,19 @@ document.addEventListener('click', event => {
 
     /* 自主练习 */
     case 'practice-course':
-      ui.practiceCourse = id; ui.practicePoint = ''; render(); break;
+      ui.practiceCourse = id; ui.practicePoint = ''; ui.practiceWrongOnly = false; render(); break;
     case 'practice-point':
-      ui.practicePoint = id; render(); break;
+      ui.practicePoint = id; ui.practiceWrongOnly = false; render(); break;
+    case 'practice-wrong-focus':
+      ui.practiceWrongOnly = !ui.practiceWrongOnly; ui.practicePoint = ''; render(); break;
     case 'practice-difficulty':
       ui.practiceDifficulty = target.dataset.level || ''; render(); break;
     case 'practice-build-exam':
       buildPracticeExam(); break;
     case 'practice-build-ai':
       buildPracticeAi(); break;
+    case 'practice-build-mixed':
+      buildPracticeMixed(); break;
     case 'practice-option':
       setPracticeOption(id, Number(target.dataset.index)); break;
     case 'submit-practice':
