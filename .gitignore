@@ -11,3 +11,6 @@
 *.pptx
 /ppt_site/
 /ppt_work/
+
+# Submission deck is part of the competition materials
+!docs/参赛材料/*.pptx

@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>知课 AI · 开发提示词记录</title>
+<style>
+  @page { size: A4; margin: 14mm 13mm 15mm; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Microsoft YaHei", "PingFang SC", "Source Han Sans SC", sans-serif;
+    color: #1f2430; line-height: 1.7; font-size: 11pt; margin: 0;
+  }
+  h1 { font-size: 20pt; margin: 0 0 6px; letter-spacing: .5px; }
+  h2 {
+    font-size: 13.5pt; margin: 20px 0 8px; padding-left: 9px;
+    border-left: 4px solid #3b5bfd; line-height: 1.3;
+  }
+  .sub { color: #6b7488; font-size: 10pt; margin-bottom: 2px; }
+  .hero { border-bottom: 2px solid #3b5bfd; padding-bottom: 10px; margin-bottom: 8px; }
+  .tag {
+    display: inline-block; background: #eef1ff; color: #3b5bfd; border-radius: 999px;
+    padding: 2px 10px; font-size: 9pt; margin-right: 6px;
+  }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 12px; font-size: 9pt; }
+  th, td { border: 1px solid #dfe3ec; padding: 5px 7px; text-align: left; vertical-align: top; }
+  th { background: #f4f6fc; color: #2b3550; font-weight: 600; }
+  td.t { color: #3b5bfd; font-weight: 600; white-space: nowrap; width: 52px; }
+  td.q { width: 41%; }
+  code { background: #f2f4f9; padding: 1px 5px; border-radius: 3px; font-size: 8.5pt; font-family: Consolas, monospace; }
+  ul { margin: 5px 0 9px; padding-left: 20px; }
+  li { margin: 2px 0; }
+  .note {
+    background: #f7f9ff; border: 1px solid #dfe6ff; border-radius: 6px;
+    padding: 9px 12px; font-size: 9.5pt; color: #45506b; margin: 8px 0;
+  }
+  .muted { color: #8b93a7; font-size: 9pt; }
+  .pb { page-break-before: always; }
+  tr { page-break-inside: avoid; }
+  h2, h3 { page-break-after: avoid; }
+  .footer { margin-top: 20px; padding-top: 9px; border-top: 1px solid #e3e7f0; color: #8b93a7; font-size: 9pt; }
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <h1>知课 AI · 开发提示词记录</h1>
+  <div class="sub">「创熠」AI 聚变黑客松 · AI+教育赛道 · 团队：杨敬雯、崔天晴、徐浩铭</div>
+  <div class="sub">2026.11.26 — 11.29 ｜ 统一开发平台：TRAE（AI 辅助编程 / Vibe Coding）｜ 仓库：yyyy3046/AI-（main）</div>
+</div>
+
+<div class="note">
+  <b>材料说明：</b>本文件对应选手手册 06 节第 5 项②「一份完整的开发提示词 PDF」。内容按 TRAE 会话逐条整理，
+  还原从「需求提出 → 方案拆分 → 改代码 → 浏览器验证 → 提交」的完整链路，时间、需求要点与产出均可与 Git 提交记录、
+  截图互相核对。逐字对话保存在 TRAE 本地会话中，可随时在会话面板导出复核。
+</div>
+
+<h2>一、概览</h2>
+<table>
+  <tr><th style="width:150px">项目</th><th>内容</th></tr>
+  <tr><td>开发周期</td><td>2026-11-26 — 2026-11-29（48 小时赛期主开发 + 赛前方案/调研）</td></tr>
+  <tr><td>整理需求条数</td><td>56 条（覆盖产品立项、双端功能、AI 能力、数据建设、验收与提交）</td></tr>
+  <tr><td>TRAE 会话</td><td>12 个会话（产品方案、主体开发、功能深化、数据重建、验收发布等）</td></tr>
+  <tr><td>代码提交</td><td>30+ 次提交，逐条可在仓库 <code>git log --oneline</code> 核查</td></tr>
+  <tr><td>过程截图</td><td><code>docs/开发留痕/截图/</code> 共 5 张（含 TRAE 会话、应用首页迭代、线上运行版本）</td></tr>
+  <tr><td>配套记录</td><td><code>docs/开发留痕/开发过程记录.pdf</code>（时间线与功能对应提交）、<code>附件/</code>（需求规格与开发计划原文）</td></tr>
+</table>
+
+<h2>二、11/26 · 立项与用户调研</h2>
+<table>
+  <tr><th style="width:52px">时间</th><th>提示词（需求）</th><th>产出与验证</th></tr>
+  <tr><td class="t">21:53</td><td class="q">确认 AI+教育赛道产品方案：基于教师上传 PPT 生成可点击的交互式思维导图，章节—小节—知识点三级结构，点击知识点展示公式、参数说明与 PPT 来源页码；教师可编辑发布，学生端浏览学习。</td><td>产品方案定稿，明确「所有内容必须回链课件页码」的核心约束。</td></tr>
+  <tr><td class="t">21:53</td><td class="q">新增师生私信：学生提问默认仅师生可见，可主动勾选匿名公开到课程问答广场，教师回答后同课程学生可见。</td><td>确定隐私默认策略：默认私密、主动公开。</td></tr>
+  <tr><td class="t">22:20</td><td class="q">当前方案缺少真实需求证据，用教师/学生访谈 + 匿名问卷补充调研；问卷按身份自动分流，开放题必填。</td><td>飞书匿名问卷上线，生成分享链接与二维码；结果用于问题来源页与功能决策。</td></tr>
+</table>
+
+<h2>三、11/27 · 主体开发</h2>
+<table>
+  <tr><th style="width:52px">时间</th><th>提示词（需求）</th><th>产出与验证</th></tr>
+  <tr><td class="t">11:44</td><td class="q">配置高等数学、大学物理、电磁场三门演示课程，各自独立的课件、三级导图、题目、学情数据与问答广场。</td><td>三课程数据落地，知识点均带公式、参数说明与课件页码。</td></tr>
+  <tr><td class="t">11:48</td><td class="q">本地 Demo 打不开，给出可访问方式。</td><td>提供 localhost:5173、局域网地址、直接打开 index.html 三种方式。</td></tr>
+  <tr><td class="t">11:51</td><td class="q">首页改成简洁美观；教师端默认进入高数课件；AI 回答必须关联课本/课件页码。</td><td>首页改浅色居中布局；AI 全链路新增页码引用、原文摘录与跳转入口。</td></tr>
+  <tr><td class="t">11:53</td><td class="q">知识导图改成带节点连线的树状结构，支持折叠/展开、自动重绘连线、点击知识点弹出公式详情，师生共用一张图，移动端可双向滚动。</td><td>从左到右（知课 AI→章节→小节→知识点）分层树状导图完成。</td></tr>
+  <tr><td class="t">12:04</td><td class="q">教师端改为纯账号密码登录，每个账号绑定固定课程，移除课程选择下拉，禁止切换其他课程。</td><td>预置 gaoshu / wuli / dianci 账号（密码 123456），登录即进入对应课程。</td></tr>
+  <tr><td class="t">12:07</td><td class="q">教师端课上问答展示正答率（颜色区分）、作答人数、选项分布条形图；学生端结果页给出结构化 AI 讲题步骤。</td><td>4 秒本地轮询刷新；客观题四步、简答题三步讲题结构，均回链课件页码。</td></tr>
+  <tr><td class="t">12:08</td><td class="q">课后作业要有截止时间，过期不能作答。</td><td>教师端展示截止与剩余时长，新发布默认 72 小时；截止后学生端按钮禁用并拦截。</td></tr>
+  <tr><td class="t">12:10</td><td class="q">美化首页「教师上传 PPT」引导文字。</td><td>改为四步流程条：上传 PPT → 生成导图与题目 → 学生作答与追问 → 学情与课件溯源。</td></tr>
+  <tr><td class="t">12:44</td><td class="q">页面打开后无需登录直接进系统，必须每次回到登录页；首页四步流程改成胶囊卡片。</td><td>修复免登录直达；胶囊白卡 + 蓝色渐变序号徽章，移动端自动换行。</td></tr>
+  <tr><td class="t">15:14</td><td class="q">移动端适配；课件与导图按教材对齐；教师端支持导图订正；新增试卷批注、客观题批量批改与跨试卷错题汇总。</td><td>完成移动端适配、批注采分点、一键采纳 AI 判分、错题按知识点汇总。</td></tr>
+  <tr><td class="t">15:17</td><td class="q">导图订正面板太臃肿，改成紧凑列表，操作按钮悬停才显示。</td><td>章节浅蓝区块 + 小节浅灰区块，540px 内部滚动，知识点整行可编辑。</td></tr>
+  <tr><td class="t">15:23</td><td class="q">批改复核增加便捷操作：待复核/已复核筛选、一键批量采纳、快捷评分与常用评语、复核后自动跳下一位。</td><td>复核效率链路完成，并实测跳转与筛选。</td></tr>
+  <tr><td class="t">15:33</td><td class="q">学生端新增独立 AI 问答页，所有提问汇总到教师端。</td><td>教师端新增「AI 提问」页签：提问总数、涉及学生、讲评状态、高频知识点。</td></tr>
+  <tr><td class="t">15:54</td><td class="q">一个学生可同时加入多门课程，作业按待完成/已截止/已完成聚合。</td><td>首页课程卡片网格；已完成作业侧栏直接看批改结果与 AI 讲题。</td></tr>
+  <tr><td class="t">16:14</td><td class="q">思维导图支持多课程切换。</td><td>课程胶囊、顶栏下拉、首页课程卡三入口，切换后标题与高亮同步。</td></tr>
+  <tr><td class="t">16:25</td><td class="q">把项目按参赛要求推到 GitHub yyyy3046/AI- 的 main，附 README。</td><td>配置 .gitignore、编写 README，处理 SSH 与网络问题后完成推送。</td></tr>
+  <tr><td class="t">20:50</td><td class="q">按上传的高数教材扫描件（P13—24）重建课程内容，所有题目标注教材页码。</td><td>10 个知识点、12 道例题、8 道习题、4 道作业，全部带页码。</td></tr>
+  <tr><td class="t">21:06</td><td class="q">AI 回答必须严格依据教材：带章节/小节/页码与原文引用，未覆盖要明确说明；新增章节→小节→页码三级选择。</td><td>AI 提示词强约束 + 三级选择器，教材外问题不额外发挥。</td></tr>
+  <tr><td class="t">21:27</td><td class="q">上传大学物理静电场教材扫描件，按教材重建该章。</td><td>静电场章节重建（页码、原文、例题、习题），清除旧力学习题记录。</td></tr>
+  <tr><td class="t">21:45</td><td class="q">思维导图增加放大缩小功能。</td><td>40%—300%，按钮 + Ctrl+滚轮，切换课程复位 100%，DOM transform 不重渲染。</td></tr>
+</table>
+
+<h2 class="pb">四、11/28 · 功能深化与合规完善</h2>
+<table>
+  <tr><th style="width:52px">时间</th><th>提示词（需求）</th><th>产出与验证</th></tr>
+  <tr><td class="t">14:19</td><td class="q">知识点详情不要全屏右侧抽屉，改成不遮挡导图的小弹窗。</td><td>居中自适应高度弹窗，固定宽 440px，保留渐变顶条与分区样式。</td></tr>
+  <tr><td class="t">14:36</td><td class="q">AI 问答在教材问答之外，新增「按作业题问答」模式，两者互不干扰。</td><td>模式切换 + 作业题选择 + 三级提示，聊天上下文与答疑抽屉共享但不弹抽屉。</td></tr>
+  <tr><td class="t">14:46</td><td class="q">每门课配置主讲 + 助教，共享学生提问收件箱；学生提问可选择请教哪位老师，回复自动署名。</td><td>多教师共同答疑完成，切换课程自动加载教师列表。</td></tr>
+  <tr><td class="t">14:58</td><td class="q">知识导图页新增「自我检测」，展示整门课知识框架，学生自行标记掌握情况。</td><td>进度统计、状态标记、筛选、清空；标记数据按课程隔离。</td></tr>
+  <tr><td class="t">16:17</td><td class="q">照片作答从简答题扩展到所有题型，统一答案结构并兼容旧数据。</td><td>统一 <code>{text, images}</code> 结构，每题最多 3 张，修复 [object Object] 渲染。</td></tr>
+  <tr><td class="t">17:03</td><td class="q">主观题接真实大模型判分；手写照片接视觉模型；课堂问答限时到点自动判分；新增自主练习与真题库。</td><td>判分夹取到 0—满分并标注 AI 徽标；倒计时持久化；真题库支持按课程/知识点/难度/题量组卷。</td></tr>
+  <tr><td class="t">17:25</td><td class="q">错题本支持 AI 变式重做：每题生成 2—3 道同知识点新题，原题一起重做。</td><td>完整题目对象入库，兼容 AI 变式题渲染判分，修复缺字段导致的 NaN。</td></tr>
+  <tr><td class="t">20:05</td><td class="q">补充导数与微分章节；修复 AI 短问题与泛化词导致的匹配错位。</td><td>13 个知识点、P25—40；新增 2/3-gram 与「标题开头命中」强信号，匹配回归通过。</td></tr>
+  <tr><td class="t">20:13</td><td class="q">学情看板用雷达图展示知识点掌握度，未测的不要伪造 0%。</td><td>纯 SVG 雷达图，未测标灰，知识点不足 3 个回退条形列表。</td></tr>
+  <tr><td class="t">20:17</td><td class="q">手写公式识别改为两阶段：先逐行转 LaTeX，再与标准解答逐步比对给分。</td><td>四端统一展示识别结果；任一阶段失败自动降级，保证演示不中断。</td></tr>
+  <tr><td class="t">20:23</td><td class="q">课堂问答倒计时要真实：刷新不重置、到点自动交卷判分、不能重复提交。</td><td>开始时刻持久化 + 草稿库 + 全局看门狗 + 提交互斥，自测全部通过。</td></tr>
+  <tr><td class="t">21:19</td><td class="q">错题本勾选后一键导出 A4 PDF 练习卷。</td><td>零依赖前端导出，含姓名学号栏、作答区与独立答案解析页，未勾选时禁用。</td></tr>
+  <tr><td class="t">22:12</td><td class="q">优化思维导图知识点模块；清理仓库重复内容；整体优化仓库。</td><td>统计卡优化；.gitignore 排除本地 PPT 与工作目录；README 补全结构与构建说明。</td></tr>
+</table>
+
+<h2>五、11/29 · 收尾、验收与提交</h2>
+<table>
+  <tr><th style="width:52px">时间</th><th>提示词（需求）</th><th>产出与验证</th></tr>
+  <tr><td class="t">00:00</td><td class="q">自我检测不要逐个罗列，改成带连接线的树状结构。</td><td>课程→章节→小节→知识点连续树，筛选后保留祖先路径与各级连接线。</td></tr>
+  <tr><td class="t">00:15</td><td class="q">学生端全场景验收，含 390px 移动端。</td><td>桌面/移动双端验证；修复树线缩进与幻灯片弹窗阻断，控制台无报错。</td></tr>
+  <tr><td class="t">00:35</td><td class="q">教师端 AI 问答汇总里的学生姓名要匿名。</td><td>统一显示「匿名同学」，头像替换为「匿」，完成部署并公开访问。</td></tr>
+  <tr><td class="t">00:51</td><td class="q">用上传的 5 份高数试卷更新真题库，去重并整理标准答案。</td><td>127 道真题，含来源标签、难度、章节、判分关键词；区间/极值类答案改表格展示。</td></tr>
+  <tr><td class="t">00:52</td><td class="q">登录后刷新或重开页面要保留登录态，只有主动退出才回登录页。</td><td>启动时恢复本地有效会话；已登录访问登录页自动跳回；?join= 流程不变。</td></tr>
+  <tr><td class="t">00:54</td><td class="q">问答广场公开问题对学生可见，学生和教师都能回答、补充解法，学生可自由留言。</td><td>学生匿名、教师实名，数据按课程与班级隔离，历史回答不丢。</td></tr>
+  <tr><td class="t">00:58</td><td class="q">下放题目时老师可自选做题时长与截止时间，已发布任务可再修改。</td><td>课堂问答 1—240 分钟、作业截止快捷选项 + 自定义；学生端倒计时同步更新。</td></tr>
+  <tr><td class="t">01:01</td><td class="q">教师端点「AI 问答」后无法退回上一级，页面空白。</td><td>AI 提问页保留四页签导航并高亮当前页，反复切换无空白、无报错。</td></tr>
+  <tr><td class="t">01:11</td><td class="q">自主练习 AI 出的题出现 \uXXXX 乱码。</td><td>新增递归 Unicode 解码，覆盖 AI 出题、变式题、判分评语、LaTeX 识别等场景。</td></tr>
+  <tr><td class="t">01:14</td><td class="q">把私信、问答广场、AI 提问按知识点汇总，标注问的人数与错题人数。</td><td>默认「汇总」页签，按「问的人数 + 错题人数」降序，支持加入讲评与查看知识点。</td></tr>
+  <tr><td class="t">01:24</td><td class="q">课堂问答按老师每次发布生成独立场次；学科概念题改为选择题 + 判断题组合。</td><td>场次自动编号并展示发布时间；两门课第二场课堂问答题型配置完成。</td></tr>
+  <tr><td class="t">01:24</td><td class="q">按高数全书教材目录更新导图，并支持整本书 / 章节 / 小节范围切换。</td><td>10 章 68 节 140 个知识点；自我检测同步支持范围切换与进度统计。</td></tr>
+  <tr><td class="t">01:30</td><td class="q">课堂问答发布端支持选择题、判断题、填空题、大题四种题型，整场限时与每题限时。</td><td>按题型渲染、逐题倒计时、超时锁定、到点交卷；客观题自动判分，大题走视觉识别。</td></tr>
+  <tr><td class="t">01:56</td><td class="q">新增章节小测（组卷、OCR 上传、定时发布、统一收卷）；「自主练习」升级为「举一反三」并合并出题方式。</td><td>章节小测全链路完成；举一反三页改为「1 选出题方式 → 2 设置范围 → 开始」三步；重建单文件版。</td></tr>
+  <tr><td class="t">02:05</td><td class="q">阅读飞书《选手手册》，按 06 节提交要求核对工作区，整理全部成果并推送 GitHub。</td><td>补齐开发提示词 PDF、参赛演示 PPT、项目说明与提交清单；重建 dist 并推送 main。</td></tr>
+</table>
+
+<h2>六、典型提示词与实现对应</h2>
+<table>
+  <tr><th style="width:34%">需求原话（要点）</th><th>落地实现</th><th style="width:100px">验证方式</th></tr>
+  <tr><td>「所有 AI 生成内容都必须关联 PPT/教材的具体页码。」</td><td>知识点匹配层提供页码锚定、原文卡片与跳转按钮，与模型回答解耦</td><td>逐条提问回归</td></tr>
+  <tr><td>「没覆盖的就说没覆盖，不要瞎编。」</td><td>命中阈值 + 「教材未覆盖」回退，隐藏页码按钮与原文卡片</td><td>越界问题实测</td></tr>
+  <tr><td>「错题要能举一反三。」</td><td>AI 生成同知识点变式题，重做卷含原题，结果区分标注</td><td>错题本实测</td></tr>
+  <tr><td>「手写解题照片要能判分。」</td><td>视觉模型转 LaTeX → 逐步比对给分，失败链式降级</td><td>照片作答实测</td></tr>
+  <tr><td>「倒计时刷新不能重置。」</td><td>开始时刻持久化 + 草稿库 + 全局看门狗 + 提交互斥</td><td>刷新/切页实测</td></tr>
+</table>
+
+<h2>七、与提交材料的对应关系</h2>
+<table>
+  <tr><th style="width:60px">手册项</th><th>材料</th><th>位置</th></tr>
+  <tr><td>06-1</td><td>可运行 Demo / 访问链接</td><td>在线演示 <code>https://37mj8hrg4jlkf43h7df.traesite.cn</code>；离线 <code>dist/知课AI-单文件版.html</code></td></tr>
+  <tr><td>06-2</td><td>GitHub 仓库（含完整提交记录）</td><td><code>https://github.com/yyyy3046/AI-</code>（main）</td></tr>
+  <tr><td>06-3</td><td>演示文稿 PPT</td><td><code>docs/参赛材料/知课AI-参赛演示.pptx</code></td></tr>
+  <tr><td>06-4</td><td>项目说明</td><td><code>docs/参赛材料/项目说明.md</code> + README「参赛信息」</td></tr>
+  <tr><td>06-5①</td><td>开发过程截图（≥3 张）</td><td><code>docs/开发留痕/截图/</code>（5 张）</td></tr>
+  <tr><td>06-5②</td><td>开发提示词 PDF</td><td>本文件 <code>docs/开发留痕/开发提示词记录.pdf</code></td></tr>
+</table>
+
+<div class="footer">
+  知课 AI · 基于课件的教学一体化平台 ｜ AI+教育赛道 ｜ 团队：杨敬雯、崔天晴、徐浩铭<br>
+  仓库：https://github.com/yyyy3046/AI- ｜ 在线演示：https://37mj8hrg4jlkf43h7df.traesite.cn
+</div>
+
+</body>
+</html>
