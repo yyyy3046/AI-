@@ -255,8 +255,17 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .eb-qrow { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-bottom: 1px solid var(--border); cursor: pointer; }
 .eb-qrow.on { background: var(--surface-2); }
 .eb-qrow input[type="checkbox"] { margin-top: 3px; flex-shrink: 0; }
+.modal.exam-builder-modal {
+  width: 820px; max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px);
+}
+.eb-grid > * { min-width: 0; }
 @media (max-width: 560px) {
   .eb-grid { grid-template-columns: 1fr !important; }
+  .exam-builder-modal .drawer-head { padding: 14px; gap: 8px; }
+  .exam-builder-modal .drawer-head .sub { font-size: 11px; line-height: 1.55; }
+  .exam-builder-modal .modal-body { padding: 12px; }
+  .exam-builder-modal .modal-foot { padding: 12px 0 0; flex-wrap: wrap; }
 }
 
 /* ============ 应用骨架 ============ */
@@ -318,7 +327,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   display: inline-flex; align-items: center; gap: 7px;
   padding: 5px 11px 5px 5px; border-radius: 999px;
   background: var(--surface-2); font-size: 12px; font-weight: 600;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border); white-space: nowrap; flex-shrink: 0;
 }
 .role-chip i {
   width: 22px; height: 22px; border-radius: 50%; background: var(--brand);
@@ -1466,11 +1475,24 @@ button.tree-node:active { transform: translateY(-50%); box-shadow: var(--shadow-
   .landing-chips { margin-bottom: 24px; }
   .entry-grid { grid-template-columns: 1fr; }
 
-  .topbar { padding: 0 12px; gap: 8px; }
+  .topbar { height: auto; min-height: 60px; padding: 8px 12px; gap: 6px; flex-wrap: wrap; }
+  .topbar-left {
+    order: 2; flex: 1 0 100%; width: 100%; min-height: 30px;
+    flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+  }
+  .topbar-left::-webkit-scrollbar { display: none; }
+  .topbar-left > * { flex-shrink: 0; }
+  .topbar-right { order: 1; flex: 1 0 100%; justify-content: flex-end; gap: 4px; flex-wrap: nowrap; }
+  .topbar-right .role-chip { margin-right: auto; }
+  .topbar-right .btn { padding: 0 8px; flex-shrink: 0; }
   .course-fixed { display: none; }
   .role-chip { padding: 4px 9px 4px 4px; }
-  .topbar-right { gap: 4px; }
-  .topbar-right .btn { padding: 0 8px; }
+  .role-chip i { flex-shrink: 0; }
+  .learn-main-card { scroll-margin-top: 104px; }
+  .learn-main-card > .card-head { flex-direction: column; align-items: stretch; gap: 10px; }
+  .learn-tabs { width: 100%; max-width: 100%; overflow-x: auto; justify-content: flex-start; scrollbar-width: none; }
+  .learn-tabs::-webkit-scrollbar { display: none; }
+  .learn-tabs .tab { flex: 0 0 auto; min-height: 32px; white-space: nowrap; }
   .mindmap-toolbar { position: sticky; left: 0; z-index: 2; gap: 6px; padding: 10px 12px; }
   .mindmap-toolbar > .badge { display: none; }
   .mm-hint { display: none; }

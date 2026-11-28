@@ -1353,7 +1353,7 @@ function examBuilderModal() {
 
   return `
   <div class="backdrop" data-act="close-exam-builder"></div>
-  <div class="modal" style="max-width:820px">
+  <div class="modal exam-builder-modal">
     <div class="drawer-head">
       <div>
         <h3>📝 组建章节小测</h3>
@@ -1365,7 +1365,7 @@ function examBuilderModal() {
       <div class="card" style="box-shadow:none;border:1px solid var(--border)">
         <div class="card-body" style="padding:12px">
           <div class="field"><label>试卷标题</label><input class="input" id="eb-title" data-eb-field="title" value="${esc(eb.title)}" placeholder="如：第一章 导数概念 小测"></div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px" class="eb-grid">
             <div class="field"><label>发放时间（留空=立即发放）</label><input class="input" type="datetime-local" id="eb-open" data-eb-field="ebOpen" value="${eb.ebOpen}"></div>
             <div class="field"><label>收卷时间（必填，到点自动收卷）</label><input class="input" type="datetime-local" id="eb-close" data-eb-field="ebClose" value="${eb.ebClose}"></div>
           </div>
