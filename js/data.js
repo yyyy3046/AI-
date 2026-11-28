@@ -48,6 +48,13 @@ function clone(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
+/** 本地日期 YYYY-MM-DD；课件的上课日期与发放时间分开保存 */
+function lessonDateFromTs(ts) {
+  const d = new Date(ts);
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 /** 把顶层字段指向指定课程的数据（共享引用，修改即持久） */
 function useCourse(target, courseId) {
   const course = target.courses[courseId];
@@ -83,7 +90,11 @@ function buildDeckReleases(courseId) {
     id: `${courseId}-rel-${i + 1}`,
     courseId,
     deckId: courseId,
+    kind: 'static',
     title: r.title,
+    fileName: deck ? deck.file : `${courseId}.pptx`,
+    slideCount: r.pageEnd - r.pageStart + 1,
+    lessonDate: lessonDateFromTs(r.scheduledAt),
     pageStart: r.pageStart,
     pageEnd: r.pageEnd,
     scheduledAt: r.scheduledAt,

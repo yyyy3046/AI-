@@ -40,14 +40,74 @@ function slideImgSrc(deck, page) {
   return `${deck.dir}/slide_${String(n).padStart(2, '0')}.png`;
 }
 
-/** 当前幻灯片浏览的有效页码上下界（支持发放范围限定） */
+let slideDeckLoadToken = 0;
+
+/** 释放真实解析课件产生的图片 Object URL */
+function releaseSlideDeckAssets() {
+  const state = typeof ui !== 'undefined' && ui ? ui.slideDeck : null;
+  const urls = state && state.deck && state.deck._urls;
+  if (urls) Object.values(urls).forEach(url => URL.revokeObjectURL(url));
+  if (state && state.deck) state.deck._urls = {};
+}
+
+function slideDeckAssetUrl(deck, assetId) {
+  if (!deck || !deck.assets || !deck.assets[assetId]) return '';
+  if (!deck._urls) deck._urls = {};
+  if (!deck._urls[assetId]) deck._urls[assetId] = URL.createObjectURL(deck.assets[assetId]);
+  return deck._urls[assetId];
+}
+
+/** 打开一条发放记录；真实 PPTX 从 IndexedDB 异步读取，旧静态记录保持兼容 */
+async function openDeckReleaseViewer(release) {
+  releaseSlideDeckAssets();
+  const token = ++slideDeckLoadToken;
+  const isParsed = release.kind === 'pptx';
+  ui.slideDeck = {
+    id: isParsed ? release.deckKey : (release.deckId || db.courseId),
+    releaseId: release.id,
+    kind: isParsed ? 'pptx' : 'static',
+    page: isParsed ? 1 : (Number(release.pageStart) || 1),
+    pageStart: isParsed ? undefined : release.pageStart,
+    pageEnd: isParsed ? undefined : release.pageEnd,
+    title: release.title,
+    loading: isParsed,
+    error: '',
+    deck: null
+  };
+  render();
+  if (!isParsed) return;
+  try {
+    const deck = await deckStoreGet(release.deckKey);
+    if (token !== slideDeckLoadToken || !ui.slideDeck || ui.slideDeck.releaseId !== release.id) return;
+    if (!deck || !Array.isArray(deck.slides) || !deck.slides.length) throw new Error('本地课件内容不存在，请教师重新上传');
+    ui.slideDeck.deck = deck;
+    ui.slideDeck.loading = false;
+    render();
+  } catch (err) {
+    if (token !== slideDeckLoadToken || !ui.slideDeck || ui.slideDeck.releaseId !== release.id) return;
+    ui.slideDeck.loading = false;
+    ui.slideDeck.error = err && err.message ? err.message : '课件读取失败';
+    render();
+  }
+}
+
+function closeSlideDeckViewer() {
+  ++slideDeckLoadToken;
+  releaseSlideDeckAssets();
+  ui.slideDeck = null;
+  render();
+}
+
+/** 当前幻灯片浏览的有效页码上下界（支持静态发放范围与真实解析课件） */
 function slideDeckBounds() {
   if (typeof ui === 'undefined' || !ui || !ui.slideDeck) return null;
-  const deck = SLIDE_DECKS[ui.slideDeck.id];
-  if (!deck) return null;
-  const total = deck.count;
-  const a = Math.max(1, Number(ui.slideDeck.pageStart) || 1);
-  const b = Math.min(total, Number(ui.slideDeck.pageEnd) || total);
+  const state = ui.slideDeck;
+  const total = state.kind === 'pptx'
+    ? (state.deck && Array.isArray(state.deck.slides) ? state.deck.slides.length : 0)
+    : (SLIDE_DECKS[state.id] ? SLIDE_DECKS[state.id].count : 0);
+  if (!total) return null;
+  const a = Math.max(1, Number(state.pageStart) || 1);
+  const b = Math.min(total, Number(state.pageEnd) || total);
   return { total, lo: Math.min(a, b), hi: Math.max(a, b) };
 }
 
@@ -59,8 +119,7 @@ document.addEventListener('keydown', e => {
   const b = slideDeckBounds();
   if (!b) return;
   if (e.key === 'Escape') {
-    ui.slideDeck = null;
-    render();
+    closeSlideDeckViewer();
   } else if (e.key === 'ArrowRight' || e.key === ' ') {
     e.preventDefault();
     ui.slideDeck.page = Math.min(b.hi, (ui.slideDeck.page || b.lo) + 1);

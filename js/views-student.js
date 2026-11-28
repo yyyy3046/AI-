@@ -51,6 +51,8 @@ function learnView() {
   const testedCount = testedPoints.size;
   const coverageRate = pointCount ? Math.min(100, Math.round(testedCount / pointCount * 100)) : 0;
   const masteryRate = testedCount ? Math.min(100, Math.round(mastered.size / testedCount * 100)) : 0;
+  const todayKey = lessonDateFromTs(Date.now());
+  const todayReleaseCount = currentDeckReleases().filter(r => r.scheduledAt <= Date.now() && (r.lessonDate || lessonDateFromTs(r.scheduledAt)) === todayKey).length;
 
   return `
   <div class="course-section">
@@ -76,7 +78,7 @@ function learnView() {
       <div>
         <h2>${esc(db.course.name)} · ${tab === 'ppt' ? '课件 PPT' : (tab === 'check' ? '自我检测' : '知识导图')}</h2>
         <div class="sub">${tab === 'ppt'
-          ? `${esc(db.courseware.fileName)} · 共 ${db.courseware.pages} 页 · 已标注 ${pointPages.length} 页知识点`
+          ? `按实际上课日期归档 · 今日已发放 ${todayReleaseCount} 份 · 到点自动出现`
           : tab === 'check'
             ? '可按整本书、章节或小节展开知识框架，逐个标记掌握情况'
             : `课件来源：${esc(db.courseware.fileName)} · 教师已核对`}</div>
@@ -84,7 +86,7 @@ function learnView() {
       <div class="tabs learn-tabs">
         <button class="tab ${tab === 'map' ? 'active' : ''}" data-act="learn-tab" data-tab="map">知识导图</button>
         <button class="tab ${tab === 'check' ? 'active' : ''}" data-act="learn-tab" data-tab="check">自我检测</button>
-        <button class="tab ${tab === 'ppt' ? 'active' : ''}" data-act="learn-tab" data-tab="ppt">课件 PPT</button>
+        <button class="tab ${tab === 'ppt' ? 'active' : ''}" data-act="learn-tab" data-tab="ppt">课件 PPT${todayReleaseCount ? ` <span class="tab-count">${todayReleaseCount}</span>` : ''}</button>
       </div>
     </div>
     ${tab === 'map'
@@ -97,7 +99,7 @@ function learnView() {
   <div class="notice" style="margin-top:16px">
     <span>${tab === 'ppt' ? '📽️' : (tab === 'check' ? '✅' : '🧭')}</span>
     <div>${tab === 'ppt'
-      ? '课件按页码展示，右侧或下方可切换页面；从知识点详情点「查看课件第 X 页」可直接跳到对应页，方便对照原文。'
+      ? '每日课件由老师独立上传并按上课日期归档；到发放时间后会自动出现。点击「查看 PPT」可翻页，今天、提前发放和历史课件都可回看。'
       : tab === 'check'
         ? '这是<b>你自己的掌握清单</b>：逐个知识点判断「已掌握 / 待复习」，标记只保存在本地，帮你看清复习重点。'
         : '点击「章节 → 小节 → 知识点」逐层展开，点击具体知识点可查看<b>公式、参数含义、示例与课件页码</b>。有疑问可以直接向老师提问。'}</div>
@@ -363,21 +365,17 @@ function pptSlideHtml(pageData, total) {
 }
 
 function coursewareView() {
-  const deck = (typeof slideDeckOf === 'function') ? slideDeckOf() : null;
-  const deckEntry = deck
-    ? `<div class="sd-entry"><button class="btn btn-sm" data-act="open-slide-deck">🖼️ 浏览幻灯片原图 · ${esc(deck.title)}（${deck.count} 页）</button></div>`
-    : '';
   const releasesHtml = `
-    <div style="margin-bottom:14px">
-      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px">
-        <b style="font-size:14px">📤 老师发放的课件</b>
-        <span class="muted" style="font-size:12px">今日高亮 · 历史可查</span>
+    <div class="deck-releases-student">
+      <div class="deck-student-head">
+        <b>📤 老师发放的每日课件</b>
+        <span class="muted">今日优先 · 提前发放可见 · 历史随时可查</span>
       </div>
       ${deckReleaseStudentListHtml()}
     </div>`;
   const pages = coursewarePages();
   if (!pages.length) {
-    return `<div class="card-body">${releasesHtml}${deckEntry}<div class="empty"><b>暂无可查看的课件页</b>教师标注知识点后会显示在这里</div></div>`;
+    return `<div class="card-body">${releasesHtml}<div class="empty"><b>暂无知识点课件摘要</b>教师标注知识点后会显示在这里</div></div>`;
   }
   const total = db.courseware.pages || pages[pages.length - 1].page;
   const current = pages.find(item => item.page === Number(ui.pptPage)) || pages[0];
@@ -386,6 +384,7 @@ function coursewareView() {
   const next = pages[index + 1];
 
   return `${releasesHtml}
+  <div class="deck-summary-head"><b>知识点课件摘要</b><span>以下来自课程知识导图页码标注，与每日独立 PPT 分开</span></div>
   <div class="card-body ppt-layout">
     <div class="ppt-pages">
       <div class="ppt-pages-head">课件页 · 已标注 ${pages.length} 页</div>
@@ -397,7 +396,6 @@ function coursewareView() {
     </div>
 
     <div class="ppt-main">
-      ${deckEntry}
       <div class="ppt-stage">${pptSlideHtml(current, total)}</div>
       <div class="ppt-nav">
         <button class="btn btn-sm" data-act="ppt-page" data-page="${prev ? prev.page : ''}" ${prev ? '' : 'disabled'}>← 上一页</button>

@@ -97,6 +97,11 @@ function loadDb() {
           /* 兼容旧数据：缺少真题库或限时字段时补默认值 */
           if (!Array.isArray(data.examQuestions)) data.examQuestions = [];
           if (!Array.isArray(data.deckReleases)) data.deckReleases = [];
+          data.deckReleases.forEach(r => {
+            if (!r.lessonDate) r.lessonDate = lessonDateFromTs(r.scheduledAt || r.createdAt || Date.now());
+            if (!r.kind) r.kind = 'static';
+            if (!r.slideCount) r.slideCount = r.pageEnd && r.pageStart ? r.pageEnd - r.pageStart + 1 : 0;
+          });
           (data.assignments || []).forEach(a => {
             if (a.mode === 'quiz' && !a.duration) a.duration = 10;
             if (a.mode === 'exam') {
@@ -110,7 +115,14 @@ function loadDb() {
            仅替换 courses（教材/知识点/题目等内容），保留学生答题进度、错题等顶层数据；
            API Key 存在独立的 localStorage 键，不受影响。 */
         if (parsed.seedVersion !== SEED_VERSION) {
+          const uploadedReleases = {};
+          Object.entries(parsed.courses).forEach(([courseId, data]) => {
+            uploadedReleases[courseId] = (data.deckReleases || []).filter(r => r.kind === 'pptx' && r.deckKey);
+          });
           const fresh = buildSeed();
+          Object.entries(fresh.courses).forEach(([courseId, data]) => {
+            data.deckReleases = [...(uploadedReleases[courseId] || []), ...(data.deckReleases || [])];
+          });
           parsed.courses = fresh.courses;
           parsed.seedVersion = SEED_VERSION;
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed)); } catch (e) { /* ignore */ }
@@ -134,6 +146,9 @@ function saveDb() {
 }
 
 function resetDb() {
+  if (typeof deckStoreClear === 'function') deckStoreClear().catch(err => console.warn('清理本地上传课件失败', err));
+  if (typeof releaseSlideDeckAssets === 'function') releaseSlideDeckAssets();
+  if (typeof slideDeckLoadToken !== 'undefined') ++slideDeckLoadToken;
   db = buildSeed();
   ui.chapterId = db.mindMap[0].id;
   ui.sectionId = db.mindMap[0].sections[0].id;
@@ -308,6 +323,14 @@ function toLocalInputValue(ts) {
   const d = new Date(ts);
   const pad = n => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** 把日期输入框的 YYYY-MM-DD 规范化为本地日期；非法值返回空串 */
+function normalizeLessonDate(value) {
+  const text = String(value || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return '';
+  const d = new Date(`${text}T12:00:00`);
+  return Number.isNaN(d.getTime()) || lessonDateFromTs(d.getTime()) !== text ? '' : text;
 }
 
 function remainingText(assignment) {

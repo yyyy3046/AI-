@@ -779,62 +779,76 @@ function currentDeckReleases() {
   return db.deckReleases;
 }
 
-function createDeckRelease(opts) {
-  const deck = slideDeckOf(db.courseId);
-  if (!deck) { toast('当前课程暂无课件图集'); return false; }
+async function createDeckRelease(opts) {
+  const file = opts.file;
   const title = String(opts.title || '').trim();
-  if (!title) { toast('请填写课件标题'); return false; }
-  const lo = Math.max(1, Math.min(deck.count, Number(opts.pageStart) || 1));
-  const hi = Math.max(1, Math.min(deck.count, Number(opts.pageEnd) || deck.count));
-  const pageStart = Math.min(lo, hi), pageEnd = Math.max(lo, hi);
-  const scheduledAt = Number(opts.scheduledAt) || Date.now();
-  const list = currentDeckReleases();
-  list.unshift({
-    id: `${db.courseId}-rel-${Date.now()}`,
-    courseId: db.courseId,
-    deckId: db.courseId,
-    title,
-    pageStart,
-    pageEnd,
-    scheduledAt,
-    createdAt: Date.now(),
-    note: String(opts.note || '').trim()
-  });
-  saveDb(); render();
-  toast('课件发放已创建');
-  return true;
+  const lessonDate = normalizeLessonDate(opts.lessonDate);
+  const scheduledAt = Number(opts.scheduledAt);
+  if (!file) throw new Error('请选择要上传的 .pptx 课件');
+  if (!title) throw new Error('请填写课件标题');
+  if (!lessonDate) throw new Error('请选择正确的上课日期');
+  if (!Number.isFinite(scheduledAt) || scheduledAt <= 0) throw new Error('请选择正确的发放时间');
+
+  const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const deckKey = `${db.courseId}-deck-${stamp}`;
+  let stored = false;
+  try {
+    const parsed = await pptxParseFile(file, opts.onProgress);
+    if (!parsed.slides.length) throw new Error('这份 PPTX 没有可发放的幻灯片');
+    await deckStorePut(deckKey, parsed);
+    stored = true;
+    const item = {
+      id: `${db.courseId}-rel-${stamp}`,
+      courseId: db.courseId,
+      kind: 'pptx',
+      deckKey,
+      deckId: deckKey,
+      title,
+      fileName: file.name,
+      slideCount: parsed.slides.length,
+      lessonDate,
+      scheduledAt,
+      createdAt: Date.now(),
+      note: String(opts.note || '').trim()
+    };
+    currentDeckReleases().unshift(item);
+    saveDb();
+    return item;
+  } catch (err) {
+    if (stored) {
+      try { await deckStoreDelete(deckKey); } catch (cleanupErr) { console.warn('清理未完成课件失败', cleanupErr); }
+    }
+    throw err;
+  }
 }
 
 function updateDeckRelease(id, opts) {
   const list = currentDeckReleases();
   const item = list.find(r => r.id === id);
-  if (!item) { toast('记录不存在'); return false; }
-  const deck = SLIDE_DECKS[item.deckId] || slideDeckOf(db.courseId);
-  const max = deck ? deck.count : (item.pageEnd || 1);
-  if (opts.title != null) {
-    const t = String(opts.title).trim();
-    if (t) item.title = t; else { toast('标题不能为空'); return false; }
-  }
-  if (opts.pageStart != null || opts.pageEnd != null) {
-    const lo = opts.pageStart != null ? Math.max(1, Math.min(max, Number(opts.pageStart) || 1)) : item.pageStart;
-    const hi = opts.pageEnd != null ? Math.max(1, Math.min(max, Number(opts.pageEnd) || max)) : item.pageEnd;
-    item.pageStart = Math.min(lo, hi);
-    item.pageEnd = Math.max(lo, hi);
-  }
-  if (opts.scheduledAt != null) item.scheduledAt = Number(opts.scheduledAt) || item.scheduledAt;
+  if (!item) throw new Error('课件发放记录不存在');
+  const title = String(opts.title == null ? item.title : opts.title).trim();
+  const lessonDate = normalizeLessonDate(opts.lessonDate == null ? item.lessonDate : opts.lessonDate);
+  const scheduledAt = opts.scheduledAt == null ? item.scheduledAt : Number(opts.scheduledAt);
+  if (!title) throw new Error('课件标题不能为空');
+  if (!lessonDate) throw new Error('请选择正确的上课日期');
+  if (!Number.isFinite(scheduledAt) || scheduledAt <= 0) throw new Error('请选择正确的发放时间');
+  item.title = title;
+  item.lessonDate = lessonDate;
+  item.scheduledAt = scheduledAt;
   if (opts.note != null) item.note = String(opts.note).trim();
-  saveDb(); render();
-  toast('已更新课件发放');
-  return true;
+  saveDb();
+  return item;
 }
 
-function deleteDeckRelease(id) {
+async function deleteDeckRelease(id) {
   const list = currentDeckReleases();
   const idx = list.findIndex(r => r.id === id);
-  if (idx < 0) return;
+  if (idx < 0) return false;
+  const item = list[idx];
+  if (item.kind === 'pptx' && item.deckKey) await deckStoreDelete(item.deckKey);
   list.splice(idx, 1);
-  saveDb(); render();
-  toast('已删除课件发放');
+  saveDb();
+  return true;
 }
 
 /* ---------------- 扫码加入班级 ---------------- */
@@ -1190,15 +1204,19 @@ function clampQDuration(v) {
  * 考试（章节小测）：组卷 / AI 出题 / 上传识别 / 定时发布
  * ============================================================ */
 
-function openExamBuilder() {
+function openExamBuilder(initialQuestionId) {
+  const initial = initialQuestionId ? Q(initialQuestionId) : null;
+  const chapter = initial && db.mindMap.find(ch =>
+    (ch.sections || []).some(sec => (sec.points || []).includes(initial.knowledgeId))
+  );
   ui.examBuilder = {
-    questionIds: [],
+    questionIds: initial ? [initial.id] : [],
     pendingOcr: [],
-    title: `章节小测 · ${formatToday()}`,
+    title: chapter ? `章节小测 · ${chapter.title}` : `章节小测 · ${formatToday()}`,
     ebOpen: '',
     ebClose: toLocalInputValue(Date.now() + 2 * 24 * 3600 * 1000),
     duration: 30,
-    pointFilter: '',
+    pointFilter: initial ? (initial.knowledgeId || '') : '',
     aiDiff: '基础',
     generating: false,
     ocrBusy: false
@@ -1243,7 +1261,7 @@ function examBuilderConfirmOcr(idx) {
   toast('已加入试卷');
 }
 
-/** AI 出题：生成后写入题库并加入已选 */
+/** AI 出题：先进入待确认列表，教师逐题审核后才写入题库并加入试卷 */
 async function examBuilderAiGenerate() {
   const eb = ui.examBuilder; if (!eb || eb.generating) return;
   if (!llmReady()) { toast('请先在右上角「模型」中配置可用的大模型'); return; }
@@ -1252,14 +1270,13 @@ async function examBuilderAiGenerate() {
   eb.generating = false;
   if (!res.ok || !res.questions.length) { toast('AI 出题失败，请重试或检查模型配置'); render(); return; }
   res.questions.forEach(q => {
-    db.questions.push(q);
-    eb.questionIds.push(q.id);
+    eb.pendingOcr.push({ ...q, reviewSource: 'AI生成' });
   });
-  saveDb(); render();
-  toast(`AI 已生成 ${res.questions.length} 道题并加入试卷`);
+  render();
+  toast(`AI 已生成 ${res.questions.length} 道待审核题，请逐题确认后加入试卷`);
 }
 
-/** 把模型识别出的原始题目对象规范化为题库题目结构（容错，避免 demo 崩溃） */
+/** 把 OCR / AI 待确认题目规范化为题库结构（容错，避免 demo 崩溃） */
 function normalizeOcrQuestion(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const stem = String(raw.stem || '').trim();
@@ -1268,9 +1285,9 @@ function normalizeOcrQuestion(raw) {
   const stamp = Date.now() + Math.floor(Math.random() * 1000);
   const base = {
     id: `ocr-${stamp}`,
-    stem, source: 'OCR识别',
-    knowledgeId: (ui.examBuilder && ui.examBuilder.pointFilter) || firstPracticePoint(db.courseId),
-    difficulty: '基础'
+    stem, source: raw.reviewSource || 'OCR识别',
+    knowledgeId: raw.knowledgeId || (ui.examBuilder && ui.examBuilder.pointFilter) || firstPracticePoint(db.courseId),
+    difficulty: raw.difficulty || '基础'
   };
   if (type === 'judge') {
     base.type = 'judge';

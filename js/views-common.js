@@ -171,10 +171,71 @@ const TITLES = {
   'student/messages': ['私信与问答', '向老师提问，或匿名分享给全班']
 };
 
+/* 真实 PPTX 解析结果渲染：文本和图片均来自教师上传文件 */
+function parsedSlideContentHtml(deck, slide) {
+  const width = Number(deck.width) || 12192000;
+  const height = Number(deck.height) || 6858000;
+  const widthInches = width / 914400;
+  const elements = (slide.elements || []).map(el => {
+    const left = Math.max(-100, Math.min(200, (Number(el.x) || 0) / width * 100));
+    const top = Math.max(-100, Math.min(200, (Number(el.y) || 0) / height * 100));
+    const w = Math.max(0.1, Math.min(300, (Number(el.cx) || width) / width * 100));
+    const h = Math.max(0.1, Math.min(300, (Number(el.cy) || height * 0.1) / height * 100));
+    const box = `left:${left}%;top:${top}%;width:${w}%;height:${h}%`;
+    if (el.type === 'shape') {
+      const fill = /^[0-9a-f]{6}$/i.test(el.fill || '') ? `#${el.fill}` : 'transparent';
+      const radius = el.shape === 'ellipse' ? '50%' : (el.shape === 'roundRect' ? '8px' : '0');
+      return `<div class="parsed-slide-shape" style="${box};background:${fill};border-radius:${radius}"></div>`;
+    }
+    if (el.type === 'image') {
+      const src = slideDeckAssetUrl(deck, el.assetId);
+      return src ? `<img class="parsed-slide-image" style="${box}" src="${esc(src)}" alt="">` : '';
+    }
+    if (el.type !== 'text' || !el.text) return '';
+    const color = /^[0-9a-f]{6}$/i.test(el.color || '') ? `#${el.color}` : '#172033';
+    const align = el.align === 'ctr' ? 'center' : (el.align === 'r' ? 'right' : (el.align === 'just' ? 'justify' : 'left'));
+    const valign = el.valign === 'ctr' ? 'center' : (el.valign === 'b' ? 'flex-end' : 'flex-start');
+    const fontSize = Math.max(0.35, ((Number(el.fontSize) || 18) / 72) / widthInches * 100);
+    return `<div class="parsed-slide-text" style="${box};font-size:${fontSize}cqw;color:${color};text-align:${align};justify-content:${valign};font-weight:${el.bold ? 700 : 400}">${esc(el.text)}</div>`;
+  }).join('');
+  return `<div class="parsed-slide-canvas" style="aspect-ratio:${width}/${height}">${elements}</div>`;
+}
+
+function parsedSlideDeckModal() {
+  const state = ui.slideDeck;
+  const title = state.title || '课件 PPT';
+  const close = '<button class="close-btn" data-act="close-slide-deck" aria-label="关闭">×</button>';
+  if (state.loading || state.error || !state.deck) {
+    return `<div class="modal-mask sd-mask" data-act="close-slide-deck"><div class="sd-modal sd-loading-modal" data-act="slide-deck-content">
+      <div class="sd-head"><div class="sd-title"><h3>${esc(title)}</h3><div class="sub">真实 PPTX 课件</div></div>${close}</div>
+      <div class="empty" style="padding:56px 20px">${state.loading ? '正在读取本地课件…' : esc(state.error || '课件暂不可用')}</div>
+    </div></div>`;
+  }
+  const deck = state.deck;
+  const total = deck.slides.length;
+  const page = Math.max(1, Math.min(total, Number(state.page) || 1));
+  const thumbs = deck.slides.map((slide, index) => {
+    const first = (slide.elements || []).find(el => el.type === 'text' && el.text);
+    const label = first ? first.text.split('\n')[0] : `第 ${index + 1} 页`;
+    return `<button class="sd-thumb parsed-thumb ${index + 1 === page ? 'active' : ''}" data-act="slide-deck-page" data-page="${index + 1}" title="第 ${index + 1} 页"><span class="parsed-thumb-text">${esc(label)}</span><span>${index + 1}</span></button>`;
+  }).join('');
+  return `<div class="modal-mask sd-mask" data-act="close-slide-deck">
+    <div class="sd-modal" data-act="slide-deck-content">
+      <div class="sd-head"><div class="sd-title"><h3>${esc(title)}</h3><div class="sub">教师上传的真实 PPTX · 共 ${total} 页</div></div>
+        <div class="sd-actions"><button class="btn btn-sm" data-act="slide-deck-fullscreen">⛶ 全屏</button>${close}</div></div>
+      <div class="sd-stage parsed-stage" id="sd-stage" style="aspect-ratio:${deck.width}/${deck.height}">${parsedSlideContentHtml(deck, deck.slides[page - 1])}
+        <button class="sd-nav prev" data-act="slide-deck-prev" aria-label="上一页">‹</button><button class="sd-nav next" data-act="slide-deck-next" aria-label="下一页">›</button>
+        <div class="sd-counter"><b>${page}</b> / ${total}</div></div>
+      <div class="sd-thumbs">${thumbs}</div>
+      <div class="sd-hint">← → 翻页 · 点击缩略图跳转 · 空格下一页 · Esc 关闭${deck.unsupported && deck.unsupported.length ? ' · 部分复杂元素按文本/图片简化显示' : ''}</div>
+    </div></div>`;
+}
+
 /* 幻灯片原图浏览模态层（学生/教师共用），图集见 js/slide-decks.js。
    ui.slideDeck 可带 pageStart/pageEnd/title，限定浏览范围（课件发放场景）。 */
 function slideDeckModal() {
   if (!ui || !ui.slideDeck) return '';
+  if (ui.slideDeck.kind === 'pptx') return parsedSlideDeckModal();
   const deck = SLIDE_DECKS[ui.slideDeck.id];
   if (!deck) return '';
   const fullTotal = deck.count;
@@ -203,7 +264,7 @@ function slideDeckModal() {
           <div class="sub">${esc(deck.sub || '')}${rangeHint} · 共 ${hi - lo + 1} 页</div>
         </div>
         <div class="sd-actions">
-          <a class="btn btn-sm" href="${esc(deck.file)}" download>⬇ 下载 PPT</a>
+          ${!(ranged && db.session.role === 'student') ? `<a class="btn btn-sm" href="${esc(deck.file)}" download>⬇ 下载 PPT</a>` : ''}
           <button class="btn btn-sm" data-act="slide-deck-fullscreen">⛶ 全屏</button>
           <button class="close-btn" data-act="close-slide-deck" aria-label="关闭">×</button>
         </div>
@@ -212,7 +273,7 @@ function slideDeckModal() {
         <img class="sd-slide" src="${esc(slideImgSrc(deck, page))}" alt="第 ${page} 页">
         <button class="sd-nav prev" data-act="slide-deck-prev" aria-label="上一页">‹</button>
         <button class="sd-nav next" data-act="slide-deck-next" aria-label="下一页">›</button>
-        <div class="sd-counter"><b>${page}</b> / ${hi - lo + 1}${rangeNote}</div>
+        <div class="sd-counter"><b>${ranged ? page - lo + 1 : page}</b> / ${hi - lo + 1}${rangeNote}</div>
       </div>
       <div class="sd-thumbs">${thumbs.join('')}</div>
       <div class="sd-hint">← → 翻页 · 点击缩略图跳转 · 空格下一页 · Esc 关闭</div>
@@ -964,19 +1025,19 @@ function examBuilderModal() {
       </div>
       <button class="btn btn-sm btn-ghost" data-act="eb-remove" data-idx="${idx}">移除</button>
     </div>` : '';
-  }).join('') : '<div class="empty" style="padding:16px">还没有选题，从左侧勾选、AI 生成或上传识别后加入</div>';
+  }).join('') : '<div class="empty" style="padding:16px">还没有选题，请从题库勾选，或审核 AI / 上传识别题目后加入</div>';
 
   const ocrHtml = ocrPending.length ? ocrPending.map((raw, idx) => `
     <div class="eb-qrow" style="cursor:default">
       <div style="min-width:0">
         <div class="q-stem">${idx + 1}. ${esc(String(raw.stem || '').slice(0, 80))}${String(raw.stem || '').length > 80 ? '…' : ''}</div>
-        <div class="q-meta"><span>${esc(String(raw.type || 'single'))}</span><span>·</span><span>待确认</span></div>
+        <div class="q-meta"><span>${questionTypeLabel(raw)}</span><span>·</span><span>${esc(raw.reviewSource || 'OCR识别')}</span><span>·</span><span>待教师确认</span></div>
       </div>
       <div style="display:flex;gap:6px;flex-shrink:0">
         <button class="btn btn-sm btn-primary" data-act="eb-ocr-confirm" data-idx="${idx}">加入试卷</button>
         <button class="btn btn-sm btn-ghost" data-act="eb-ocr-remove" data-idx="${idx}">删除</button>
       </div>
-    </div>`).join('') : '<div class="empty" style="padding:12px">上传图片或 PDF 后，识别出的题目会出现在这里，请逐条确认后加入试卷</div>';
+    </div>`).join('') : '<div class="empty" style="padding:12px">AI 出题或上传图片 / PDF 后，题目会进入这里；只有教师点击“加入试卷”后才会采用</div>';
 
   const total = totalScore(ids);
 
@@ -1015,7 +1076,7 @@ function examBuilderModal() {
               <option value="中等" ${eb.aiDiff === '中等' ? 'selected' : ''}>中等</option>
               <option value="困难" ${eb.aiDiff === '困难' ? 'selected' : ''}>困难</option>
             </select>
-            <button class="btn btn-block btn-ai" data-act="eb-ai-gen" ${eb.generating ? 'disabled' : ''}>${eb.generating ? 'AI 出题中…' : '🤖 生成 3 道题加入试卷'}</button>
+            <button class="btn btn-block btn-ai" data-act="eb-ai-gen" ${eb.generating ? 'disabled' : ''}>${eb.generating ? 'AI 出题中…' : '🤖 生成 3 道待审核题'}</button>
           </div>
         </div>
 
@@ -1025,14 +1086,15 @@ function examBuilderModal() {
             <div style="max-height:240px;overflow:auto;border:1px solid var(--border);border-radius:8px;margin-bottom:10px">${selectedHtml}</div>
             <input type="file" id="eb-ocr-file" accept="image/*,.pdf" multiple style="display:none">
             <button class="btn btn-block" data-act="eb-ocr-pick" ${eb.ocrBusy ? 'disabled' : ''}>${eb.ocrBusy ? '识别中…' : '📤 上传图片 / PDF 识别题目'}</button>
-            <div style="max-height:180px;overflow:auto;border:1px dashed var(--border);border-radius:8px;margin-top:10px">${ocrHtml}</div>
+            <div class="form-hint" style="margin:10px 0 6px">待教师确认（AI 出题 / 上传识别）</div>
+            <div style="max-height:180px;overflow:auto;border:1px dashed var(--border);border-radius:8px">${ocrHtml}</div>
           </div>
         </div>
       </div>
 
       <div class="privacy-note">
         <span>📌</span>
-        <div>考试按发放时间对学生可见，收卷时间到点自动收卷并判分；客观题自动判分，大题由 AI 初评后教师复核。上传识别依赖视觉模型（右上角「模型」配置），识别结果需老师确认后才入卷。</div>
+        <div>考试按发放时间开放作答，收卷时间到点自动收卷并判分；客观题自动判分，大题由 AI 初评后教师复核。AI 出题和上传识别结果都必须经老师逐题确认后才入卷；上传识别依赖视觉模型（右上角「模型」配置）。</div>
       </div>
 
       <div class="modal-foot" style="display:flex;justify-content:flex-end;gap:8px">
@@ -1060,20 +1122,61 @@ function formatReleaseTime(ts) {
   return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${hm}`;
 }
 
-/** 计算发放记录的展示状态：未发放 / 今日已发放 / 历史课件 */
+/** 展示状态由发放时间决定；今日/历史由实际上课日期决定 */
 function releaseStatusInfo(r) {
   const now = Date.now();
   const diff = r.scheduledAt - now;
   if (diff > 0) {
     const hours = Math.ceil(diff / 3600000);
     const label = hours < 24 ? `${hours} 小时后发放` : `${Math.ceil(hours / 24)} 天后发放`;
-    return { label, released: false, today: false, style: 'background:#fff4e5;color:#d97706' };
+    return { label, released: false, today: false, upcoming: false, style: 'background:#fff4e5;color:#d97706' };
   }
-  const d = new Date(r.scheduledAt), t = new Date();
-  const today = d.getFullYear() === t.getFullYear() && d.getMonth() === t.getMonth() && d.getDate() === t.getDate();
-  return today
-    ? { label: '今日已发放', released: true, today: true, style: 'background:#ecfdf5;color:#059669' }
-    : { label: '历史课件', released: true, today: false, style: 'background:#f1f5f9;color:#64748b' };
+  const lessonDate = r.lessonDate || lessonDateFromTs(r.scheduledAt);
+  const todayKey = lessonDateFromTs(Date.now());
+  if (lessonDate === todayKey) return { label: '今日已发放', released: true, today: true, upcoming: false, style: 'background:#ecfdf5;color:#059669' };
+  if (lessonDate > todayKey) return { label: '已提前发放', released: true, today: false, upcoming: true, style: 'background:#eff6ff;color:#2563eb' };
+  return { label: '历史课件', released: true, today: false, upcoming: false, style: 'background:#f1f5f9;color:#64748b' };
+}
+
+function lessonDateHeading(date) {
+  const d = new Date(`${date}T12:00:00`);
+  const today = lessonDateFromTs(Date.now());
+  const tomorrow = lessonDateFromTs(Date.now() + 86400000);
+  const week = ['日', '一', '二', '三', '四', '五', '六'][d.getDay()];
+  const md = `${d.getMonth() + 1}月${d.getDate()}日`;
+  if (date === today) return `今日课程 · ${md} 星期${week}`;
+  if (date === tomorrow) return `明日课程 · ${md} 星期${week}`;
+  return `${d.getFullYear()}年${md} · 星期${week}`;
+}
+
+function groupDeckReleases(list, studentMode) {
+  const today = lessonDateFromTs(Date.now());
+  const rank = r => {
+    const date = r.lessonDate || lessonDateFromTs(r.scheduledAt);
+    return !studentMode || date === today ? 0 : (date > today ? 1 : 2);
+  };
+  const sorted = list.slice().sort((a, b) => {
+    const ra = rank(a), rb = rank(b);
+    if (studentMode && ra !== rb) return ra - rb;
+    const da = a.lessonDate || lessonDateFromTs(a.scheduledAt);
+    const dbb = b.lessonDate || lessonDateFromTs(b.scheduledAt);
+    if (da !== dbb) {
+      if (studentMode && ra === 1) return da < dbb ? -1 : 1;
+      return da < dbb ? 1 : -1;
+    }
+    return b.scheduledAt - a.scheduledAt;
+  });
+  const groups = [];
+  sorted.forEach(r => {
+    const date = r.lessonDate || lessonDateFromTs(r.scheduledAt);
+    let group = groups[groups.length - 1];
+    if (!group || group.date !== date) {
+      group = { date, items: [] };
+      groups.push(group);
+    }
+    group.items.push(r);
+  });
+  return groups;
 }
 
 /** 教师端：新增 / 编辑课件发放弹窗 */
@@ -1083,40 +1186,37 @@ function deckReleaseModal() {
   const isEdit = !!draft.id;
   const item = isEdit ? (currentDeckReleases().find(r => r.id === draft.id) || null) : null;
   if (isEdit && !item) return '';
-  const deck = slideDeckOf(db.courseId);
-  if (!deck) {
-    return `<div class="backdrop" data-act="close-deck-release"></div>
-      <div class="modal"><div class="drawer-head"><h3>课件发放</h3><button class="close-btn" data-act="close-deck-release">×</button></div>
-      <div class="modal-body"><div class="empty">当前课程暂无课件图集，无法发放</div></div></div>`;
-  }
   const title = item ? item.title : '';
-  const pageStart = item ? item.pageStart : 1;
-  const pageEnd = item ? item.pageEnd : deck.count;
+  const lessonDate = item ? (item.lessonDate || lessonDateFromTs(item.scheduledAt)) : lessonDateFromTs(Date.now());
   const scheduledAt = item ? item.scheduledAt : (Date.now() + 3600 * 1000);
   const note = item ? (item.note || '') : '';
+  const fileInfo = item
+    ? `<div class="privacy-note"><b>${esc(item.fileName || '历史静态课件')}</b><br>${item.kind === 'pptx' ? `独立上传课件 · ${item.slideCount} 页` : `历史静态课件 · 全册第 ${item.pageStart || 1}-${item.pageEnd || item.slideCount || 1} 页`}；编辑仅调整日期与发放设置，不替换文件。</div>`
+    : '';
   return `
   <div class="backdrop" data-act="close-deck-release"></div>
-  <div class="modal">
+  <div class="modal deck-release-modal">
     <div class="drawer-head">
       <div>
-        <h3>${isEdit ? '编辑课件发放' : '新增课件发放'}</h3>
-        <div class="sub">选择本次发放的课件页码范围与发放时间，到点自动对学生可见</div>
+        <h3>${isEdit ? '编辑课件发放' : '上传并发放每日课件'}</h3>
+        <div class="sub">每次上传一份独立 PPTX；上课日期用于归档，发放时间决定学生何时可见</div>
       </div>
       <button class="close-btn" data-act="close-deck-release">×</button>
     </div>
     <form class="modal-body" id="deck-release-form" onsubmit="return false">
+      ${!isEdit ? `<div class="field">
+        <label>每日独立课件 <span class="danger">*</span></label>
+        <input class="input deck-file-input" type="file" id="dr-file" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation">
+        <div class="form-hint" id="dr-file-info">真实解析每页文字与 PNG/JPEG 图片；支持 .pptx，不支持旧 .ppt、动画和复杂特效，最大 50MB。</div>
+      </div>` : fileInfo}
       <div class="field">
         <label>课件标题</label>
         <input class="input" id="dr-title" value="${esc(title)}" placeholder="例如：第3讲 导数与微分">
       </div>
       <div class="field">
-        <label>页码范围（当前课件共 ${deck.count} 页）</label>
-        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-          <input class="input" type="number" id="dr-page-start" min="1" max="${deck.count}" value="${pageStart}" style="max-width:120px">
-          <span class="muted">至</span>
-          <input class="input" type="number" id="dr-page-end" min="1" max="${deck.count}" value="${pageEnd}" style="max-width:120px">
-          <span class="form-hint" style="margin:0">将发放 ${Math.max(1, Math.abs(pageEnd - pageStart) + 1)} 页</span>
-        </div>
+        <label>上课日期</label>
+        <input class="input" type="date" id="dr-lesson-date" value="${lessonDate}">
+        <div class="form-hint">学生端按此日期归入今日、明日或历史课件，与提前发放时间互不影响。</div>
       </div>
       <div class="field">
         <label>发放时间</label>
@@ -1133,72 +1233,63 @@ function deckReleaseModal() {
         <label>备注（可选）</label>
         <input class="input" id="dr-note" value="${esc(note)}" placeholder="例如：今天上课用">
       </div>
+      <div class="form-hint" id="dr-progress" aria-live="polite"></div>
     </form>
     <div class="modal-foot">
       <button class="btn" data-act="close-deck-release">取消</button>
-      <button class="btn btn-primary" data-act="confirm-deck-release" data-edit="${isEdit ? draft.id : ''}">${isEdit ? '保存修改' : '确认发放'}</button>
+      <button class="btn btn-primary" data-act="confirm-deck-release" data-edit="${isEdit ? draft.id : ''}">${isEdit ? '保存修改' : '解析并确认发放'}</button>
     </div>
   </div>`;
 }
 
-/** 教师端：课件发放管理列表（含预览/编辑/删除），按发放时间倒序 */
-function deckReleaseManageListHtml() {
-  const list = currentDeckReleases().slice().sort((a, b) => b.scheduledAt - a.scheduledAt);
-  if (!list.length) return '<div class="empty">暂无发放记录，点击「新增发放」创建</div>';
-  return list.map(r => {
-    const st = releaseStatusInfo(r);
-    return `<div style="padding:12px 0;border-bottom:1px solid var(--border)">
-      <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
-        <div style="flex:1;min-width:0">
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-            <b style="font-size:13px">${esc(r.title)}</b>
-            <span class="badge" style="${st.style}">${st.label}</span>
-          </div>
-          <div class="q-meta" style="margin-top:4px">
-            <span>第 ${r.pageStart}-${r.pageEnd} 页</span><span>·</span>
-            <span>发放 ${formatReleaseTime(r.scheduledAt)}</span>
-            ${r.note ? `<span>·</span><span>${esc(r.note)}</span>` : ''}
-          </div>
-        </div>
-        <div class="q-actions" style="margin-top:0;flex-shrink:0">
-          <button class="btn btn-sm" data-act="open-slide-deck" data-id="${r.deckId}" data-page-start="${r.pageStart}" data-page-end="${r.pageEnd}" data-title="${esc(r.title)}">预览</button>
-          <button class="btn btn-sm btn-ghost" data-act="edit-deck-release" data-id="${r.id}">编辑</button>
-          <button class="btn btn-sm btn-ghost" style="color:#ef4444" data-act="delete-deck-release" data-id="${r.id}">删除</button>
-        </div>
-      </div>
-    </div>`;
-  }).join('');
+function deckReleaseFileMeta(r) {
+  return r.kind === 'pptx'
+    ? `${esc(r.fileName || '独立课件.pptx')} · ${r.slideCount || 0} 页`
+    : `历史静态课件 · 全册第 ${r.pageStart || 1}-${r.pageEnd || r.slideCount || 1} 页`;
 }
 
-/** 学生端：已发放课件列表（仅显示到发放时间的记录），今日高亮，历史可查 */
+/** 教师端：按实际上课日期分组管理独立课件 */
+function deckReleaseManageListHtml() {
+  const list = currentDeckReleases();
+  if (!list.length) return '<div class="empty">暂无发放记录，点击「新增发放」上传每日独立课件</div>';
+  return groupDeckReleases(list, false).map(group => `<section class="deck-date-group">
+    <div class="deck-date-heading"><b>${lessonDateHeading(group.date)}</b><span>${group.items.length} 份</span></div>
+    ${group.items.map(r => {
+      const st = releaseStatusInfo(r);
+      return `<div class="deck-release-row">
+        <div class="deck-release-info">
+          <div class="deck-release-title"><b>${esc(r.title)}</b><span class="badge" style="${st.style}">${st.label}</span></div>
+          <div class="q-meta"><span>${deckReleaseFileMeta(r)}</span><span>·</span><span>发放 ${formatReleaseTime(r.scheduledAt)}</span>${r.note ? `<span>·</span><span>${esc(r.note)}</span>` : ''}</div>
+        </div>
+        <div class="q-actions deck-release-actions">
+          <button class="btn btn-sm" data-act="open-slide-deck" data-release-id="${esc(r.id)}">预览</button>
+          <button class="btn btn-sm btn-ghost" data-act="edit-deck-release" data-id="${esc(r.id)}">编辑</button>
+          <button class="btn btn-sm btn-ghost" style="color:#ef4444" data-act="delete-deck-release" data-id="${esc(r.id)}">删除</button>
+        </div>
+      </div>`;
+    }).join('')}
+  </section>`).join('');
+}
+
+/** 学生端：只显示已到发放时间的课件，今日优先，提前发放与历史分组可查 */
 function deckReleaseStudentListHtml() {
   const now = Date.now();
-  const list = currentDeckReleases()
-    .filter(r => r.scheduledAt <= now)
-    .slice()
-    .sort((a, b) => b.scheduledAt - a.scheduledAt);
-  if (!list.length) {
-    return `<div class="empty">老师还没有发放课件，请稍后再来查看</div>`;
-  }
-  return list.map(r => {
-    const st = releaseStatusInfo(r);
-    return `<div class="card" style="padding:14px;margin-bottom:10px;border-left:3px solid ${st.today ? '#059669' : '#cbd5e1'}">
-      <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
-        <div style="flex:1;min-width:0">
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-            <b style="font-size:14px">${esc(r.title)}</b>
-            <span class="badge" style="${st.style}">${st.label}</span>
-          </div>
-          <div class="q-meta" style="margin-top:5px">
-            <span>第 ${r.pageStart}-${r.pageEnd} 页</span><span>·</span>
-            <span>发放于 ${formatReleaseTime(r.scheduledAt)}</span>
-            ${r.note ? `<span>·</span><span>${esc(r.note)}</span>` : ''}
-          </div>
+  const list = currentDeckReleases().filter(r => r.scheduledAt <= now);
+  if (!list.length) return '<div class="empty">老师还没有发放课件，请稍后再来查看</div>';
+  return groupDeckReleases(list, true).map(group => `<section class="deck-date-group student-deck-group">
+    <div class="deck-date-heading"><b>${lessonDateHeading(group.date)}</b><span>${group.items.length} 份可查看</span></div>
+    ${group.items.map(r => {
+      const st = releaseStatusInfo(r);
+      const border = st.today ? '#059669' : (st.upcoming ? '#3b82f6' : '#cbd5e1');
+      return `<div class="card deck-student-card" style="border-left-color:${border}">
+        <div class="deck-release-info">
+          <div class="deck-release-title"><b>${esc(r.title)}</b><span class="badge" style="${st.style}">${st.label}</span></div>
+          <div class="q-meta"><span>${deckReleaseFileMeta(r)}</span><span>·</span><span>发放于 ${formatReleaseTime(r.scheduledAt)}</span>${r.note ? `<span>·</span><span>${esc(r.note)}</span>` : ''}</div>
         </div>
-        <button class="btn btn-sm btn-primary" data-act="open-slide-deck" data-id="${r.deckId}" data-page-start="${r.pageStart}" data-page-end="${r.pageEnd}" data-title="${esc(r.title)}" style="flex-shrink:0">查看 PPT</button>
-      </div>
-    </div>`;
-  }).join('');
+        <button class="btn btn-sm btn-primary deck-view-btn" data-act="open-slide-deck" data-release-id="${esc(r.id)}">查看 PPT</button>
+      </div>`;
+    }).join('')}
+  </section>`).join('');
 }
 
 /** 发布弹窗内的「现场新建题目」区块 */

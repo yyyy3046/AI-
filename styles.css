@@ -776,10 +776,48 @@ button.tree-node:active { transform: translateY(-50%); box-shadow: var(--shadow-
 .sd-thumb.active { border-color: var(--brand); opacity: 1; box-shadow: 0 0 0 2px var(--brand-soft); }
 .sd-hint { padding: 8px 14px; font-size: 11px; color: var(--text-3); text-align: center; border-top: 1px solid var(--border); }
 .sd-entry { margin-bottom: 10px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.parsed-stage { flex: 0 1 auto; min-height: 180px; max-height: calc(100vh - 250px); padding: 0; }
+.parsed-slide-canvas { position: relative; width: auto; height: 100%; max-width: 100%; overflow: hidden; background: #fff; container-type: inline-size; }
+.parsed-slide-text { position: absolute; display: flex; flex-direction: column; white-space: pre-wrap; line-height: 1.18; overflow: hidden; overflow-wrap: anywhere; }
+.parsed-slide-shape { position: absolute; display: block; }
+.parsed-slide-image { position: absolute; display: block; object-fit: contain; }
+.sd-thumb.parsed-thumb { background: #fff; }
+.sd-thumb .parsed-thumb-text { position: absolute; left: 5px; right: 5px; top: 5px; bottom: auto; padding: 0; background: transparent; color: #334155; font-size: 9px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sd-loading-modal { min-height: 280px; }
+
+/* 每日独立课件发放 */
+.deck-release-modal { width: 620px; }
+.deck-file-input { padding: 12px; border-style: dashed; background: var(--surface-2); }
+.deck-date-group + .deck-date-group { margin-top: 18px; }
+.deck-date-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-radius: 9px; background: var(--surface-2); color: var(--text-2); font-size: 12px; }
+.deck-date-heading b { color: var(--text); font-size: 12.5px; }
+.deck-release-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 13px 4px; border-bottom: 1px solid var(--border); }
+.deck-release-row:last-child { border-bottom: 0; }
+.deck-release-info { flex: 1; min-width: 0; }
+.deck-release-title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; }
+.deck-release-title b { overflow-wrap: anywhere; }
+.deck-release-info .q-meta { margin-top: 5px; flex-wrap: wrap; overflow-wrap: anywhere; }
+.deck-release-actions { margin-top: 0; flex-shrink: 0; }
+.deck-releases-student { padding: 18px 18px 6px; }
+.deck-student-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 12px; font-size: 14px; }
+.deck-student-head .muted { font-size: 12px; }
+.deck-student-card { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 14px; margin: 10px 0 0; border-left: 3px solid #cbd5e1; box-shadow: none; }
+.deck-student-card .deck-release-title { font-size: 14px; }
+.deck-view-btn { flex-shrink: 0; }
+.deck-summary-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 14px; flex-wrap: wrap; margin: 14px 18px 0; padding: 12px 14px 0; border-top: 1px solid var(--border); font-size: 13px; }
+.deck-summary-head span { color: var(--text-3); font-size: 11px; }
+.tab-count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 3px; border-radius: 999px; background: var(--brand); color: #fff; font-size: 10px; }
 @media (max-width: 640px) {
   .sd-mask { padding: 8px; }
   .sd-thumb { width: 72px; }
   .sd-nav { width: 36px; height: 36px; font-size: 18px; }
+  .parsed-stage { min-height: 150px; max-height: calc(100vh - 230px); }
+  .deck-releases-student { padding: 14px 12px 4px; }
+  .deck-release-row, .deck-student-card { flex-wrap: wrap; gap: 9px; }
+  .deck-release-actions { width: 100%; justify-content: flex-end; }
+  .deck-view-btn { margin-left: auto; }
+  .deck-summary-head { margin: 12px 12px 0; padding-left: 2px; padding-right: 2px; }
+  .deck-release-modal .modal-foot { flex-wrap: wrap; }
 }
 
 /* ============ 表单 ============ */

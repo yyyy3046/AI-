@@ -7,6 +7,7 @@ let liveTimer = null;
 let practiceTimer = null;
 let countdownTimer = null;
 let quizWatchdog = null;
+let deckReleaseTimer = null;
 
 /** 跨课程查找课堂问答（倒计时显示与看门狗共用） */
 function findQuizAssignment(assignmentId) {
@@ -77,6 +78,23 @@ function startQuizWatchdog() {
   quizWatchdog = setInterval(quizWatchdogTick, 1000);
 }
 
+/** 学生停留在课件 PPT 页时，下一份课件到点自动出现 */
+function scheduleDeckReleaseAutoRefresh(page) {
+  if (db.session.role !== 'student' || page !== 'learn' || ui.learnTab !== 'ppt') return;
+  const now = Date.now();
+  const future = currentDeckReleases().map(r => Number(r.scheduledAt)).filter(ts => ts > now);
+  if (!future.length) return;
+  const next = Math.min(...future);
+  deckReleaseTimer = setTimeout(() => {
+    deckReleaseTimer = null;
+    if (location.hash !== '#/student/learn' || ui.learnTab !== 'ppt') return;
+    const top = window.scrollY;
+    render();
+    window.scrollTo(0, top);
+    toast('老师发放的课件已到账，可以查看了');
+  }, Math.min(2147483647, Math.max(250, next - now + 200)));
+}
+
 function parseHash() {
   const raw = (location.hash || '#/login').replace(/^#\/?/, '');
   return raw.split('/').filter(Boolean);
@@ -84,6 +102,10 @@ function parseHash() {
 
 function render() {
   const parts = parseHash();
+  if (deckReleaseTimer) {
+    clearTimeout(deckReleaseTimer);
+    deckReleaseTimer = null;
+  }
   if (liveTimer) {
     clearInterval(liveTimer);
     liveTimer = null;
@@ -159,6 +181,7 @@ function render() {
   }
 
   root.innerHTML = shellView(pageKey, content);
+  scheduleDeckReleaseAutoRefresh(page);
 
   if (ui.gen) {
     const input = document.getElementById('ppt-input');
@@ -288,7 +311,7 @@ document.addEventListener('wheel', event => {
   if (label) label.textContent = Math.round(newScale * 100) + '%';
 }, { passive: false });
 
-document.addEventListener('click', event => {
+document.addEventListener('click', async event => {
   const target = event.target.closest('[data-act]');
   if (!target) return;
   const act = target.dataset.act;
@@ -646,7 +669,7 @@ document.addEventListener('click', event => {
     }
 
     case 'open-exam-builder':
-      openExamBuilder();
+      openExamBuilder(id);
       break;
     case 'close-exam-builder':
       closeExamBuilder();
@@ -729,10 +752,23 @@ document.addEventListener('click', event => {
       break;
     case 'open-slide-deck': {
       const ds = target.dataset;
+      if (ds.releaseId) {
+        const release = currentDeckReleases().find(r => r.id === ds.releaseId);
+        if (!release) { toast('课件发放记录不存在'); break; }
+        if (db.session.role === 'student' && release.scheduledAt > Date.now()) {
+          toast('还没到老师设置的发放时间');
+          break;
+        }
+        await openDeckReleaseViewer(release);
+        break;
+      }
+      releaseSlideDeckAssets();
+      ++slideDeckLoadToken;
       const pageStart = ds.pageStart ? Number(ds.pageStart) : undefined;
       const pageEnd = ds.pageEnd ? Number(ds.pageEnd) : undefined;
       ui.slideDeck = {
         id: ds.id || db.courseId,
+        kind: 'static',
         page: pageStart || Number(ds.page) || 1,
         pageStart, pageEnd,
         title: ds.title || undefined
@@ -741,8 +777,7 @@ document.addEventListener('click', event => {
       break;
     }
     case 'close-slide-deck':
-      ui.slideDeck = null;
-      render();
+      closeSlideDeckViewer();
       break;
     case 'slide-deck-page': {
       if (ui.slideDeck) {
@@ -783,6 +818,7 @@ document.addEventListener('click', event => {
       render();
       break;
     case 'close-deck-release':
+      if (ui.deckReleaseDraft && ui.deckReleaseDraft.busy) { toast('课件正在解析，请稍候'); break; }
       ui.deckReleaseDraft = null;
       render();
       break;
@@ -799,22 +835,57 @@ document.addEventListener('click', event => {
       break;
     }
     case 'confirm-deck-release': {
+      if (ui.deckReleaseDraft && ui.deckReleaseDraft.busy) break;
       const editId = target.dataset.edit || '';
       const title = (document.getElementById('dr-title') || {}).value || '';
-      const pageStart = Number((document.getElementById('dr-page-start') || {}).value) || 1;
-      const pageEnd = Number((document.getElementById('dr-page-end') || {}).value) || 1;
+      const lessonDate = (document.getElementById('dr-lesson-date') || {}).value || '';
       const scheduledVal = (document.getElementById('dr-scheduled') || {}).value || '';
       const note = (document.getElementById('dr-note') || {}).value || '';
+      const fileInput = document.getElementById('dr-file');
+      const file = fileInput && fileInput.files ? fileInput.files[0] : null;
       const scheduledAt = scheduledVal ? new Date(scheduledVal).getTime() : Date.now();
       if (!String(title).trim()) { toast('请填写课件标题'); break; }
-      const ok = editId
-        ? updateDeckRelease(editId, { title, pageStart, pageEnd, scheduledAt, note })
-        : createDeckRelease({ title, pageStart, pageEnd, scheduledAt, note });
-      if (ok) ui.deckReleaseDraft = null;
+      if (!normalizeLessonDate(lessonDate)) { toast('请选择正确的上课日期'); break; }
+      if (!Number.isFinite(scheduledAt)) { toast('请选择正确的发放时间'); break; }
+      if (!editId && !file) { toast('请选择要上传的 .pptx 课件'); break; }
+      if (ui.deckReleaseDraft) ui.deckReleaseDraft.busy = true;
+      target.disabled = true;
+      target.textContent = editId ? '保存中…' : '解析并发放中…';
+      try {
+        if (editId) {
+          updateDeckRelease(editId, { title, lessonDate, scheduledAt, note });
+        } else {
+          await createDeckRelease({
+            file, title, lessonDate, scheduledAt, note,
+            onProgress: info => {
+              const el = document.getElementById('dr-progress');
+              if (!el) return;
+              if (info.phase === 'slides') el.textContent = `正在真实解析 PPTX：${info.current}/${info.total} 页`;
+              else if (info.phase === 'done') el.textContent = '解析完成，正在保存课件…';
+              else el.textContent = '正在读取 PPTX 文件…';
+            }
+          });
+        }
+        ui.deckReleaseDraft = null;
+        render();
+        toast(editId ? '已更新课件发放' : '课件已按设定时间发放');
+      } catch (err) {
+        if (ui.deckReleaseDraft) ui.deckReleaseDraft.busy = false;
+        target.disabled = false;
+        target.textContent = editId ? '保存修改' : '解析并确认发放';
+        toast(err && err.message ? err.message : '课件处理失败', 4200);
+      }
       break;
     }
     case 'delete-deck-release': {
-      if (confirm('确定删除这条课件发放记录吗？')) deleteDeckRelease(target.dataset.id);
+      if (!confirm('确定删除这条课件发放记录吗？上传的独立课件也会一并删除。')) break;
+      try {
+        await deleteDeckRelease(target.dataset.id);
+        render();
+        toast('已删除课件发放');
+      } catch (err) {
+        toast(err && err.message ? err.message : '删除失败');
+      }
       break;
     }
 
@@ -1119,6 +1190,15 @@ document.addEventListener('change', event => {
   }
   if (event.target.id === 'ai-home-question-select') {
     setAiHomeQuestion(event.target.value);
+    return;
+  }
+  if (event.target.id === 'dr-file') {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    const title = document.getElementById('dr-title');
+    if (title && !title.value.trim()) title.value = file.name.replace(/\.pptx$/i, '');
+    const info = document.getElementById('dr-file-info');
+    if (info) info.textContent = `已选择：${file.name} · ${(file.size / 1024 / 1024).toFixed(2)}MB；点击确认后将真实解析每页内容。`;
     return;
   }
   if (event.target.id === 'ppt-input') {

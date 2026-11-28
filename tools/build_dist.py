@@ -17,6 +17,8 @@ JS_FILES = [
     "js/data-math.js",
     "js/data-physics.js",
     "js/data.js",
+    "js/deck-store.js",
+    "js/pptx.js",
     "js/store.js",
     "js/slide-decks.js",
     "js/actions.js",

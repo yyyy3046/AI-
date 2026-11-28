@@ -783,10 +783,48 @@ button.tree-node:active { transform: translateY(-50%); box-shadow: var(--shadow-
 .sd-thumb.active { border-color: var(--brand); opacity: 1; box-shadow: 0 0 0 2px var(--brand-soft); }
 .sd-hint { padding: 8px 14px; font-size: 11px; color: var(--text-3); text-align: center; border-top: 1px solid var(--border); }
 .sd-entry { margin-bottom: 10px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.parsed-stage { flex: 0 1 auto; min-height: 180px; max-height: calc(100vh - 250px); padding: 0; }
+.parsed-slide-canvas { position: relative; width: auto; height: 100%; max-width: 100%; overflow: hidden; background: #fff; container-type: inline-size; }
+.parsed-slide-text { position: absolute; display: flex; flex-direction: column; white-space: pre-wrap; line-height: 1.18; overflow: hidden; overflow-wrap: anywhere; }
+.parsed-slide-shape { position: absolute; display: block; }
+.parsed-slide-image { position: absolute; display: block; object-fit: contain; }
+.sd-thumb.parsed-thumb { background: #fff; }
+.sd-thumb .parsed-thumb-text { position: absolute; left: 5px; right: 5px; top: 5px; bottom: auto; padding: 0; background: transparent; color: #334155; font-size: 9px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sd-loading-modal { min-height: 280px; }
+
+/* 每日独立课件发放 */
+.deck-release-modal { width: 620px; }
+.deck-file-input { padding: 12px; border-style: dashed; background: var(--surface-2); }
+.deck-date-group + .deck-date-group { margin-top: 18px; }
+.deck-date-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-radius: 9px; background: var(--surface-2); color: var(--text-2); font-size: 12px; }
+.deck-date-heading b { color: var(--text); font-size: 12.5px; }
+.deck-release-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 13px 4px; border-bottom: 1px solid var(--border); }
+.deck-release-row:last-child { border-bottom: 0; }
+.deck-release-info { flex: 1; min-width: 0; }
+.deck-release-title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; }
+.deck-release-title b { overflow-wrap: anywhere; }
+.deck-release-info .q-meta { margin-top: 5px; flex-wrap: wrap; overflow-wrap: anywhere; }
+.deck-release-actions { margin-top: 0; flex-shrink: 0; }
+.deck-releases-student { padding: 18px 18px 6px; }
+.deck-student-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 12px; font-size: 14px; }
+.deck-student-head .muted { font-size: 12px; }
+.deck-student-card { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 14px; margin: 10px 0 0; border-left: 3px solid #cbd5e1; box-shadow: none; }
+.deck-student-card .deck-release-title { font-size: 14px; }
+.deck-view-btn { flex-shrink: 0; }
+.deck-summary-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 14px; flex-wrap: wrap; margin: 14px 18px 0; padding: 12px 14px 0; border-top: 1px solid var(--border); font-size: 13px; }
+.deck-summary-head span { color: var(--text-3); font-size: 11px; }
+.tab-count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 3px; border-radius: 999px; background: var(--brand); color: #fff; font-size: 10px; }
 @media (max-width: 640px) {
   .sd-mask { padding: 8px; }
   .sd-thumb { width: 72px; }
   .sd-nav { width: 36px; height: 36px; font-size: 18px; }
+  .parsed-stage { min-height: 150px; max-height: calc(100vh - 230px); }
+  .deck-releases-student { padding: 14px 12px 4px; }
+  .deck-release-row, .deck-student-card { flex-wrap: wrap; gap: 9px; }
+  .deck-release-actions { width: 100%; justify-content: flex-end; }
+  .deck-view-btn { margin-left: auto; }
+  .deck-summary-head { margin: 12px 12px 0; padding-left: 2px; padding-right: 2px; }
+  .deck-release-modal .modal-foot { flex-wrap: wrap; }
 }
 
 /* ============ 表单 ============ */
@@ -6356,6 +6394,13 @@ function clone(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
+/** 本地日期 YYYY-MM-DD；课件的上课日期与发放时间分开保存 */
+function lessonDateFromTs(ts) {
+  const d = new Date(ts);
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 /** 把顶层字段指向指定课程的数据（共享引用，修改即持久） */
 function useCourse(target, courseId) {
   const course = target.courses[courseId];
@@ -6391,7 +6436,11 @@ function buildDeckReleases(courseId) {
     id: `${courseId}-rel-${i + 1}`,
     courseId,
     deckId: courseId,
+    kind: 'static',
     title: r.title,
+    fileName: deck ? deck.file : `${courseId}.pptx`,
+    slideCount: r.pageEnd - r.pageStart + 1,
+    lessonDate: lessonDateFromTs(r.scheduledAt),
     pageStart: r.pageStart,
     pageEnd: r.pageEnd,
     scheduledAt: r.scheduledAt,
@@ -6714,6 +6763,717 @@ function buildSeed() {  const seed = {
 
 </script>
 <script>
+/* ===== js/deck-store.js ===== */
+/* 课件 IndexedDB 持久化：Blob 资源随 deck 一起结构化克隆存储。 */
+(() => {
+  'use strict';
+
+  const DB_NAME = 'zhike-ai-decks';
+  const STORE_NAME = 'decks';
+
+  function deckStoreError(action, error) {
+    const detail = error && error.message ? `：${error.message}` : '';
+    return new Error(`${action}失败${detail}`);
+  }
+
+  function deckStoreOpen() {
+    return new Promise((resolve, reject) => {
+      let request;
+      try {
+        if (!globalThis.indexedDB) {
+          reject(new Error('当前浏览器不支持 IndexedDB，无法保存课件'));
+          return;
+        }
+        request = globalThis.indexedDB.open(DB_NAME, 1);
+      } catch (error) {
+        reject(deckStoreError('打开课件数据库', error));
+        return;
+      }
+
+      let settled = false;
+      request.onupgradeneeded = () => {
+        try {
+          const db = request.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) {
+            db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+          }
+        } catch (error) {
+          settled = true;
+          reject(deckStoreError('初始化课件数据库', error));
+        }
+      };
+      request.onsuccess = () => {
+        if (settled) {
+          request.result.close();
+          return;
+        }
+        settled = true;
+        resolve(request.result);
+      };
+      request.onerror = () => {
+        if (settled) return;
+        settled = true;
+        reject(deckStoreError('打开课件数据库', request.error));
+      };
+      request.onblocked = () => {
+        if (settled) return;
+        settled = true;
+        reject(new Error('课件数据库正被其他页面占用，请关闭相关页面后重试'));
+      };
+    });
+  }
+
+  async function deckStoreOperate(action, mode, operation) {
+    let db;
+    try {
+      db = await deckStoreOpen();
+    } catch (error) {
+      if (error && error.message && /课件|IndexedDB/.test(error.message)) throw error;
+      throw deckStoreError(action, error);
+    }
+
+    return new Promise((resolve, reject) => {
+      let result;
+      let settled = false;
+      const finish = (error) => {
+        if (settled) return;
+        settled = true;
+        db.close();
+        if (error) reject(error);
+        else resolve(result);
+      };
+
+      try {
+        const transaction = db.transaction(STORE_NAME, mode);
+        const request = operation(transaction.objectStore(STORE_NAME));
+        request.onsuccess = () => { result = request.result; };
+        request.onerror = () => finish(deckStoreError(action, request.error));
+        transaction.oncomplete = () => finish();
+        transaction.onerror = () => finish(deckStoreError(action, transaction.error));
+        transaction.onabort = () => finish(deckStoreError(action, transaction.error));
+      } catch (error) {
+        finish(deckStoreError(action, error));
+      }
+    });
+  }
+
+  globalThis.deckStorePut = async function deckStorePut(key, deck) {
+    if (!deck || typeof deck !== 'object') throw new Error('保存课件失败：deck 必须是对象');
+    const record = Object.assign({}, deck, { id: key });
+    await deckStoreOperate('保存课件', 'readwrite', store => store.put(record));
+  };
+
+  globalThis.deckStoreGet = async function deckStoreGet(key) {
+    return deckStoreOperate('读取课件', 'readonly', store => store.get(key));
+  };
+
+  globalThis.deckStoreDelete = async function deckStoreDelete(key) {
+    await deckStoreOperate('删除课件', 'readwrite', store => store.delete(key));
+  };
+
+  globalThis.deckStoreClear = async function deckStoreClear() {
+    await deckStoreOperate('清空课件', 'readwrite', store => store.clear());
+  };
+})();
+
+</script>
+<script>
+/* ===== js/pptx.js ===== */
+/* 无依赖 PPTX 解析：ZIP 中央目录 + 原生 Deflate + OOXML DOM。 */
+(() => {
+  'use strict';
+
+  const MAX_FILE_SIZE = 50 * 1024 * 1024;
+  const MAX_SLIDES = 300;
+  const MAX_ENTRY_SIZE = 128 * 1024 * 1024;
+  const MAX_TOTAL_SIZE = 512 * 1024 * 1024;
+  const RELATIONSHIP_NAMESPACE = /relationships/i;
+
+  class PptxParseError extends Error {}
+
+  function fail(message) {
+    throw new PptxParseError(message);
+  }
+
+  function localName(node) {
+    const name = node.localName || node.nodeName || '';
+    return name.slice(name.lastIndexOf(':') + 1).toLowerCase();
+  }
+
+  function children(element, name) {
+    if (!element) return [];
+    const result = [];
+    for (let node = element.firstChild; node; node = node.nextSibling) {
+      if (node.nodeType === 1 && (!name || localName(node) === name.toLowerCase())) {
+        result.push(node);
+      }
+    }
+    return result;
+  }
+
+  function firstChild(element, name) {
+    return children(element, name)[0] || null;
+  }
+
+  function descendants(element, name) {
+    if (!element) return [];
+    const expected = name.toLowerCase();
+    return Array.from(element.getElementsByTagName('*')).filter(node => localName(node) === expected);
+  }
+
+  function firstDescendant(element, name) {
+    return descendants(element, name)[0] || null;
+  }
+
+  function relationshipAttribute(element, name) {
+    if (!element) return null;
+    for (const attribute of Array.from(element.attributes || [])) {
+      if (localName(attribute) !== name.toLowerCase()) continue;
+      if (attribute.prefix === 'r' || RELATIONSHIP_NAMESPACE.test(attribute.namespaceURI || '')) {
+        return attribute.value;
+      }
+    }
+    return null;
+  }
+
+  function numberAttribute(element, name) {
+    if (!element) return null;
+    const raw = element.getAttribute(name);
+    if (raw === null || raw.trim() === '') return null;
+    const value = Number(raw);
+    if (!Number.isFinite(value) || !Number.isSafeInteger(Math.round(value))) return null;
+    return Math.round(value);
+  }
+
+  function normalizePath(path) {
+    const parts = [];
+    for (const part of path.replace(/\\/g, '/').split('/')) {
+      if (!part || part === '.') continue;
+      if (part === '..') {
+        if (!parts.length) return null;
+        parts.pop();
+      } else {
+        parts.push(part);
+      }
+    }
+    return parts.join('/');
+  }
+
+  function resolveTarget(basePath, target) {
+    if (!target) return null;
+    let value = target.replace(/\\/g, '/').split('#')[0].split('?')[0];
+    try {
+      value = decodeURIComponent(value);
+    } catch (_) {
+      fail('PPTX 关系目标包含无法解码的路径');
+    }
+    if (/^[a-z][a-z\d+.-]*:/i.test(value) || value.startsWith('//')) return null;
+    const slash = basePath.lastIndexOf('/');
+    const baseDirectory = slash < 0 ? '' : basePath.slice(0, slash + 1);
+    return normalizePath(value.startsWith('/') ? value.slice(1) : baseDirectory + value);
+  }
+
+  function crc32(bytes) {
+    if (!crc32.table) {
+      crc32.table = new Uint32Array(256);
+      for (let n = 0; n < 256; n += 1) {
+        let c = n;
+        for (let k = 0; k < 8; k += 1) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+        crc32.table[n] = c >>> 0;
+      }
+    }
+    let crc = 0xffffffff;
+    for (let i = 0; i < bytes.length; i += 1) {
+      crc = crc32.table[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+    }
+    return (crc ^ 0xffffffff) >>> 0;
+  }
+
+  function createZip(bytes) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const u16 = offset => {
+      if (offset < 0 || offset + 2 > bytes.length) fail('PPTX 的 ZIP 目录已损坏');
+      return view.getUint16(offset, true);
+    };
+    const u32 = offset => {
+      if (offset < 0 || offset + 4 > bytes.length) fail('PPTX 的 ZIP 目录已损坏');
+      return view.getUint32(offset, true);
+    };
+
+    let eocd = -1;
+    const earliest = Math.max(0, bytes.length - 22 - 65535);
+    for (let offset = bytes.length - 22; offset >= earliest; offset -= 1) {
+      if (u32(offset) !== 0x06054b50) continue;
+      if (offset + 22 + u16(offset + 20) === bytes.length) {
+        eocd = offset;
+        break;
+      }
+    }
+    if (eocd < 0) fail('PPTX 文件损坏：未找到 ZIP 结尾目录');
+
+    const disk = u16(eocd + 4);
+    const centralDisk = u16(eocd + 6);
+    const diskEntries = u16(eocd + 8);
+    const totalEntries = u16(eocd + 10);
+    const centralSize = u32(eocd + 12);
+    const centralOffset = u32(eocd + 16);
+    if (disk === 0xffff || centralDisk === 0xffff || diskEntries === 0xffff ||
+        totalEntries === 0xffff || centralSize === 0xffffffff || centralOffset === 0xffffffff) {
+      fail('暂不支持 ZIP64 格式的 PPTX 文件');
+    }
+    if (disk !== 0 || centralDisk !== 0 || diskEntries !== totalEntries) {
+      fail('暂不支持跨多个磁盘的 ZIP/PPTX 文件');
+    }
+    if (!totalEntries || centralOffset + centralSize > eocd) {
+      fail('PPTX 的 ZIP 中央目录为空或越界');
+    }
+
+    const entries = new Map();
+    const nameDecoder = new TextDecoder('utf-8');
+    let position = centralOffset;
+    let declaredTotalSize = 0;
+    const centralEnd = centralOffset + centralSize;
+    for (let index = 0; index < totalEntries; index += 1) {
+      if (position + 46 > centralEnd || u32(position) !== 0x02014b50) {
+        fail('PPTX 的 ZIP 中央目录项已损坏');
+      }
+      const versionNeeded = u16(position + 6);
+      const flags = u16(position + 8);
+      const method = u16(position + 10);
+      const crc = u32(position + 16);
+      const compressedSize = u32(position + 20);
+      const size = u32(position + 24);
+      const nameLength = u16(position + 28);
+      const extraLength = u16(position + 30);
+      const commentLength = u16(position + 32);
+      const diskStart = u16(position + 34);
+      const localOffset = u32(position + 42);
+      const next = position + 46 + nameLength + extraLength + commentLength;
+      if (next > centralEnd) fail('PPTX 的 ZIP 中央目录项长度越界');
+      if (versionNeeded === 45 || compressedSize === 0xffffffff || size === 0xffffffff ||
+          localOffset === 0xffffffff || diskStart === 0xffff) {
+        fail('暂不支持 ZIP64 格式的 PPTX 文件');
+      }
+      if (diskStart !== 0) fail('暂不支持跨多个磁盘的 ZIP/PPTX 文件');
+      if ((flags & 0x0001) || (flags & 0x0040) || (flags & 0x2000)) {
+        fail('暂不支持加密的 ZIP/PPTX 文件');
+      }
+      if (method !== 0 && method !== 8) {
+        fail(`暂不支持 ZIP 压缩方式 ${method}，仅支持存储和 Deflate`);
+      }
+
+      const rawName = nameDecoder.decode(bytes.subarray(position + 46, position + 46 + nameLength));
+      position = next;
+      if (rawName.endsWith('/') || rawName.endsWith('\\')) continue;
+      const name = normalizePath(rawName);
+      if (!name) fail('PPTX 的 ZIP 中包含非法文件路径');
+      if (entries.has(name)) fail(`PPTX 的 ZIP 中存在重复文件：${name}`);
+      if (size > MAX_ENTRY_SIZE) fail(`PPTX 条目解压后过大：${name}`);
+      declaredTotalSize += size;
+      if (declaredTotalSize > MAX_TOTAL_SIZE) fail('PPTX 解压后的总大小超过 512MB 安全限制');
+      entries.set(name, { name, flags, method, crc, compressedSize, size, localOffset });
+    }
+
+    async function read(entryOrPath) {
+      const entry = typeof entryOrPath === 'string' ? entries.get(entryOrPath) : entryOrPath;
+      if (!entry) fail('PPTX 文件损坏：缺少所需的 ZIP 条目');
+      const offset = entry.localOffset;
+      if (offset + 30 > centralOffset || u32(offset) !== 0x04034b50) {
+        fail(`PPTX 的本地文件头已损坏：${entry.name}`);
+      }
+      const localFlags = u16(offset + 6);
+      const localMethod = u16(offset + 8);
+      if ((localFlags & 0x0001) || (localFlags & 0x0040) || (localFlags & 0x2000)) {
+        fail('暂不支持加密的 ZIP/PPTX 文件');
+      }
+      if (localMethod !== entry.method) fail(`PPTX 压缩信息不一致：${entry.name}`);
+      const dataOffset = offset + 30 + u16(offset + 26) + u16(offset + 28);
+      const dataEnd = dataOffset + entry.compressedSize;
+      if (dataOffset > centralOffset || dataEnd > centralOffset || dataEnd > bytes.length) {
+        fail(`PPTX 条目数据越界：${entry.name}`);
+      }
+      if (entry.method === 0 && entry.compressedSize !== entry.size) {
+        fail(`PPTX 未压缩条目的大小不一致：${entry.name}`);
+      }
+      const compressed = bytes.subarray(dataOffset, dataEnd);
+      let output;
+      if (entry.method === 0) {
+        output = compressed.slice();
+      } else {
+        if (typeof DecompressionStream !== 'function') {
+          fail('当前浏览器不支持 Deflate 解压，无法解析该 PPTX');
+        }
+        try {
+          const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+          const reader = stream.getReader();
+          const chunks = [];
+          let length = 0;
+          while (true) {
+            const item = await reader.read();
+            if (item.done) break;
+            const chunk = item.value;
+            length += chunk.length;
+            if (length > entry.size || length > MAX_ENTRY_SIZE) {
+              fail(`PPTX 条目解压后大小异常：${entry.name}`);
+            }
+            chunks.push(chunk);
+          }
+          output = new Uint8Array(length);
+          let writeOffset = 0;
+          for (const chunk of chunks) {
+            output.set(chunk, writeOffset);
+            writeOffset += chunk.length;
+          }
+        } catch (error) {
+          if (error instanceof PptxParseError) throw error;
+          fail(`PPTX 条目解压失败，文件可能损坏：${entry.name}`);
+        }
+      }
+      if (output.length !== entry.size) fail(`PPTX 条目解压大小不符：${entry.name}`);
+      if (crc32(output) !== entry.crc) fail(`PPTX 条目校验失败，文件已损坏：${entry.name}`);
+      return output;
+    }
+
+    return { entries, read };
+  }
+
+  function parseXml(text, path) {
+    if (typeof DOMParser !== 'function') fail('当前浏览器不支持 XML 解析，无法解析 PPTX');
+    let document;
+    try {
+      document = new DOMParser().parseFromString(text, 'application/xml');
+    } catch (_) {
+      fail(`PPTX 的 XML 文件无法解析：${path}`);
+    }
+    if (!document.documentElement || localName(document.documentElement) === 'parsererror' ||
+        firstDescendant(document, 'parsererror')) {
+      fail(`PPTX 的 XML 文件已损坏：${path}`);
+    }
+    return document;
+  }
+
+  async function readXml(zip, path, required = true) {
+    const entry = zip.entries.get(path);
+    if (!entry) {
+      if (required) fail(`PPTX 文件损坏：缺少 ${path}`);
+      return null;
+    }
+    const bytes = await zip.read(entry);
+    let text;
+    try {
+      text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    } catch (_) {
+      fail(`PPTX 的 XML 不是有效的 UTF-8 文本：${path}`);
+    }
+    return parseXml(text, path);
+  }
+
+  async function readRelationships(zip, path, required = true) {
+    const document = await readXml(zip, path, required);
+    const relationships = new Map();
+    if (!document) return relationships;
+    for (const element of descendants(document, 'Relationship')) {
+      const id = element.getAttribute('Id');
+      const target = element.getAttribute('Target');
+      if (!id || !target) continue;
+      relationships.set(id, {
+        target,
+        type: element.getAttribute('Type') || '',
+        external: (element.getAttribute('TargetMode') || '').toLowerCase() === 'external'
+      });
+    }
+    return relationships;
+  }
+
+  function colorOf(styles) {
+    const schemeColors = {
+      tx1: '000000', dk1: '000000', bg1: 'FFFFFF', lt1: 'FFFFFF',
+      tx2: '404040', dk2: '404040', bg2: 'FFFFFF', lt2: 'FFFFFF',
+      accent1: '4472C4', accent2: 'ED7D31', accent3: 'A5A5A5',
+      accent4: 'FFC000', accent5: '5B9BD5', accent6: '70AD47'
+    };
+    for (const style of styles) {
+      const fill = firstChild(style, 'solidFill');
+      if (!fill) continue;
+      const rgb = firstChild(fill, 'srgbClr');
+      const value = rgb && rgb.getAttribute('val');
+      if (value && /^[0-9a-f]{6}$/i.test(value)) return value.toUpperCase();
+      const scheme = firstChild(fill, 'schemeClr');
+      const schemeValue = scheme && scheme.getAttribute('val');
+      if (schemeValue && schemeColors[schemeValue]) return schemeColors[schemeValue];
+    }
+    return '000000';
+  }
+
+  function textStyle(txBody, paragraph) {
+    const runProperties = firstDescendant(paragraph, 'rPr');
+    const paragraphProperties = firstChild(paragraph, 'pPr');
+    const defaultProperties = firstChild(paragraphProperties, 'defRPr');
+    let level = paragraphProperties ? Number(paragraphProperties.getAttribute('lvl') || 0) : 0;
+    if (!Number.isInteger(level) || level < 0 || level > 8) level = 0;
+    const listStyle = firstChild(txBody, 'lstStyle');
+    const listParagraphProperties = firstChild(listStyle, `lvl${level + 1}pPr`);
+    const listDefaultProperties = firstChild(listParagraphProperties, 'defRPr');
+    const styles = [runProperties, defaultProperties, listDefaultProperties].filter(Boolean);
+
+    let fontSize = 18;
+    for (const style of styles) {
+      const size = Number(style.getAttribute('sz'));
+      if (Number.isFinite(size) && size > 0) {
+        fontSize = size / 100;
+        break;
+      }
+    }
+
+    let bold = false;
+    for (const style of styles) {
+      const value = style.getAttribute('b');
+      if (value === null) continue;
+      bold = value === '1' || value.toLowerCase() === 'true' || value.toLowerCase() === 'on';
+      break;
+    }
+
+    let align = 'l';
+    const alignments = { l: 'l', ctr: 'ctr', r: 'r', just: 'just', dist: 'just' };
+    for (const properties of [paragraphProperties, listParagraphProperties]) {
+      const value = properties && properties.getAttribute('algn');
+      if (value && alignments[value]) {
+        align = alignments[value];
+        break;
+      }
+    }
+
+    const bodyProperties = firstChild(txBody, 'bodyPr');
+    const anchor = bodyProperties && bodyProperties.getAttribute('anchor');
+    const valign = anchor === 'ctr' ? 'ctr' : (anchor === 'b' ? 'b' : 't');
+    return { fontSize, bold, color: colorOf(styles), align, valign };
+  }
+
+  function transformOf(shape) {
+    const shapeProperties = firstChild(shape, 'spPr');
+    const transform = firstChild(shapeProperties, 'xfrm') || firstDescendant(shapeProperties, 'xfrm');
+    const offset = firstChild(transform, 'off');
+    const extent = firstChild(transform, 'ext');
+    const x = numberAttribute(offset, 'x');
+    const y = numberAttribute(offset, 'y');
+    const cx = numberAttribute(extent, 'cx');
+    const cy = numberAttribute(extent, 'cy');
+    return {
+      x, y,
+      cx: cx !== null && cx >= 0 ? cx : null,
+      cy: cy !== null && cy >= 0 ? cy : null
+    };
+  }
+
+  function applyTransform(shape, kind, flow, text, fontSize) {
+    const transform = transformOf(shape);
+    const lineCount = kind === 'text' ? Math.max(1, text.split('\n').length) : 1;
+    const defaultHeight = kind === 'text'
+      ? Math.max(flow.height * 0.08, lineCount * fontSize * 12700 * 1.35 + 182880)
+      : flow.height * 0.36;
+    const defaultWidth = kind === 'text' ? flow.textWidth : flow.width * 0.5;
+    const x = transform.x !== null ? transform.x : flow.x;
+    const y = transform.y !== null ? transform.y : flow.y;
+    const cx = transform.cx !== null ? transform.cx : Math.round(defaultWidth);
+    const cy = transform.cy !== null ? transform.cy : Math.round(defaultHeight);
+    if (transform.y === null) flow.y = y + cy + flow.gap;
+    return { x, y, cx, cy };
+  }
+
+  function parseVectorShape(shape, flow) {
+    const shapeProperties = firstChild(shape, 'spPr');
+    const fill = firstChild(shapeProperties, 'solidFill');
+    if (!fill) return null;
+    const geometry = firstChild(shapeProperties, 'prstGeom');
+    const preset = geometry ? (geometry.getAttribute('prst') || 'rect') : 'rect';
+    const box = applyTransform(shape, 'image', flow, '', 18);
+    return {
+      type: 'shape', shape: preset === 'ellipse' ? 'ellipse' : (preset === 'roundRect' ? 'roundRect' : 'rect'),
+      fill: colorOf([shapeProperties]),
+      x: box.x, y: box.y, cx: box.cx, cy: box.cy
+    };
+  }
+
+  function parseText(shape, flow) {
+    const txBody = firstChild(shape, 'txBody');
+    if (!txBody) return null;
+    const paragraphs = children(txBody, 'p');
+    const texts = paragraphs.map(paragraph =>
+      descendants(paragraph, 't').map(node => node.textContent || '').join('')
+    );
+    if (!texts.some(text => text.length > 0)) return null;
+    const text = texts.join('\n');
+    const styleParagraph = paragraphs[texts.findIndex(value => value.length > 0)] || paragraphs[0];
+    const style = textStyle(txBody, styleParagraph);
+    const box = applyTransform(shape, 'text', flow, text, style.fontSize);
+    return {
+      type: 'text', text,
+      x: box.x, y: box.y, cx: box.cx, cy: box.cy,
+      fontSize: style.fontSize, bold: style.bold, color: style.color,
+      align: style.align, valign: style.valign
+    };
+  }
+
+  function imageMime(bytes) {
+    if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e &&
+        bytes[3] === 0x47 && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a) {
+      return 'image/png';
+    }
+    if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+      return 'image/jpeg';
+    }
+    return null;
+  }
+
+  async function parseImage(picture, flow, relationships, slidePath, context) {
+    const blip = firstDescendant(picture, 'blip');
+    const embed = relationshipAttribute(blip, 'embed');
+    if (!blip || !embed) return null;
+    const relationship = relationships.get(embed);
+    if (!relationship || relationship.external) {
+      context.unsupported.push(`第 ${context.page} 页的外部或失效图片关系已忽略`);
+      return null;
+    }
+    const mediaPath = resolveTarget(slidePath, relationship.target);
+    if (!mediaPath || !zipHas(context.zip, mediaPath)) {
+      context.unsupported.push(`第 ${context.page} 页缺少图片资源：${mediaPath || relationship.target}`);
+      return null;
+    }
+
+    let assetId = context.assetPaths.get(mediaPath);
+    if (!assetId) {
+      const bytes = await context.zip.read(mediaPath);
+      const mime = imageMime(bytes);
+      if (!mime) {
+        context.unsupported.push(`第 ${context.page} 页的图片格式不受支持：${mediaPath}`);
+        return null;
+      }
+      assetId = `asset${++context.assetCounter}`;
+      context.assetPaths.set(mediaPath, assetId);
+      context.assets[assetId] = new Blob([bytes], { type: mime });
+    }
+    const box = applyTransform(picture, 'image', flow, '', 18);
+    return { type: 'image', assetId, x: box.x, y: box.y, cx: box.cx, cy: box.cy };
+  }
+
+  function zipHas(zip, path) {
+    return zip.entries.has(path);
+  }
+
+  async function parseSlide(zip, slidePath, width, height, context) {
+    const document = await readXml(zip, slidePath);
+    const slash = slidePath.lastIndexOf('/');
+    const fileName = slidePath.slice(slash + 1);
+    const relationshipPath = `${slidePath.slice(0, slash + 1)}_rels/${fileName}.rels`;
+    const relationships = await readRelationships(zip, relationshipPath, false);
+    const elements = [];
+    const flow = {
+      width, height,
+      x: Math.round(width * 0.06),
+      y: Math.round(height * 0.08),
+      textWidth: Math.round(width * 0.88),
+      gap: Math.round(height * 0.025)
+    };
+    const shapeTree = firstDescendant(document, 'spTree');
+    const shapes = shapeTree ? Array.from(shapeTree.getElementsByTagName('*')).filter(node => {
+      const name = localName(node);
+      return name === 'sp' || name === 'pic';
+    }) : [];
+    for (const shape of shapes) {
+      if (localName(shape) === 'sp') {
+        const vector = parseVectorShape(shape, flow);
+        if (vector) elements.push(vector);
+        const text = parseText(shape, flow);
+        if (text) elements.push(text);
+      } else {
+        const image = await parseImage(shape, flow, relationships, slidePath, context);
+        if (image) elements.push(image);
+      }
+    }
+    return { elements };
+  }
+
+  async function parse(file, onProgress) {
+    if (!file || !/\.pptx$/i.test(file.name || '')) fail('仅支持扩展名为 .pptx 的文件');
+    if (typeof file.arrayBuffer !== 'function') fail('当前浏览器无法读取所选文件');
+    if (typeof file.size === 'number' && file.size > MAX_FILE_SIZE) fail('PPTX 文件不能超过 50MB');
+    if (typeof TextDecoder !== 'function' || typeof Blob !== 'function') {
+      fail('当前浏览器缺少解析 PPTX 所需的文本或 Blob 能力');
+    }
+    const progress = (phase, current, total) => {
+      if (typeof onProgress === 'function') onProgress({ phase, current, total });
+    };
+
+    progress('read', 0, 1);
+    let buffer;
+    try {
+      buffer = await file.arrayBuffer();
+    } catch (_) {
+      fail('读取 PPTX 文件失败，请重新选择文件');
+    }
+    if (buffer.byteLength > MAX_FILE_SIZE) fail('PPTX 文件不能超过 50MB');
+    const bytes = new Uint8Array(buffer);
+    if (bytes.length >= 8 && bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 &&
+        bytes[3] === 0xe0 && bytes[4] === 0xa1 && bytes[5] === 0xb1 && bytes[6] === 0x1a && bytes[7] === 0xe1) {
+      fail('暂不支持加密的 PPTX 文件');
+    }
+    progress('read', 1, 1);
+
+    const zip = createZip(bytes);
+    progress('zip', 1, 1);
+    const presentationPath = 'ppt/presentation.xml';
+    const presentation = await readXml(zip, presentationPath);
+    const presentationRelationships = await readRelationships(zip, 'ppt/_rels/presentation.xml.rels');
+    const sizeElement = firstDescendant(presentation, 'sldSz');
+    const width = numberAttribute(sizeElement, 'cx');
+    const height = numberAttribute(sizeElement, 'cy');
+    if (width === null || height === null || width <= 0 || height <= 0) {
+      fail('PPTX 缺少有效的幻灯片尺寸');
+    }
+
+    const slideList = firstDescendant(presentation, 'sldIdLst');
+    const slideIds = children(slideList, 'sldId');
+    if (!slideIds.length) fail('PPTX 中未找到幻灯片');
+    if (slideIds.length > MAX_SLIDES) fail('PPTX 幻灯片不能超过 300 页');
+    const slidePaths = slideIds.map((slideId, index) => {
+      const id = relationshipAttribute(slideId, 'id');
+      const relationship = id && presentationRelationships.get(id);
+      if (!relationship || relationship.external || !/\/slide$/i.test(relationship.type)) {
+        fail(`第 ${index + 1} 页的幻灯片关系缺失或无效`);
+      }
+      const path = resolveTarget(presentationPath, relationship.target);
+      if (!path || !zip.entries.has(path)) fail(`第 ${index + 1} 页对应的幻灯片文件缺失`);
+      return path;
+    });
+
+    const deck = { width, height, slides: [], assets: {}, unsupported: [] };
+    const context = {
+      zip, page: 0, assets: deck.assets, unsupported: deck.unsupported,
+      assetPaths: new Map(), assetCounter: 0
+    };
+    progress('slides', 0, slidePaths.length);
+    for (let index = 0; index < slidePaths.length; index += 1) {
+      context.page = index + 1;
+      deck.slides.push(await parseSlide(zip, slidePaths[index], width, height, context));
+      progress('slides', index + 1, slidePaths.length);
+    }
+    progress('done', 1, 1);
+    return deck;
+  }
+
+  globalThis.pptxParseFile = async function pptxParseFile(file, onProgress) {
+    try {
+      return await parse(file, onProgress);
+    } catch (error) {
+      if (error instanceof PptxParseError) throw error;
+      const detail = error && error.message ? `：${error.message}` : '';
+      throw new PptxParseError(`解析 PPTX 失败${detail}`);
+    }
+  };
+})();
+
+</script>
+<script>
 /* ===== js/store.js ===== */
 /* ============================================================
  * 状态管理、本地持久化、AI 服务
@@ -6814,6 +7574,11 @@ function loadDb() {
           /* 兼容旧数据：缺少真题库或限时字段时补默认值 */
           if (!Array.isArray(data.examQuestions)) data.examQuestions = [];
           if (!Array.isArray(data.deckReleases)) data.deckReleases = [];
+          data.deckReleases.forEach(r => {
+            if (!r.lessonDate) r.lessonDate = lessonDateFromTs(r.scheduledAt || r.createdAt || Date.now());
+            if (!r.kind) r.kind = 'static';
+            if (!r.slideCount) r.slideCount = r.pageEnd && r.pageStart ? r.pageEnd - r.pageStart + 1 : 0;
+          });
           (data.assignments || []).forEach(a => {
             if (a.mode === 'quiz' && !a.duration) a.duration = 10;
             if (a.mode === 'exam') {
@@ -6827,7 +7592,14 @@ function loadDb() {
            仅替换 courses（教材/知识点/题目等内容），保留学生答题进度、错题等顶层数据；
            API Key 存在独立的 localStorage 键，不受影响。 */
         if (parsed.seedVersion !== SEED_VERSION) {
+          const uploadedReleases = {};
+          Object.entries(parsed.courses).forEach(([courseId, data]) => {
+            uploadedReleases[courseId] = (data.deckReleases || []).filter(r => r.kind === 'pptx' && r.deckKey);
+          });
           const fresh = buildSeed();
+          Object.entries(fresh.courses).forEach(([courseId, data]) => {
+            data.deckReleases = [...(uploadedReleases[courseId] || []), ...(data.deckReleases || [])];
+          });
           parsed.courses = fresh.courses;
           parsed.seedVersion = SEED_VERSION;
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed)); } catch (e) { /* ignore */ }
@@ -6851,6 +7623,9 @@ function saveDb() {
 }
 
 function resetDb() {
+  if (typeof deckStoreClear === 'function') deckStoreClear().catch(err => console.warn('清理本地上传课件失败', err));
+  if (typeof releaseSlideDeckAssets === 'function') releaseSlideDeckAssets();
+  if (typeof slideDeckLoadToken !== 'undefined') ++slideDeckLoadToken;
   db = buildSeed();
   ui.chapterId = db.mindMap[0].id;
   ui.sectionId = db.mindMap[0].sections[0].id;
@@ -7025,6 +7800,14 @@ function toLocalInputValue(ts) {
   const d = new Date(ts);
   const pad = n => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** 把日期输入框的 YYYY-MM-DD 规范化为本地日期；非法值返回空串 */
+function normalizeLessonDate(value) {
+  const text = String(value || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return '';
+  const d = new Date(`${text}T12:00:00`);
+  return Number.isNaN(d.getTime()) || lessonDateFromTs(d.getTime()) !== text ? '' : text;
 }
 
 function remainingText(assignment) {
@@ -7676,14 +8459,74 @@ function slideImgSrc(deck, page) {
   return `${deck.dir}/slide_${String(n).padStart(2, '0')}.png`;
 }
 
-/** 当前幻灯片浏览的有效页码上下界（支持发放范围限定） */
+let slideDeckLoadToken = 0;
+
+/** 释放真实解析课件产生的图片 Object URL */
+function releaseSlideDeckAssets() {
+  const state = typeof ui !== 'undefined' && ui ? ui.slideDeck : null;
+  const urls = state && state.deck && state.deck._urls;
+  if (urls) Object.values(urls).forEach(url => URL.revokeObjectURL(url));
+  if (state && state.deck) state.deck._urls = {};
+}
+
+function slideDeckAssetUrl(deck, assetId) {
+  if (!deck || !deck.assets || !deck.assets[assetId]) return '';
+  if (!deck._urls) deck._urls = {};
+  if (!deck._urls[assetId]) deck._urls[assetId] = URL.createObjectURL(deck.assets[assetId]);
+  return deck._urls[assetId];
+}
+
+/** 打开一条发放记录；真实 PPTX 从 IndexedDB 异步读取，旧静态记录保持兼容 */
+async function openDeckReleaseViewer(release) {
+  releaseSlideDeckAssets();
+  const token = ++slideDeckLoadToken;
+  const isParsed = release.kind === 'pptx';
+  ui.slideDeck = {
+    id: isParsed ? release.deckKey : (release.deckId || db.courseId),
+    releaseId: release.id,
+    kind: isParsed ? 'pptx' : 'static',
+    page: isParsed ? 1 : (Number(release.pageStart) || 1),
+    pageStart: isParsed ? undefined : release.pageStart,
+    pageEnd: isParsed ? undefined : release.pageEnd,
+    title: release.title,
+    loading: isParsed,
+    error: '',
+    deck: null
+  };
+  render();
+  if (!isParsed) return;
+  try {
+    const deck = await deckStoreGet(release.deckKey);
+    if (token !== slideDeckLoadToken || !ui.slideDeck || ui.slideDeck.releaseId !== release.id) return;
+    if (!deck || !Array.isArray(deck.slides) || !deck.slides.length) throw new Error('本地课件内容不存在，请教师重新上传');
+    ui.slideDeck.deck = deck;
+    ui.slideDeck.loading = false;
+    render();
+  } catch (err) {
+    if (token !== slideDeckLoadToken || !ui.slideDeck || ui.slideDeck.releaseId !== release.id) return;
+    ui.slideDeck.loading = false;
+    ui.slideDeck.error = err && err.message ? err.message : '课件读取失败';
+    render();
+  }
+}
+
+function closeSlideDeckViewer() {
+  ++slideDeckLoadToken;
+  releaseSlideDeckAssets();
+  ui.slideDeck = null;
+  render();
+}
+
+/** 当前幻灯片浏览的有效页码上下界（支持静态发放范围与真实解析课件） */
 function slideDeckBounds() {
   if (typeof ui === 'undefined' || !ui || !ui.slideDeck) return null;
-  const deck = SLIDE_DECKS[ui.slideDeck.id];
-  if (!deck) return null;
-  const total = deck.count;
-  const a = Math.max(1, Number(ui.slideDeck.pageStart) || 1);
-  const b = Math.min(total, Number(ui.slideDeck.pageEnd) || total);
+  const state = ui.slideDeck;
+  const total = state.kind === 'pptx'
+    ? (state.deck && Array.isArray(state.deck.slides) ? state.deck.slides.length : 0)
+    : (SLIDE_DECKS[state.id] ? SLIDE_DECKS[state.id].count : 0);
+  if (!total) return null;
+  const a = Math.max(1, Number(state.pageStart) || 1);
+  const b = Math.min(total, Number(state.pageEnd) || total);
   return { total, lo: Math.min(a, b), hi: Math.max(a, b) };
 }
 
@@ -7695,8 +8538,7 @@ document.addEventListener('keydown', e => {
   const b = slideDeckBounds();
   if (!b) return;
   if (e.key === 'Escape') {
-    ui.slideDeck = null;
-    render();
+    closeSlideDeckViewer();
   } else if (e.key === 'ArrowRight' || e.key === ' ') {
     e.preventDefault();
     ui.slideDeck.page = Math.min(b.hi, (ui.slideDeck.page || b.lo) + 1);
@@ -8496,62 +9338,76 @@ function currentDeckReleases() {
   return db.deckReleases;
 }
 
-function createDeckRelease(opts) {
-  const deck = slideDeckOf(db.courseId);
-  if (!deck) { toast('当前课程暂无课件图集'); return false; }
+async function createDeckRelease(opts) {
+  const file = opts.file;
   const title = String(opts.title || '').trim();
-  if (!title) { toast('请填写课件标题'); return false; }
-  const lo = Math.max(1, Math.min(deck.count, Number(opts.pageStart) || 1));
-  const hi = Math.max(1, Math.min(deck.count, Number(opts.pageEnd) || deck.count));
-  const pageStart = Math.min(lo, hi), pageEnd = Math.max(lo, hi);
-  const scheduledAt = Number(opts.scheduledAt) || Date.now();
-  const list = currentDeckReleases();
-  list.unshift({
-    id: `${db.courseId}-rel-${Date.now()}`,
-    courseId: db.courseId,
-    deckId: db.courseId,
-    title,
-    pageStart,
-    pageEnd,
-    scheduledAt,
-    createdAt: Date.now(),
-    note: String(opts.note || '').trim()
-  });
-  saveDb(); render();
-  toast('课件发放已创建');
-  return true;
+  const lessonDate = normalizeLessonDate(opts.lessonDate);
+  const scheduledAt = Number(opts.scheduledAt);
+  if (!file) throw new Error('请选择要上传的 .pptx 课件');
+  if (!title) throw new Error('请填写课件标题');
+  if (!lessonDate) throw new Error('请选择正确的上课日期');
+  if (!Number.isFinite(scheduledAt) || scheduledAt <= 0) throw new Error('请选择正确的发放时间');
+
+  const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const deckKey = `${db.courseId}-deck-${stamp}`;
+  let stored = false;
+  try {
+    const parsed = await pptxParseFile(file, opts.onProgress);
+    if (!parsed.slides.length) throw new Error('这份 PPTX 没有可发放的幻灯片');
+    await deckStorePut(deckKey, parsed);
+    stored = true;
+    const item = {
+      id: `${db.courseId}-rel-${stamp}`,
+      courseId: db.courseId,
+      kind: 'pptx',
+      deckKey,
+      deckId: deckKey,
+      title,
+      fileName: file.name,
+      slideCount: parsed.slides.length,
+      lessonDate,
+      scheduledAt,
+      createdAt: Date.now(),
+      note: String(opts.note || '').trim()
+    };
+    currentDeckReleases().unshift(item);
+    saveDb();
+    return item;
+  } catch (err) {
+    if (stored) {
+      try { await deckStoreDelete(deckKey); } catch (cleanupErr) { console.warn('清理未完成课件失败', cleanupErr); }
+    }
+    throw err;
+  }
 }
 
 function updateDeckRelease(id, opts) {
   const list = currentDeckReleases();
   const item = list.find(r => r.id === id);
-  if (!item) { toast('记录不存在'); return false; }
-  const deck = SLIDE_DECKS[item.deckId] || slideDeckOf(db.courseId);
-  const max = deck ? deck.count : (item.pageEnd || 1);
-  if (opts.title != null) {
-    const t = String(opts.title).trim();
-    if (t) item.title = t; else { toast('标题不能为空'); return false; }
-  }
-  if (opts.pageStart != null || opts.pageEnd != null) {
-    const lo = opts.pageStart != null ? Math.max(1, Math.min(max, Number(opts.pageStart) || 1)) : item.pageStart;
-    const hi = opts.pageEnd != null ? Math.max(1, Math.min(max, Number(opts.pageEnd) || max)) : item.pageEnd;
-    item.pageStart = Math.min(lo, hi);
-    item.pageEnd = Math.max(lo, hi);
-  }
-  if (opts.scheduledAt != null) item.scheduledAt = Number(opts.scheduledAt) || item.scheduledAt;
+  if (!item) throw new Error('课件发放记录不存在');
+  const title = String(opts.title == null ? item.title : opts.title).trim();
+  const lessonDate = normalizeLessonDate(opts.lessonDate == null ? item.lessonDate : opts.lessonDate);
+  const scheduledAt = opts.scheduledAt == null ? item.scheduledAt : Number(opts.scheduledAt);
+  if (!title) throw new Error('课件标题不能为空');
+  if (!lessonDate) throw new Error('请选择正确的上课日期');
+  if (!Number.isFinite(scheduledAt) || scheduledAt <= 0) throw new Error('请选择正确的发放时间');
+  item.title = title;
+  item.lessonDate = lessonDate;
+  item.scheduledAt = scheduledAt;
   if (opts.note != null) item.note = String(opts.note).trim();
-  saveDb(); render();
-  toast('已更新课件发放');
-  return true;
+  saveDb();
+  return item;
 }
 
-function deleteDeckRelease(id) {
+async function deleteDeckRelease(id) {
   const list = currentDeckReleases();
   const idx = list.findIndex(r => r.id === id);
-  if (idx < 0) return;
+  if (idx < 0) return false;
+  const item = list[idx];
+  if (item.kind === 'pptx' && item.deckKey) await deckStoreDelete(item.deckKey);
   list.splice(idx, 1);
-  saveDb(); render();
-  toast('已删除课件发放');
+  saveDb();
+  return true;
 }
 
 /* ---------------- 扫码加入班级 ---------------- */
@@ -8907,15 +9763,19 @@ function clampQDuration(v) {
  * 考试（章节小测）：组卷 / AI 出题 / 上传识别 / 定时发布
  * ============================================================ */
 
-function openExamBuilder() {
+function openExamBuilder(initialQuestionId) {
+  const initial = initialQuestionId ? Q(initialQuestionId) : null;
+  const chapter = initial && db.mindMap.find(ch =>
+    (ch.sections || []).some(sec => (sec.points || []).includes(initial.knowledgeId))
+  );
   ui.examBuilder = {
-    questionIds: [],
+    questionIds: initial ? [initial.id] : [],
     pendingOcr: [],
-    title: `章节小测 · ${formatToday()}`,
+    title: chapter ? `章节小测 · ${chapter.title}` : `章节小测 · ${formatToday()}`,
     ebOpen: '',
     ebClose: toLocalInputValue(Date.now() + 2 * 24 * 3600 * 1000),
     duration: 30,
-    pointFilter: '',
+    pointFilter: initial ? (initial.knowledgeId || '') : '',
     aiDiff: '基础',
     generating: false,
     ocrBusy: false
@@ -8960,7 +9820,7 @@ function examBuilderConfirmOcr(idx) {
   toast('已加入试卷');
 }
 
-/** AI 出题：生成后写入题库并加入已选 */
+/** AI 出题：先进入待确认列表，教师逐题审核后才写入题库并加入试卷 */
 async function examBuilderAiGenerate() {
   const eb = ui.examBuilder; if (!eb || eb.generating) return;
   if (!llmReady()) { toast('请先在右上角「模型」中配置可用的大模型'); return; }
@@ -8969,14 +9829,13 @@ async function examBuilderAiGenerate() {
   eb.generating = false;
   if (!res.ok || !res.questions.length) { toast('AI 出题失败，请重试或检查模型配置'); render(); return; }
   res.questions.forEach(q => {
-    db.questions.push(q);
-    eb.questionIds.push(q.id);
+    eb.pendingOcr.push({ ...q, reviewSource: 'AI生成' });
   });
-  saveDb(); render();
-  toast(`AI 已生成 ${res.questions.length} 道题并加入试卷`);
+  render();
+  toast(`AI 已生成 ${res.questions.length} 道待审核题，请逐题确认后加入试卷`);
 }
 
-/** 把模型识别出的原始题目对象规范化为题库题目结构（容错，避免 demo 崩溃） */
+/** 把 OCR / AI 待确认题目规范化为题库结构（容错，避免 demo 崩溃） */
 function normalizeOcrQuestion(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const stem = String(raw.stem || '').trim();
@@ -8985,9 +9844,9 @@ function normalizeOcrQuestion(raw) {
   const stamp = Date.now() + Math.floor(Math.random() * 1000);
   const base = {
     id: `ocr-${stamp}`,
-    stem, source: 'OCR识别',
-    knowledgeId: (ui.examBuilder && ui.examBuilder.pointFilter) || firstPracticePoint(db.courseId),
-    difficulty: '基础'
+    stem, source: raw.reviewSource || 'OCR识别',
+    knowledgeId: raw.knowledgeId || (ui.examBuilder && ui.examBuilder.pointFilter) || firstPracticePoint(db.courseId),
+    difficulty: raw.difficulty || '基础'
   };
   if (type === 'judge') {
     base.type = 'judge';
@@ -11370,10 +12229,71 @@ const TITLES = {
   'student/messages': ['私信与问答', '向老师提问，或匿名分享给全班']
 };
 
+/* 真实 PPTX 解析结果渲染：文本和图片均来自教师上传文件 */
+function parsedSlideContentHtml(deck, slide) {
+  const width = Number(deck.width) || 12192000;
+  const height = Number(deck.height) || 6858000;
+  const widthInches = width / 914400;
+  const elements = (slide.elements || []).map(el => {
+    const left = Math.max(-100, Math.min(200, (Number(el.x) || 0) / width * 100));
+    const top = Math.max(-100, Math.min(200, (Number(el.y) || 0) / height * 100));
+    const w = Math.max(0.1, Math.min(300, (Number(el.cx) || width) / width * 100));
+    const h = Math.max(0.1, Math.min(300, (Number(el.cy) || height * 0.1) / height * 100));
+    const box = `left:${left}%;top:${top}%;width:${w}%;height:${h}%`;
+    if (el.type === 'shape') {
+      const fill = /^[0-9a-f]{6}$/i.test(el.fill || '') ? `#${el.fill}` : 'transparent';
+      const radius = el.shape === 'ellipse' ? '50%' : (el.shape === 'roundRect' ? '8px' : '0');
+      return `<div class="parsed-slide-shape" style="${box};background:${fill};border-radius:${radius}"></div>`;
+    }
+    if (el.type === 'image') {
+      const src = slideDeckAssetUrl(deck, el.assetId);
+      return src ? `<img class="parsed-slide-image" style="${box}" src="${esc(src)}" alt="">` : '';
+    }
+    if (el.type !== 'text' || !el.text) return '';
+    const color = /^[0-9a-f]{6}$/i.test(el.color || '') ? `#${el.color}` : '#172033';
+    const align = el.align === 'ctr' ? 'center' : (el.align === 'r' ? 'right' : (el.align === 'just' ? 'justify' : 'left'));
+    const valign = el.valign === 'ctr' ? 'center' : (el.valign === 'b' ? 'flex-end' : 'flex-start');
+    const fontSize = Math.max(0.35, ((Number(el.fontSize) || 18) / 72) / widthInches * 100);
+    return `<div class="parsed-slide-text" style="${box};font-size:${fontSize}cqw;color:${color};text-align:${align};justify-content:${valign};font-weight:${el.bold ? 700 : 400}">${esc(el.text)}</div>`;
+  }).join('');
+  return `<div class="parsed-slide-canvas" style="aspect-ratio:${width}/${height}">${elements}</div>`;
+}
+
+function parsedSlideDeckModal() {
+  const state = ui.slideDeck;
+  const title = state.title || '课件 PPT';
+  const close = '<button class="close-btn" data-act="close-slide-deck" aria-label="关闭">×</button>';
+  if (state.loading || state.error || !state.deck) {
+    return `<div class="modal-mask sd-mask" data-act="close-slide-deck"><div class="sd-modal sd-loading-modal" data-act="slide-deck-content">
+      <div class="sd-head"><div class="sd-title"><h3>${esc(title)}</h3><div class="sub">真实 PPTX 课件</div></div>${close}</div>
+      <div class="empty" style="padding:56px 20px">${state.loading ? '正在读取本地课件…' : esc(state.error || '课件暂不可用')}</div>
+    </div></div>`;
+  }
+  const deck = state.deck;
+  const total = deck.slides.length;
+  const page = Math.max(1, Math.min(total, Number(state.page) || 1));
+  const thumbs = deck.slides.map((slide, index) => {
+    const first = (slide.elements || []).find(el => el.type === 'text' && el.text);
+    const label = first ? first.text.split('\n')[0] : `第 ${index + 1} 页`;
+    return `<button class="sd-thumb parsed-thumb ${index + 1 === page ? 'active' : ''}" data-act="slide-deck-page" data-page="${index + 1}" title="第 ${index + 1} 页"><span class="parsed-thumb-text">${esc(label)}</span><span>${index + 1}</span></button>`;
+  }).join('');
+  return `<div class="modal-mask sd-mask" data-act="close-slide-deck">
+    <div class="sd-modal" data-act="slide-deck-content">
+      <div class="sd-head"><div class="sd-title"><h3>${esc(title)}</h3><div class="sub">教师上传的真实 PPTX · 共 ${total} 页</div></div>
+        <div class="sd-actions"><button class="btn btn-sm" data-act="slide-deck-fullscreen">⛶ 全屏</button>${close}</div></div>
+      <div class="sd-stage parsed-stage" id="sd-stage" style="aspect-ratio:${deck.width}/${deck.height}">${parsedSlideContentHtml(deck, deck.slides[page - 1])}
+        <button class="sd-nav prev" data-act="slide-deck-prev" aria-label="上一页">‹</button><button class="sd-nav next" data-act="slide-deck-next" aria-label="下一页">›</button>
+        <div class="sd-counter"><b>${page}</b> / ${total}</div></div>
+      <div class="sd-thumbs">${thumbs}</div>
+      <div class="sd-hint">← → 翻页 · 点击缩略图跳转 · 空格下一页 · Esc 关闭${deck.unsupported && deck.unsupported.length ? ' · 部分复杂元素按文本/图片简化显示' : ''}</div>
+    </div></div>`;
+}
+
 /* 幻灯片原图浏览模态层（学生/教师共用），图集见 js/slide-decks.js。
    ui.slideDeck 可带 pageStart/pageEnd/title，限定浏览范围（课件发放场景）。 */
 function slideDeckModal() {
   if (!ui || !ui.slideDeck) return '';
+  if (ui.slideDeck.kind === 'pptx') return parsedSlideDeckModal();
   const deck = SLIDE_DECKS[ui.slideDeck.id];
   if (!deck) return '';
   const fullTotal = deck.count;
@@ -11402,7 +12322,7 @@ function slideDeckModal() {
           <div class="sub">${esc(deck.sub || '')}${rangeHint} · 共 ${hi - lo + 1} 页</div>
         </div>
         <div class="sd-actions">
-          <a class="btn btn-sm" href="${esc(deck.file)}" download>⬇ 下载 PPT</a>
+          ${!(ranged && db.session.role === 'student') ? `<a class="btn btn-sm" href="${esc(deck.file)}" download>⬇ 下载 PPT</a>` : ''}
           <button class="btn btn-sm" data-act="slide-deck-fullscreen">⛶ 全屏</button>
           <button class="close-btn" data-act="close-slide-deck" aria-label="关闭">×</button>
         </div>
@@ -11411,7 +12331,7 @@ function slideDeckModal() {
         <img class="sd-slide" src="${esc(slideImgSrc(deck, page))}" alt="第 ${page} 页">
         <button class="sd-nav prev" data-act="slide-deck-prev" aria-label="上一页">‹</button>
         <button class="sd-nav next" data-act="slide-deck-next" aria-label="下一页">›</button>
-        <div class="sd-counter"><b>${page}</b> / ${hi - lo + 1}${rangeNote}</div>
+        <div class="sd-counter"><b>${ranged ? page - lo + 1 : page}</b> / ${hi - lo + 1}${rangeNote}</div>
       </div>
       <div class="sd-thumbs">${thumbs.join('')}</div>
       <div class="sd-hint">← → 翻页 · 点击缩略图跳转 · 空格下一页 · Esc 关闭</div>
@@ -12163,19 +13083,19 @@ function examBuilderModal() {
       </div>
       <button class="btn btn-sm btn-ghost" data-act="eb-remove" data-idx="${idx}">移除</button>
     </div>` : '';
-  }).join('') : '<div class="empty" style="padding:16px">还没有选题，从左侧勾选、AI 生成或上传识别后加入</div>';
+  }).join('') : '<div class="empty" style="padding:16px">还没有选题，请从题库勾选，或审核 AI / 上传识别题目后加入</div>';
 
   const ocrHtml = ocrPending.length ? ocrPending.map((raw, idx) => `
     <div class="eb-qrow" style="cursor:default">
       <div style="min-width:0">
         <div class="q-stem">${idx + 1}. ${esc(String(raw.stem || '').slice(0, 80))}${String(raw.stem || '').length > 80 ? '…' : ''}</div>
-        <div class="q-meta"><span>${esc(String(raw.type || 'single'))}</span><span>·</span><span>待确认</span></div>
+        <div class="q-meta"><span>${questionTypeLabel(raw)}</span><span>·</span><span>${esc(raw.reviewSource || 'OCR识别')}</span><span>·</span><span>待教师确认</span></div>
       </div>
       <div style="display:flex;gap:6px;flex-shrink:0">
         <button class="btn btn-sm btn-primary" data-act="eb-ocr-confirm" data-idx="${idx}">加入试卷</button>
         <button class="btn btn-sm btn-ghost" data-act="eb-ocr-remove" data-idx="${idx}">删除</button>
       </div>
-    </div>`).join('') : '<div class="empty" style="padding:12px">上传图片或 PDF 后，识别出的题目会出现在这里，请逐条确认后加入试卷</div>';
+    </div>`).join('') : '<div class="empty" style="padding:12px">AI 出题或上传图片 / PDF 后，题目会进入这里；只有教师点击“加入试卷”后才会采用</div>';
 
   const total = totalScore(ids);
 
@@ -12214,7 +13134,7 @@ function examBuilderModal() {
               <option value="中等" ${eb.aiDiff === '中等' ? 'selected' : ''}>中等</option>
               <option value="困难" ${eb.aiDiff === '困难' ? 'selected' : ''}>困难</option>
             </select>
-            <button class="btn btn-block btn-ai" data-act="eb-ai-gen" ${eb.generating ? 'disabled' : ''}>${eb.generating ? 'AI 出题中…' : '🤖 生成 3 道题加入试卷'}</button>
+            <button class="btn btn-block btn-ai" data-act="eb-ai-gen" ${eb.generating ? 'disabled' : ''}>${eb.generating ? 'AI 出题中…' : '🤖 生成 3 道待审核题'}</button>
           </div>
         </div>
 
@@ -12224,14 +13144,15 @@ function examBuilderModal() {
             <div style="max-height:240px;overflow:auto;border:1px solid var(--border);border-radius:8px;margin-bottom:10px">${selectedHtml}</div>
             <input type="file" id="eb-ocr-file" accept="image/*,.pdf" multiple style="display:none">
             <button class="btn btn-block" data-act="eb-ocr-pick" ${eb.ocrBusy ? 'disabled' : ''}>${eb.ocrBusy ? '识别中…' : '📤 上传图片 / PDF 识别题目'}</button>
-            <div style="max-height:180px;overflow:auto;border:1px dashed var(--border);border-radius:8px;margin-top:10px">${ocrHtml}</div>
+            <div class="form-hint" style="margin:10px 0 6px">待教师确认（AI 出题 / 上传识别）</div>
+            <div style="max-height:180px;overflow:auto;border:1px dashed var(--border);border-radius:8px">${ocrHtml}</div>
           </div>
         </div>
       </div>
 
       <div class="privacy-note">
         <span>📌</span>
-        <div>考试按发放时间对学生可见，收卷时间到点自动收卷并判分；客观题自动判分，大题由 AI 初评后教师复核。上传识别依赖视觉模型（右上角「模型」配置），识别结果需老师确认后才入卷。</div>
+        <div>考试按发放时间开放作答，收卷时间到点自动收卷并判分；客观题自动判分，大题由 AI 初评后教师复核。AI 出题和上传识别结果都必须经老师逐题确认后才入卷；上传识别依赖视觉模型（右上角「模型」配置）。</div>
       </div>
 
       <div class="modal-foot" style="display:flex;justify-content:flex-end;gap:8px">
@@ -12259,20 +13180,61 @@ function formatReleaseTime(ts) {
   return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${hm}`;
 }
 
-/** 计算发放记录的展示状态：未发放 / 今日已发放 / 历史课件 */
+/** 展示状态由发放时间决定；今日/历史由实际上课日期决定 */
 function releaseStatusInfo(r) {
   const now = Date.now();
   const diff = r.scheduledAt - now;
   if (diff > 0) {
     const hours = Math.ceil(diff / 3600000);
     const label = hours < 24 ? `${hours} 小时后发放` : `${Math.ceil(hours / 24)} 天后发放`;
-    return { label, released: false, today: false, style: 'background:#fff4e5;color:#d97706' };
+    return { label, released: false, today: false, upcoming: false, style: 'background:#fff4e5;color:#d97706' };
   }
-  const d = new Date(r.scheduledAt), t = new Date();
-  const today = d.getFullYear() === t.getFullYear() && d.getMonth() === t.getMonth() && d.getDate() === t.getDate();
-  return today
-    ? { label: '今日已发放', released: true, today: true, style: 'background:#ecfdf5;color:#059669' }
-    : { label: '历史课件', released: true, today: false, style: 'background:#f1f5f9;color:#64748b' };
+  const lessonDate = r.lessonDate || lessonDateFromTs(r.scheduledAt);
+  const todayKey = lessonDateFromTs(Date.now());
+  if (lessonDate === todayKey) return { label: '今日已发放', released: true, today: true, upcoming: false, style: 'background:#ecfdf5;color:#059669' };
+  if (lessonDate > todayKey) return { label: '已提前发放', released: true, today: false, upcoming: true, style: 'background:#eff6ff;color:#2563eb' };
+  return { label: '历史课件', released: true, today: false, upcoming: false, style: 'background:#f1f5f9;color:#64748b' };
+}
+
+function lessonDateHeading(date) {
+  const d = new Date(`${date}T12:00:00`);
+  const today = lessonDateFromTs(Date.now());
+  const tomorrow = lessonDateFromTs(Date.now() + 86400000);
+  const week = ['日', '一', '二', '三', '四', '五', '六'][d.getDay()];
+  const md = `${d.getMonth() + 1}月${d.getDate()}日`;
+  if (date === today) return `今日课程 · ${md} 星期${week}`;
+  if (date === tomorrow) return `明日课程 · ${md} 星期${week}`;
+  return `${d.getFullYear()}年${md} · 星期${week}`;
+}
+
+function groupDeckReleases(list, studentMode) {
+  const today = lessonDateFromTs(Date.now());
+  const rank = r => {
+    const date = r.lessonDate || lessonDateFromTs(r.scheduledAt);
+    return !studentMode || date === today ? 0 : (date > today ? 1 : 2);
+  };
+  const sorted = list.slice().sort((a, b) => {
+    const ra = rank(a), rb = rank(b);
+    if (studentMode && ra !== rb) return ra - rb;
+    const da = a.lessonDate || lessonDateFromTs(a.scheduledAt);
+    const dbb = b.lessonDate || lessonDateFromTs(b.scheduledAt);
+    if (da !== dbb) {
+      if (studentMode && ra === 1) return da < dbb ? -1 : 1;
+      return da < dbb ? 1 : -1;
+    }
+    return b.scheduledAt - a.scheduledAt;
+  });
+  const groups = [];
+  sorted.forEach(r => {
+    const date = r.lessonDate || lessonDateFromTs(r.scheduledAt);
+    let group = groups[groups.length - 1];
+    if (!group || group.date !== date) {
+      group = { date, items: [] };
+      groups.push(group);
+    }
+    group.items.push(r);
+  });
+  return groups;
 }
 
 /** 教师端：新增 / 编辑课件发放弹窗 */
@@ -12282,40 +13244,37 @@ function deckReleaseModal() {
   const isEdit = !!draft.id;
   const item = isEdit ? (currentDeckReleases().find(r => r.id === draft.id) || null) : null;
   if (isEdit && !item) return '';
-  const deck = slideDeckOf(db.courseId);
-  if (!deck) {
-    return `<div class="backdrop" data-act="close-deck-release"></div>
-      <div class="modal"><div class="drawer-head"><h3>课件发放</h3><button class="close-btn" data-act="close-deck-release">×</button></div>
-      <div class="modal-body"><div class="empty">当前课程暂无课件图集，无法发放</div></div></div>`;
-  }
   const title = item ? item.title : '';
-  const pageStart = item ? item.pageStart : 1;
-  const pageEnd = item ? item.pageEnd : deck.count;
+  const lessonDate = item ? (item.lessonDate || lessonDateFromTs(item.scheduledAt)) : lessonDateFromTs(Date.now());
   const scheduledAt = item ? item.scheduledAt : (Date.now() + 3600 * 1000);
   const note = item ? (item.note || '') : '';
+  const fileInfo = item
+    ? `<div class="privacy-note"><b>${esc(item.fileName || '历史静态课件')}</b><br>${item.kind === 'pptx' ? `独立上传课件 · ${item.slideCount} 页` : `历史静态课件 · 全册第 ${item.pageStart || 1}-${item.pageEnd || item.slideCount || 1} 页`}；编辑仅调整日期与发放设置，不替换文件。</div>`
+    : '';
   return `
   <div class="backdrop" data-act="close-deck-release"></div>
-  <div class="modal">
+  <div class="modal deck-release-modal">
     <div class="drawer-head">
       <div>
-        <h3>${isEdit ? '编辑课件发放' : '新增课件发放'}</h3>
-        <div class="sub">选择本次发放的课件页码范围与发放时间，到点自动对学生可见</div>
+        <h3>${isEdit ? '编辑课件发放' : '上传并发放每日课件'}</h3>
+        <div class="sub">每次上传一份独立 PPTX；上课日期用于归档，发放时间决定学生何时可见</div>
       </div>
       <button class="close-btn" data-act="close-deck-release">×</button>
     </div>
     <form class="modal-body" id="deck-release-form" onsubmit="return false">
+      ${!isEdit ? `<div class="field">
+        <label>每日独立课件 <span class="danger">*</span></label>
+        <input class="input deck-file-input" type="file" id="dr-file" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation">
+        <div class="form-hint" id="dr-file-info">真实解析每页文字与 PNG/JPEG 图片；支持 .pptx，不支持旧 .ppt、动画和复杂特效，最大 50MB。</div>
+      </div>` : fileInfo}
       <div class="field">
         <label>课件标题</label>
         <input class="input" id="dr-title" value="${esc(title)}" placeholder="例如：第3讲 导数与微分">
       </div>
       <div class="field">
-        <label>页码范围（当前课件共 ${deck.count} 页）</label>
-        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-          <input class="input" type="number" id="dr-page-start" min="1" max="${deck.count}" value="${pageStart}" style="max-width:120px">
-          <span class="muted">至</span>
-          <input class="input" type="number" id="dr-page-end" min="1" max="${deck.count}" value="${pageEnd}" style="max-width:120px">
-          <span class="form-hint" style="margin:0">将发放 ${Math.max(1, Math.abs(pageEnd - pageStart) + 1)} 页</span>
-        </div>
+        <label>上课日期</label>
+        <input class="input" type="date" id="dr-lesson-date" value="${lessonDate}">
+        <div class="form-hint">学生端按此日期归入今日、明日或历史课件，与提前发放时间互不影响。</div>
       </div>
       <div class="field">
         <label>发放时间</label>
@@ -12332,72 +13291,63 @@ function deckReleaseModal() {
         <label>备注（可选）</label>
         <input class="input" id="dr-note" value="${esc(note)}" placeholder="例如：今天上课用">
       </div>
+      <div class="form-hint" id="dr-progress" aria-live="polite"></div>
     </form>
     <div class="modal-foot">
       <button class="btn" data-act="close-deck-release">取消</button>
-      <button class="btn btn-primary" data-act="confirm-deck-release" data-edit="${isEdit ? draft.id : ''}">${isEdit ? '保存修改' : '确认发放'}</button>
+      <button class="btn btn-primary" data-act="confirm-deck-release" data-edit="${isEdit ? draft.id : ''}">${isEdit ? '保存修改' : '解析并确认发放'}</button>
     </div>
   </div>`;
 }
 
-/** 教师端：课件发放管理列表（含预览/编辑/删除），按发放时间倒序 */
-function deckReleaseManageListHtml() {
-  const list = currentDeckReleases().slice().sort((a, b) => b.scheduledAt - a.scheduledAt);
-  if (!list.length) return '<div class="empty">暂无发放记录，点击「新增发放」创建</div>';
-  return list.map(r => {
-    const st = releaseStatusInfo(r);
-    return `<div style="padding:12px 0;border-bottom:1px solid var(--border)">
-      <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
-        <div style="flex:1;min-width:0">
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-            <b style="font-size:13px">${esc(r.title)}</b>
-            <span class="badge" style="${st.style}">${st.label}</span>
-          </div>
-          <div class="q-meta" style="margin-top:4px">
-            <span>第 ${r.pageStart}-${r.pageEnd} 页</span><span>·</span>
-            <span>发放 ${formatReleaseTime(r.scheduledAt)}</span>
-            ${r.note ? `<span>·</span><span>${esc(r.note)}</span>` : ''}
-          </div>
-        </div>
-        <div class="q-actions" style="margin-top:0;flex-shrink:0">
-          <button class="btn btn-sm" data-act="open-slide-deck" data-id="${r.deckId}" data-page-start="${r.pageStart}" data-page-end="${r.pageEnd}" data-title="${esc(r.title)}">预览</button>
-          <button class="btn btn-sm btn-ghost" data-act="edit-deck-release" data-id="${r.id}">编辑</button>
-          <button class="btn btn-sm btn-ghost" style="color:#ef4444" data-act="delete-deck-release" data-id="${r.id}">删除</button>
-        </div>
-      </div>
-    </div>`;
-  }).join('');
+function deckReleaseFileMeta(r) {
+  return r.kind === 'pptx'
+    ? `${esc(r.fileName || '独立课件.pptx')} · ${r.slideCount || 0} 页`
+    : `历史静态课件 · 全册第 ${r.pageStart || 1}-${r.pageEnd || r.slideCount || 1} 页`;
 }
 
-/** 学生端：已发放课件列表（仅显示到发放时间的记录），今日高亮，历史可查 */
+/** 教师端：按实际上课日期分组管理独立课件 */
+function deckReleaseManageListHtml() {
+  const list = currentDeckReleases();
+  if (!list.length) return '<div class="empty">暂无发放记录，点击「新增发放」上传每日独立课件</div>';
+  return groupDeckReleases(list, false).map(group => `<section class="deck-date-group">
+    <div class="deck-date-heading"><b>${lessonDateHeading(group.date)}</b><span>${group.items.length} 份</span></div>
+    ${group.items.map(r => {
+      const st = releaseStatusInfo(r);
+      return `<div class="deck-release-row">
+        <div class="deck-release-info">
+          <div class="deck-release-title"><b>${esc(r.title)}</b><span class="badge" style="${st.style}">${st.label}</span></div>
+          <div class="q-meta"><span>${deckReleaseFileMeta(r)}</span><span>·</span><span>发放 ${formatReleaseTime(r.scheduledAt)}</span>${r.note ? `<span>·</span><span>${esc(r.note)}</span>` : ''}</div>
+        </div>
+        <div class="q-actions deck-release-actions">
+          <button class="btn btn-sm" data-act="open-slide-deck" data-release-id="${esc(r.id)}">预览</button>
+          <button class="btn btn-sm btn-ghost" data-act="edit-deck-release" data-id="${esc(r.id)}">编辑</button>
+          <button class="btn btn-sm btn-ghost" style="color:#ef4444" data-act="delete-deck-release" data-id="${esc(r.id)}">删除</button>
+        </div>
+      </div>`;
+    }).join('')}
+  </section>`).join('');
+}
+
+/** 学生端：只显示已到发放时间的课件，今日优先，提前发放与历史分组可查 */
 function deckReleaseStudentListHtml() {
   const now = Date.now();
-  const list = currentDeckReleases()
-    .filter(r => r.scheduledAt <= now)
-    .slice()
-    .sort((a, b) => b.scheduledAt - a.scheduledAt);
-  if (!list.length) {
-    return `<div class="empty">老师还没有发放课件，请稍后再来查看</div>`;
-  }
-  return list.map(r => {
-    const st = releaseStatusInfo(r);
-    return `<div class="card" style="padding:14px;margin-bottom:10px;border-left:3px solid ${st.today ? '#059669' : '#cbd5e1'}">
-      <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
-        <div style="flex:1;min-width:0">
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-            <b style="font-size:14px">${esc(r.title)}</b>
-            <span class="badge" style="${st.style}">${st.label}</span>
-          </div>
-          <div class="q-meta" style="margin-top:5px">
-            <span>第 ${r.pageStart}-${r.pageEnd} 页</span><span>·</span>
-            <span>发放于 ${formatReleaseTime(r.scheduledAt)}</span>
-            ${r.note ? `<span>·</span><span>${esc(r.note)}</span>` : ''}
-          </div>
+  const list = currentDeckReleases().filter(r => r.scheduledAt <= now);
+  if (!list.length) return '<div class="empty">老师还没有发放课件，请稍后再来查看</div>';
+  return groupDeckReleases(list, true).map(group => `<section class="deck-date-group student-deck-group">
+    <div class="deck-date-heading"><b>${lessonDateHeading(group.date)}</b><span>${group.items.length} 份可查看</span></div>
+    ${group.items.map(r => {
+      const st = releaseStatusInfo(r);
+      const border = st.today ? '#059669' : (st.upcoming ? '#3b82f6' : '#cbd5e1');
+      return `<div class="card deck-student-card" style="border-left-color:${border}">
+        <div class="deck-release-info">
+          <div class="deck-release-title"><b>${esc(r.title)}</b><span class="badge" style="${st.style}">${st.label}</span></div>
+          <div class="q-meta"><span>${deckReleaseFileMeta(r)}</span><span>·</span><span>发放于 ${formatReleaseTime(r.scheduledAt)}</span>${r.note ? `<span>·</span><span>${esc(r.note)}</span>` : ''}</div>
         </div>
-        <button class="btn btn-sm btn-primary" data-act="open-slide-deck" data-id="${r.deckId}" data-page-start="${r.pageStart}" data-page-end="${r.pageEnd}" data-title="${esc(r.title)}" style="flex-shrink:0">查看 PPT</button>
-      </div>
-    </div>`;
-  }).join('');
+        <button class="btn btn-sm btn-primary deck-view-btn" data-act="open-slide-deck" data-release-id="${esc(r.id)}">查看 PPT</button>
+      </div>`;
+    }).join('')}
+  </section>`).join('');
 }
 
 /** 发布弹窗内的「现场新建题目」区块 */
@@ -12818,6 +13768,7 @@ function studioView() {
       <div class="q-actions">
         <button class="btn btn-sm" data-act="publish" data-mode="quiz" data-id="${q.id}">发布为课堂问答</button>
         <button class="btn btn-sm" data-act="publish" data-mode="homework" data-id="${q.id}">发布为课后作业</button>
+        <button class="btn btn-sm" data-act="open-exam-builder" data-id="${q.id}">发布为章节小测</button>
         <button class="btn btn-sm btn-ghost" data-act="preview-question" data-id="${q.id}">学生视角预览</button>
       </div>
     </div>`;
@@ -12900,10 +13851,10 @@ function studioView() {
     <div class="card" style="margin-top:16px">
       <div class="card-head">
         <div>
-          <h2>课件发放</h2>
-          <div class="sub">按日期把课件拆成多次发放，到点自动对学生可见，历史可查</div>
+          <h2>每日课件发放</h2>
+          <div class="sub">每天上传独立 PPTX，分别设置上课日期与发放时间；到点自动对学生可见，历史可查</div>
         </div>
-        <button class="btn btn-sm btn-primary" data-act="open-deck-release-modal">＋ 新增发放</button>
+        <button class="btn btn-sm btn-primary" data-act="open-deck-release-modal">＋ 上传并发放</button>
       </div>
       <div class="card-body">
         ${deckReleaseManageListHtml()}
@@ -14404,6 +15355,8 @@ function learnView() {
   const testedCount = testedPoints.size;
   const coverageRate = pointCount ? Math.min(100, Math.round(testedCount / pointCount * 100)) : 0;
   const masteryRate = testedCount ? Math.min(100, Math.round(mastered.size / testedCount * 100)) : 0;
+  const todayKey = lessonDateFromTs(Date.now());
+  const todayReleaseCount = currentDeckReleases().filter(r => r.scheduledAt <= Date.now() && (r.lessonDate || lessonDateFromTs(r.scheduledAt)) === todayKey).length;
 
   return `
   <div class="course-section">
@@ -14429,7 +15382,7 @@ function learnView() {
       <div>
         <h2>${esc(db.course.name)} · ${tab === 'ppt' ? '课件 PPT' : (tab === 'check' ? '自我检测' : '知识导图')}</h2>
         <div class="sub">${tab === 'ppt'
-          ? `${esc(db.courseware.fileName)} · 共 ${db.courseware.pages} 页 · 已标注 ${pointPages.length} 页知识点`
+          ? `按实际上课日期归档 · 今日已发放 ${todayReleaseCount} 份 · 到点自动出现`
           : tab === 'check'
             ? '可按整本书、章节或小节展开知识框架，逐个标记掌握情况'
             : `课件来源：${esc(db.courseware.fileName)} · 教师已核对`}</div>
@@ -14437,7 +15390,7 @@ function learnView() {
       <div class="tabs learn-tabs">
         <button class="tab ${tab === 'map' ? 'active' : ''}" data-act="learn-tab" data-tab="map">知识导图</button>
         <button class="tab ${tab === 'check' ? 'active' : ''}" data-act="learn-tab" data-tab="check">自我检测</button>
-        <button class="tab ${tab === 'ppt' ? 'active' : ''}" data-act="learn-tab" data-tab="ppt">课件 PPT</button>
+        <button class="tab ${tab === 'ppt' ? 'active' : ''}" data-act="learn-tab" data-tab="ppt">课件 PPT${todayReleaseCount ? ` <span class="tab-count">${todayReleaseCount}</span>` : ''}</button>
       </div>
     </div>
     ${tab === 'map'
@@ -14450,7 +15403,7 @@ function learnView() {
   <div class="notice" style="margin-top:16px">
     <span>${tab === 'ppt' ? '📽️' : (tab === 'check' ? '✅' : '🧭')}</span>
     <div>${tab === 'ppt'
-      ? '课件按页码展示，右侧或下方可切换页面；从知识点详情点「查看课件第 X 页」可直接跳到对应页，方便对照原文。'
+      ? '每日课件由老师独立上传并按上课日期归档；到发放时间后会自动出现。点击「查看 PPT」可翻页，今天、提前发放和历史课件都可回看。'
       : tab === 'check'
         ? '这是<b>你自己的掌握清单</b>：逐个知识点判断「已掌握 / 待复习」，标记只保存在本地，帮你看清复习重点。'
         : '点击「章节 → 小节 → 知识点」逐层展开，点击具体知识点可查看<b>公式、参数含义、示例与课件页码</b>。有疑问可以直接向老师提问。'}</div>
@@ -14716,21 +15669,17 @@ function pptSlideHtml(pageData, total) {
 }
 
 function coursewareView() {
-  const deck = (typeof slideDeckOf === 'function') ? slideDeckOf() : null;
-  const deckEntry = deck
-    ? `<div class="sd-entry"><button class="btn btn-sm" data-act="open-slide-deck">🖼️ 浏览幻灯片原图 · ${esc(deck.title)}（${deck.count} 页）</button></div>`
-    : '';
   const releasesHtml = `
-    <div style="margin-bottom:14px">
-      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px">
-        <b style="font-size:14px">📤 老师发放的课件</b>
-        <span class="muted" style="font-size:12px">今日高亮 · 历史可查</span>
+    <div class="deck-releases-student">
+      <div class="deck-student-head">
+        <b>📤 老师发放的每日课件</b>
+        <span class="muted">今日优先 · 提前发放可见 · 历史随时可查</span>
       </div>
       ${deckReleaseStudentListHtml()}
     </div>`;
   const pages = coursewarePages();
   if (!pages.length) {
-    return `<div class="card-body">${releasesHtml}${deckEntry}<div class="empty"><b>暂无可查看的课件页</b>教师标注知识点后会显示在这里</div></div>`;
+    return `<div class="card-body">${releasesHtml}<div class="empty"><b>暂无知识点课件摘要</b>教师标注知识点后会显示在这里</div></div>`;
   }
   const total = db.courseware.pages || pages[pages.length - 1].page;
   const current = pages.find(item => item.page === Number(ui.pptPage)) || pages[0];
@@ -14739,6 +15688,7 @@ function coursewareView() {
   const next = pages[index + 1];
 
   return `${releasesHtml}
+  <div class="deck-summary-head"><b>知识点课件摘要</b><span>以下来自课程知识导图页码标注，与每日独立 PPT 分开</span></div>
   <div class="card-body ppt-layout">
     <div class="ppt-pages">
       <div class="ppt-pages-head">课件页 · 已标注 ${pages.length} 页</div>
@@ -14750,7 +15700,6 @@ function coursewareView() {
     </div>
 
     <div class="ppt-main">
-      ${deckEntry}
       <div class="ppt-stage">${pptSlideHtml(current, total)}</div>
       <div class="ppt-nav">
         <button class="btn btn-sm" data-act="ppt-page" data-page="${prev ? prev.page : ''}" ${prev ? '' : 'disabled'}>← 上一页</button>
@@ -16472,6 +17421,7 @@ let liveTimer = null;
 let practiceTimer = null;
 let countdownTimer = null;
 let quizWatchdog = null;
+let deckReleaseTimer = null;
 
 /** 跨课程查找课堂问答（倒计时显示与看门狗共用） */
 function findQuizAssignment(assignmentId) {
@@ -16542,6 +17492,23 @@ function startQuizWatchdog() {
   quizWatchdog = setInterval(quizWatchdogTick, 1000);
 }
 
+/** 学生停留在课件 PPT 页时，下一份课件到点自动出现 */
+function scheduleDeckReleaseAutoRefresh(page) {
+  if (db.session.role !== 'student' || page !== 'learn' || ui.learnTab !== 'ppt') return;
+  const now = Date.now();
+  const future = currentDeckReleases().map(r => Number(r.scheduledAt)).filter(ts => ts > now);
+  if (!future.length) return;
+  const next = Math.min(...future);
+  deckReleaseTimer = setTimeout(() => {
+    deckReleaseTimer = null;
+    if (location.hash !== '#/student/learn' || ui.learnTab !== 'ppt') return;
+    const top = window.scrollY;
+    render();
+    window.scrollTo(0, top);
+    toast('老师发放的课件已到账，可以查看了');
+  }, Math.min(2147483647, Math.max(250, next - now + 200)));
+}
+
 function parseHash() {
   const raw = (location.hash || '#/login').replace(/^#\/?/, '');
   return raw.split('/').filter(Boolean);
@@ -16549,6 +17516,10 @@ function parseHash() {
 
 function render() {
   const parts = parseHash();
+  if (deckReleaseTimer) {
+    clearTimeout(deckReleaseTimer);
+    deckReleaseTimer = null;
+  }
   if (liveTimer) {
     clearInterval(liveTimer);
     liveTimer = null;
@@ -16624,6 +17595,7 @@ function render() {
   }
 
   root.innerHTML = shellView(pageKey, content);
+  scheduleDeckReleaseAutoRefresh(page);
 
   if (ui.gen) {
     const input = document.getElementById('ppt-input');
@@ -16753,7 +17725,7 @@ document.addEventListener('wheel', event => {
   if (label) label.textContent = Math.round(newScale * 100) + '%';
 }, { passive: false });
 
-document.addEventListener('click', event => {
+document.addEventListener('click', async event => {
   const target = event.target.closest('[data-act]');
   if (!target) return;
   const act = target.dataset.act;
@@ -17111,7 +18083,7 @@ document.addEventListener('click', event => {
     }
 
     case 'open-exam-builder':
-      openExamBuilder();
+      openExamBuilder(id);
       break;
     case 'close-exam-builder':
       closeExamBuilder();
@@ -17194,10 +18166,23 @@ document.addEventListener('click', event => {
       break;
     case 'open-slide-deck': {
       const ds = target.dataset;
+      if (ds.releaseId) {
+        const release = currentDeckReleases().find(r => r.id === ds.releaseId);
+        if (!release) { toast('课件发放记录不存在'); break; }
+        if (db.session.role === 'student' && release.scheduledAt > Date.now()) {
+          toast('还没到老师设置的发放时间');
+          break;
+        }
+        await openDeckReleaseViewer(release);
+        break;
+      }
+      releaseSlideDeckAssets();
+      ++slideDeckLoadToken;
       const pageStart = ds.pageStart ? Number(ds.pageStart) : undefined;
       const pageEnd = ds.pageEnd ? Number(ds.pageEnd) : undefined;
       ui.slideDeck = {
         id: ds.id || db.courseId,
+        kind: 'static',
         page: pageStart || Number(ds.page) || 1,
         pageStart, pageEnd,
         title: ds.title || undefined
@@ -17206,8 +18191,7 @@ document.addEventListener('click', event => {
       break;
     }
     case 'close-slide-deck':
-      ui.slideDeck = null;
-      render();
+      closeSlideDeckViewer();
       break;
     case 'slide-deck-page': {
       if (ui.slideDeck) {
@@ -17248,6 +18232,7 @@ document.addEventListener('click', event => {
       render();
       break;
     case 'close-deck-release':
+      if (ui.deckReleaseDraft && ui.deckReleaseDraft.busy) { toast('课件正在解析，请稍候'); break; }
       ui.deckReleaseDraft = null;
       render();
       break;
@@ -17264,22 +18249,57 @@ document.addEventListener('click', event => {
       break;
     }
     case 'confirm-deck-release': {
+      if (ui.deckReleaseDraft && ui.deckReleaseDraft.busy) break;
       const editId = target.dataset.edit || '';
       const title = (document.getElementById('dr-title') || {}).value || '';
-      const pageStart = Number((document.getElementById('dr-page-start') || {}).value) || 1;
-      const pageEnd = Number((document.getElementById('dr-page-end') || {}).value) || 1;
+      const lessonDate = (document.getElementById('dr-lesson-date') || {}).value || '';
       const scheduledVal = (document.getElementById('dr-scheduled') || {}).value || '';
       const note = (document.getElementById('dr-note') || {}).value || '';
+      const fileInput = document.getElementById('dr-file');
+      const file = fileInput && fileInput.files ? fileInput.files[0] : null;
       const scheduledAt = scheduledVal ? new Date(scheduledVal).getTime() : Date.now();
       if (!String(title).trim()) { toast('请填写课件标题'); break; }
-      const ok = editId
-        ? updateDeckRelease(editId, { title, pageStart, pageEnd, scheduledAt, note })
-        : createDeckRelease({ title, pageStart, pageEnd, scheduledAt, note });
-      if (ok) ui.deckReleaseDraft = null;
+      if (!normalizeLessonDate(lessonDate)) { toast('请选择正确的上课日期'); break; }
+      if (!Number.isFinite(scheduledAt)) { toast('请选择正确的发放时间'); break; }
+      if (!editId && !file) { toast('请选择要上传的 .pptx 课件'); break; }
+      if (ui.deckReleaseDraft) ui.deckReleaseDraft.busy = true;
+      target.disabled = true;
+      target.textContent = editId ? '保存中…' : '解析并发放中…';
+      try {
+        if (editId) {
+          updateDeckRelease(editId, { title, lessonDate, scheduledAt, note });
+        } else {
+          await createDeckRelease({
+            file, title, lessonDate, scheduledAt, note,
+            onProgress: info => {
+              const el = document.getElementById('dr-progress');
+              if (!el) return;
+              if (info.phase === 'slides') el.textContent = `正在真实解析 PPTX：${info.current}/${info.total} 页`;
+              else if (info.phase === 'done') el.textContent = '解析完成，正在保存课件…';
+              else el.textContent = '正在读取 PPTX 文件…';
+            }
+          });
+        }
+        ui.deckReleaseDraft = null;
+        render();
+        toast(editId ? '已更新课件发放' : '课件已按设定时间发放');
+      } catch (err) {
+        if (ui.deckReleaseDraft) ui.deckReleaseDraft.busy = false;
+        target.disabled = false;
+        target.textContent = editId ? '保存修改' : '解析并确认发放';
+        toast(err && err.message ? err.message : '课件处理失败', 4200);
+      }
       break;
     }
     case 'delete-deck-release': {
-      if (confirm('确定删除这条课件发放记录吗？')) deleteDeckRelease(target.dataset.id);
+      if (!confirm('确定删除这条课件发放记录吗？上传的独立课件也会一并删除。')) break;
+      try {
+        await deleteDeckRelease(target.dataset.id);
+        render();
+        toast('已删除课件发放');
+      } catch (err) {
+        toast(err && err.message ? err.message : '删除失败');
+      }
       break;
     }
 
@@ -17584,6 +18604,15 @@ document.addEventListener('change', event => {
   }
   if (event.target.id === 'ai-home-question-select') {
     setAiHomeQuestion(event.target.value);
+    return;
+  }
+  if (event.target.id === 'dr-file') {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    const title = document.getElementById('dr-title');
+    if (title && !title.value.trim()) title.value = file.name.replace(/\.pptx$/i, '');
+    const info = document.getElementById('dr-file-info');
+    if (info) info.textContent = `已选择：${file.name} · ${(file.size / 1024 / 1024).toFixed(2)}MB；点击确认后将真实解析每页内容。`;
     return;
   }
   if (event.target.id === 'ppt-input') {
