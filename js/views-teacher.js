@@ -475,7 +475,12 @@ function aiQuestionsView() {
         <span class="msg-time">${esc(q.createdAt)}</span>
       </div>
       <div class="msg-body">${esc(q.question)}</div>
-      ${point ? `<div class="msg-link">知识点 · ${esc(point.title)} · 第 ${point.page} 页</div>` : ''}
+      <div class="msg-foot">
+        ${point ? `<div class="msg-link">知识点 · ${esc(point.title)} · 第 ${point.page} 页</div>` : '<span></span>'}
+        <button class="btn btn-sm ${q.reviewed ? 'btn-ghost' : 'btn-primary'}" data-act="toggle-ai-reviewed" data-id="${q.id}">
+          ${q.reviewed ? '改回待讲评' : '一键已讲评'}
+        </button>
+      </div>
     </div>`;
   }).join('');
 
@@ -501,7 +506,7 @@ function aiQuestionsView() {
         </div>` : ''}
       <div class="q-actions">
         <button class="btn btn-sm ${active.reviewed ? 'btn-ghost' : 'btn-primary'}" data-act="toggle-ai-reviewed" data-id="${active.id}">
-          ${active.reviewed ? '标记为待讲评' : '标记为已讲评'}
+          ${active.reviewed ? '标记为待讲评' : '一键已讲评'}
         </button>
       </div>
     </div>`;

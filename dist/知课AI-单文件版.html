@@ -1042,6 +1042,13 @@ button.tree-node:active { transform: translateY(-50%); box-shadow: var(--shadow-
 .msg-time { font-size: 11px; color: var(--text-3); margin-left: auto; }
 .msg-body { font-size: 13px; color: var(--text); line-height: 1.7; }
 .msg-link { font-size: 11.5px; color: var(--ai); margin-top: 6px; }
+.msg-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
+.msg-foot .msg-link { min-width: 0; margin-top: 0; }
+.msg-foot .btn { flex-shrink: 0; }
+@media (max-width: 520px) {
+  .msg-foot { align-items: stretch; flex-direction: column; }
+  .msg-foot .btn { width: 100%; justify-content: center; }
+}
 .answer {
   margin-top: 10px; padding: 11px 13px; border-radius: var(--radius-sm);
   background: var(--surface-2); border-left: 3px solid var(--brand);
@@ -14195,7 +14202,12 @@ function aiQuestionsView() {
         <span class="msg-time">${esc(q.createdAt)}</span>
       </div>
       <div class="msg-body">${esc(q.question)}</div>
-      ${point ? `<div class="msg-link">知识点 · ${esc(point.title)} · 第 ${point.page} 页</div>` : ''}
+      <div class="msg-foot">
+        ${point ? `<div class="msg-link">知识点 · ${esc(point.title)} · 第 ${point.page} 页</div>` : '<span></span>'}
+        <button class="btn btn-sm ${q.reviewed ? 'btn-ghost' : 'btn-primary'}" data-act="toggle-ai-reviewed" data-id="${q.id}">
+          ${q.reviewed ? '改回待讲评' : '一键已讲评'}
+        </button>
+      </div>
     </div>`;
   }).join('');
 
@@ -14221,7 +14233,7 @@ function aiQuestionsView() {
         </div>` : ''}
       <div class="q-actions">
         <button class="btn btn-sm ${active.reviewed ? 'btn-ghost' : 'btn-primary'}" data-act="toggle-ai-reviewed" data-id="${active.id}">
-          ${active.reviewed ? '标记为待讲评' : '标记为已讲评'}
+          ${active.reviewed ? '标记为待讲评' : '一键已讲评'}
         </button>
       </div>
     </div>`;
