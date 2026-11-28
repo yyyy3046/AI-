@@ -131,7 +131,7 @@ function studioView() {
             <span class="badge ${badgeCls}">${modeLabel}</span>
             <b class="studio-task-title">${esc(a.title)}</b>
             <div class="studio-task-info">
-              <span class="studio-task-meta">${a.questionIds.length} 题 · ${totalScore(a.questionIds)} 分 · ${esc(a.publishedAt)}</span>
+              <span class="studio-task-meta">${a.questionIds.length} 题</span>
               ${timeHtml}
               ${a.mode !== 'exam' ? `<button class="btn btn-sm btn-ghost studio-task-edit" data-act="edit-schedule" data-id="${a.id}">改期</button>` : ''}
             </div>
