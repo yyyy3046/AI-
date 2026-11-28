@@ -101,11 +101,21 @@ function studioView() {
               <span class="badge ${a.mode === 'quiz' ? 'brand' : 'ai'}">${a.mode === 'quiz' ? '课堂问答' : '课后作业'}</span>
             </div>
             <div class="q-meta"><span>${a.questionIds.length} 题</span><span>·</span><span>${totalScore(a.questionIds)} 分</span><span>·</span><span>${esc(a.publishedAt)}</span></div>
+            ${a.mode === 'quiz' && a.duration ? `
+              <div class="deadline" style="margin-top:6px">
+                <span>⏱ 限时 ${a.duration} 分钟</span>
+                <span>学生首次进入开始计时，到点自动交卷</span>
+              </div>` : ''}
             ${a.mode === 'homework' && a.dueAt ? `
               <div class="deadline ${isExpired(a) ? 'danger' : ''}" style="margin-top:6px">
                 <span>⏰ 截止 ${formatDue(a.dueAt)}</span>
                 <span>${remainingText(a)}</span>
               </div>` : ''}
+            ${a.mode === 'homework' && !a.dueAt ? `
+              <div class="deadline" style="margin-top:6px"><span>⏰ 不设截止</span></div>` : ''}
+            <div class="q-actions" style="margin-top:8px">
+              <button class="btn btn-sm btn-ghost" data-act="edit-schedule" data-id="${a.id}">修改时间</button>
+            </div>
           </div>`).join('') || '<div class="empty">暂无任务</div>'}
         <a class="btn btn-block" style="margin-top:14px" href="#/teacher/analytics">查看学情看板</a>
       </div>
@@ -448,16 +458,17 @@ function qaView() {
   const isPrivate = ui.qaTab === 'private';
   const aiCount = (db.aiQuestions || []).filter(q => q.courseId === db.courseId && q.classId === teacherClassId()).length;
   const list = db.messages.filter(m => m.courseId === db.courseId && m.classId === teacherClassId() && (isPrivate ? m.visibility === 'private' : m.visibility === 'public'));
-  const active = ui.activeMessageId ? db.messages.find(m => m.id === ui.activeMessageId) : null;
+  const active = ui.activeMessageId ? list.find(m => m.id === ui.activeMessageId) : null;
 
   const listHtml = list.map(m => {
-    const pending = !m.answer;
+    const answerCount = messageAnswers(m).length;
+    const pending = !answerCount;
     return `
     <div class="msg clickable ${active && active.id === m.id ? 'active' : ''}" data-act="open-message" data-id="${m.id}">      <div class="msg-head">
         <span class="avatar ${m.visibility === 'public' ? 'anon' : ''}">${m.visibility === 'public' ? '匿' : esc(m.authorName.slice(0, 1))}</span>
         <span class="msg-author">${m.visibility === 'public' ? '匿名同学' : esc(m.authorName)}</span>
         ${m.addressedToName ? `<span class="badge">请教 ${esc(m.addressedToName)}</span>` : ''}
-        <span class="badge ${pending ? 'warning' : 'success'}">${pending ? '待回答' : '已回答'}</span>
+        <span class="badge ${pending ? 'warning' : 'success'}">${pending ? '待回答' : (isPrivate ? '已回答' : `${answerCount} 条回答`)}</span>
         <span class="msg-time">${esc(m.createdAt)}</span>
       </div>
       <div class="msg-body">${esc(m.body)}</div>
@@ -467,15 +478,25 @@ function qaView() {
 
   let detailHtml;
   if (!active) {
-    detailHtml = `<div class="empty"><b>选择一条提问</b>查看详情并回复学生</div>`;
+    detailHtml = `<div class="empty"><b>选择一条提问</b>查看详情并参与回答</div>`;
   } else {
+    const activeAnswers = messageAnswers(active);
+    const isPublic = active.visibility === 'public';
+    const answersHtml = activeAnswers.map(a => {
+      const isTeacher = a.authorRole === 'teacher';
+      const name = isTeacher ? (a.authorName || '老师') : '匿名同学';
+      return `<div class="answer" style="margin-top:14px">
+        <b>${esc(name)}<span class="badge ${isTeacher ? 'brand' : ''}">${isTeacher ? '教师' : '同学'}</span>${a.createdAt ? `<span>· ${esc(a.createdAt)}</span>` : ''}</b>
+        ${esc(a.body)}
+      </div>`;
+    }).join('');
     detailHtml = `
       <div class="card-head">
         <div>
-          <h2>${active.visibility === 'public' ? '匿名公开提问' : '学生私信'}</h2>
+          <h2>${isPublic ? '匿名公开提问' : '学生私信'}</h2>
           <div class="sub">${esc(active.createdAt)}${active.anonymous ? ' · 已获学生授权公开' : ' · 仅双方可见'}${active.addressedToName ? ` · 请教 ${esc(active.addressedToName)}` : ''}</div>
         </div>
-        <span class="badge ${active.visibility === 'public' ? 'ai' : 'brand'}">${active.visibility === 'public' ? '问答广场' : '私信'}</span>
+        <span class="badge ${isPublic ? 'ai' : 'brand'}">${isPublic ? '问答广场' : '私信'}</span>
       </div>
       <div class="card-body">
         <div class="msg-body" style="font-size:13.5px">${esc(active.body)}</div>
@@ -484,26 +505,23 @@ function qaView() {
             <span>🔗</span><div>关联题目：${esc(Q(active.questionId)?.stem || '')}</div>
           </div>` : ''}
 
-        ${active.answer ? `
-          <div class="answer" style="margin-top:14px">
-            <b>${esc(active.answeredBy || currentTeacher().name)}的回答 · ${esc(active.answeredAt || '')}</b>
-            ${esc(active.answer)}
-          </div>` : `
+        ${answersHtml || `<div class="answer pending" style="margin-top:14px"><b>暂无回答</b>${isPublic ? '老师和同学都可以参与解答' : '回复后仅提问学生可见'}</div>`}
+        ${isPublic || !active.answer ? `
           <div class="field" style="margin-top:16px">
-            <label>回复学生</label>
-            <textarea class="textarea" id="reply-input" placeholder="结合课件内容回答，回答后学生端会立即同步"></textarea>
-            <div class="form-hint">${active.visibility === 'public' ? '该问题已匿名公开，回答将对全班可见，请避免提及学生身份信息。' : '私信内容仅学生本人可见，不会出现在问答广场。'}</div>
+            <label>${isPublic ? '参与回答' : '回复学生'}</label>
+            <textarea class="textarea reply-input" id="reply-input-${active.id}" data-message-id="${active.id}" placeholder="${isPublic ? '结合课件补充解法或回答思路，内容将对全班可见' : '结合课件内容回答，回答后学生端会立即同步'}"></textarea>
+            <div class="form-hint">${isPublic ? '你将以教师身份实名回答；学生参与回答时保持匿名，请避免提及提问学生的身份信息。' : '私信内容仅学生本人可见，不会出现在问答广场。'}</div>
           </div>
-          <button class="btn btn-primary" data-act="send-reply" data-id="${active.id}">发送回答</button>`}
+          <button class="btn btn-primary" data-act="send-reply" data-id="${active.id}">${isPublic ? '发布回答' : '发送回答'}</button>` : ''}
 
-        ${active.answer ? `<div class="q-actions"><button class="btn btn-sm" data-act="reopen-reply" data-id="${active.id}">修改回答</button></div>` : ''}
+        ${!isPublic && active.answer ? `<div class="q-actions"><button class="btn btn-sm" data-act="reopen-reply" data-id="${active.id}">修改回答</button></div>` : ''}
       </div>`;
   }
 
   return `
   <div class="notice">
     <span>🔒</span>
-    <div><b>隐私规则：</b>学生可勾选「匿名公开」把问题分享到课程问答广场。公开后仅显示「匿名同学」，姓名、头像和学号都不会出现在公共视图中；是否公开由学生决定。</div>
+    <div><b>隐私与协作：</b>学生可勾选「匿名公开」把问题分享到课程问答广场。公开问题由师生共同回答，教师实名、学生匿名；姓名、头像和学号不会出现在学生公共发言中。</div>
   </div>
   <div style="max-width:480px;margin-bottom:16px">
     <div class="tabs">
@@ -516,7 +534,7 @@ function qaView() {
     <div class="card">
       <div class="card-head"><h2>${isPrivate ? '私信收件箱' : '公开问答'}</h2><span class="badge">${list.length} 条</span></div>
       <div class="card-body">
-        ${listHtml ? `<div class="msg-list">${listHtml}</div>` : '<div class="empty"><b>暂无内容</b>学生提问后会显示在这里</div>'}
+        ${listHtml ? `<div class="msg-list">${listHtml}</div>` : `<div class="empty"><b>暂无内容</b>${isPrivate ? '学生私信后会显示在这里' : '学生公开提问后，师生都可以参与回答'}</div>`}
       </div>
     </div>
     <div class="card">${detailHtml}</div>
@@ -1061,6 +1079,9 @@ function textbookView() {
   const examples = textbook.examples;
   const exercises = textbook.exercises;
   const selected = ui.exSelected || [];
+  const exDueVal = toLocalInputValue(
+    ui.exDueAt && ui.exDueAt > Date.now() ? ui.exDueAt : Date.now() + 3 * 24 * 3600 * 1000
+  );
 
   /* 习题按知识点分组，便于整组挑题 */
   const groups = [];
@@ -1156,6 +1177,14 @@ function textbookView() {
         <span class="quick-hint">选择性发放到</span>
         ${exClasses.map(cls => `<button class="chip-btn ${exTargets.includes(cls.id) ? 'on' : ''}" data-act="toggle-ex-target" data-id="${cls.id}">${esc(cls.name)}</button>`).join('')}
         <span class="tb-reason">已选 ${exTargets.length} 个班级</span>
+      </div>
+      <div class="tb-filter-row" style="margin-top:8px;flex-wrap:wrap">
+        <span class="quick-hint">截止时间</span>
+        <input class="input" type="datetime-local" id="ex-due" data-act="ex-due-change" value="${exDueVal}" style="max-width:230px">
+        <button class="chip-btn" data-act="ex-due-shift" data-hours="24">+1 天</button>
+        <button class="chip-btn" data-act="ex-due-shift" data-hours="72">+3 天</button>
+        <button class="chip-btn" data-act="ex-due-shift" data-hours="168">+7 天</button>
+        <span class="tb-reason">到期后学生端无法提交</span>
       </div>
 
       ${groups.map(group => {

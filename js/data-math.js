@@ -452,112 +452,2153 @@ window.SUBJECTS.math = {
       questionIds: ['m-q6', 'm-q7'], publishedAt: '11-28 16:40', note: '教材 P29—36 例题后完成'
     }
   ],
-  /* 自主练习真题库：基于课件知识点编制的考试风格题，供学生课下自主练习 */
+  /* 自主练习真题库：录入自卷一、卷二、1A 阶段考、1B1 期中/期末复习题的 127 道高数真题，含答案与解析 */
   examQuestions: [
-    {
-      id: 'm-eq1', type: 'single', source: '真题', difficulty: '基础', score: 5, knowledgeId: 'm-k9',
-      stem: '极限 lim(x→2) (x²−4)/(x−2) 的值是？',
-      options: ['4', '2', '0', '不存在'], answer: 0,
-      hints: ['分子是平方差，先因式分解。', 'x²−4=(x−2)(x+2)，约去 x−2。', '完整解析：原式 = lim(x→2)(x+2) = 4。'],
-      diagnosis: { reason: '看到 0/0 直接填 0，没有先因式分解约分。', advice: '0/0 型要先变形再代入。', similar: '求 lim(x→3)(x²−9)/(x−3)。' }
-    },
-    {
-      id: 'm-eq2', type: 'single', source: '真题', difficulty: '基础', score: 5, knowledgeId: 'm-k5',
-      stem: '当 x→0 时，下列变量中是无穷小的是？',
-      options: ['x²', '1/x', 'sin x / x', '2'], answer: 0,
-      hints: ['无穷小是极限为 0 的变量。', '逐个算 x→0 时的极限。', '完整解析：x²→0，是无穷小；其余分别为 ∞、1、2。'],
-      diagnosis: { reason: '把“很小的数”当成无穷小，或没算极限。', advice: '回到第 17 页定义 3，必须指明变化过程。', similar: '判断 x→0 时 x sin(1/x) 是否为无穷小。' }
-    },
-    {
-      id: 'm-eq3', type: 'single', source: '真题', difficulty: '提高', score: 5, knowledgeId: 'm-k7',
-      stem: '极限 lim(x→1) (x²−1)/(x²+x−2) 的值是？',
-      options: ['2/3', '1', '0', '3/2'], answer: 0,
-      hints: ['分子分母都含因子 (x−1)。', '分解：分子 (x−1)(x+1)，分母 (x−1)(x+2)。', '完整解析：约分得 (x+1)/(x+2) → 2/3。'],
-      diagnosis: { reason: '分母因式分解错误或约分时漏项。', advice: '先验证 x=1 使分子分母同 0，再分解。', similar: '求 lim(x→1)(x³−1)/(x²−1)。' }
-    },
-    {
-      id: 'm-eq4', type: 'single', source: '真题', difficulty: '提高', score: 5, knowledgeId: 'm-k3',
-      stem: '设 f(x)={ x², x≤0; x+1, x>0 }，则 lim(x→0) f(x) 为？',
-      options: ['不存在', '0', '1', '2'], answer: 0,
-      hints: ['分段点处要分别算左右极限。', '左极限 x→0⁻ 用 x²，右极限 x→0⁺ 用 x+1。', '完整解析：左极限 0，右极限 1，不相等，故极限不存在。'],
-      diagnosis: { reason: '只算了单侧极限，或忽略分段。', advice: '分段函数在分段点必须讨论左右极限。', similar: '讨论 f(x)={x, x<1; 2x−1, x≥1} 在 x=1 的极限。' }
-    },
-    {
-      id: 'm-eq5', type: 'single', source: '真题', difficulty: '基础', score: 5, knowledgeId: 'm-k1',
-      stem: '极限 lim(x→∞) (2x+3)/(x−1) 的值是？',
-      options: ['2', '∞', '0', '1'], answer: 0,
-      hints: ['分子分母同除以最高次幂 x。', '看最高次项系数之比。', '完整解析：(2+3/x)/(1−1/x) → 2。'],
-      diagnosis: { reason: '误以为分子分母都趋于无穷所以极限为 ∞。', advice: '同次多项式比的极限 = 最高次系数之比。', similar: '求 lim(x→∞)(3x²−1)/(x²+2)。' }
-    },
-    {
-      id: 'm-eq6', type: 'single', source: '真题', difficulty: '提高', score: 5, knowledgeId: 'm-k8',
-      stem: '极限 lim(x→0) sin(3x)/x 的值是？',
-      options: ['3', '1', '0', '不存在'], answer: 0,
-      hints: ['用重要极限 lim(u→0) sin u / u = 1。', '把 3x 看作一个整体。', '完整解析：原式 = 3·lim(x→0) sin(3x)/(3x) = 3。'],
-      diagnosis: { reason: '直接认为 sin(3x)/x → 1，漏了系数。', advice: '凑出 sin u / u 的形式，注意系数。', similar: '求 lim(x→0) tan(2x)/x。' }
-    },
-    {
-      id: 'm-eq7', type: 'short', source: '真题', difficulty: '基础', score: 10, knowledgeId: 'm-k10',
-      stem: '求极限 lim(x→+∞) (√(x²+x) − x)，写出关键步骤。',
-      options: [], answer: null,
-      keywords: ['分子有理化', '1/2'],
-      reference: '对根式差作分子有理化：√(x²+x)−x = x/(√(x²+x)+x)，分子分母同除以 x 得 1/(√(1+1/x)+1) → 1/2。',
-      hints: ['根式差想办法有理化。', '分子分母同乘共轭式 √(x²+x)+x。', '完整解析：有理化后 = x/(√(x²+x)+x) → 1/2。'],
-      diagnosis: { reason: '没有有理化，或同除 x 时漏除分子。', advice: '根式差极限优先分子有理化。', similar: '求 lim(x→+∞)(√(x²−x)−x)。' }
-    },
-    {
-      id: 'm-eq8', type: 'short', source: '真题', difficulty: '提高', score: 10, knowledgeId: 'm-k7',
-      stem: '叙述极限四则运算法则的条件，并举例说明为什么只有当 lim f(x) 与 lim g(x) 都存在时才能使用这些法则。',
-      options: [], answer: null,
-      keywords: ['lim f', 'lim g', '存在', '条件'],
-      reference: '若 lim f=A、lim g=B 都存在，则 lim(f±g)=A±B、lim(fg)=AB、lim(f/g)=A/B(B≠0)。条件是两个极限都存在；反例：x→∞ 时 f=x、g=−x，lim f、lim g 都不存在，但 lim(f+g)=0 存在，说明法则条件不满足时结论不能反推。',
-      hints: ['先写出法则成立的前提。', '举一个两个极限都不存在但和存在的反例。', '完整解析：见 reference。'],
-      diagnosis: { reason: '只背结论没写条件，或反例不对。', advice: '法则是充分条件，要会举反例说明必要性。', similar: '举例说明 lim f 存在、lim g 不存在时 lim(f+g) 一定不存在。' }
-    },
-    {
-      id: 'm-eq9', type: 'single', source: '真题', difficulty: '基础', score: 5, knowledgeId: 'm-k11',
-      stem: '函数 f(x)=2x+1 在 x=1 处的导数 f′(1) 为？',
-      options: ['2', '1', '0', '不存在'], answer: 0,
-      hints: ['用定义写出增量比 [f(1+Δx)−f(1)]/Δx。', '分子 = 2(1+Δx)+1−3 = 2Δx。', '完整解析：增量比 = 2Δx/Δx = 2，极限为 2。'],
-      diagnosis: { reason: '把导数当成函数值，或没先化简增量比。', advice: '用定义求导要先算增量比再取极限，回到第 25 页。', similar: '用定义求 f(x)=3x−2 在 x=2 处的导数。' }
-    },
-    {
-      id: 'm-eq10', type: 'single', source: '真题', difficulty: '基础', score: 5, knowledgeId: 'm-k12',
-      stem: '曲线 y=x² 在点 (1,1) 处的切线斜率为？',
-      options: ['2', '1', '0', '−1'], answer: 0,
-      hints: ['切线斜率等于该点处的导数。', 'y′=2x，代入 x=1。', '完整解析：k=f′(1)=2。'],
-      diagnosis: { reason: '忘记斜率即导数，或代入错误。', advice: '导数的几何意义是切线斜率，回到第 26 页。', similar: '求曲线 y=x³ 在点 (1,1) 处的切线方程。' }
-    },
-    {
-      id: 'm-eq11', type: 'single', source: '真题', difficulty: '提高', score: 5, knowledgeId: 'm-k16',
-      stem: '函数 y=e^(x²) 的导数 y′ 为？',
-      options: ['2x·e^(x²)', 'e^(x²)', 'x²·e^(x²)', '2·e^(x²)'], answer: 0,
-      hints: ['令 u=x²，y=e^u，用链式法则。', 'dy/dx = e^u · u′ = e^(x²) · 2x。', '完整解析：y′=2x·e^(x²)。'],
-      diagnosis: { reason: '漏乘内层导数 x² 的导数 2x。', advice: '复合函数求导必须从外到内逐层相乘，回到第 31 页。', similar: '求 y=sin(x³) 的导数。' }
-    },
-    {
-      id: 'm-eq12', type: 'single', source: '真题', difficulty: '提高', score: 5, knowledgeId: 'm-k19',
-      stem: '函数 y=sin x 的二阶导数 y″ 为？',
-      options: ['−sin x', 'sin x', 'cos x', '−cos x'], answer: 0,
-      hints: ['一阶导数 (sin x)′=cos x。', '再求导 (cos x)′=−sin x。', '完整解析：y″=−sin x。'],
-      diagnosis: { reason: '符号记错，或只求了一阶导数。', advice: '记住 sin x 每求导一次相位加 π/2，回到第 34 页。', similar: '求 y=cos x 的二阶导数。' }
-    },
-    {
-      id: 'm-eq13', type: 'single', source: '真题', difficulty: '提高', score: 5, knowledgeId: 'm-k21',
-      stem: '参数方程 x=t², y=t³ 确定的函数在 t=1 处的 dy/dx 为？',
-      options: ['3/2', '2/3', '3', '2'], answer: 0,
-      hints: ['用公式 dy/dx=(dy/dt)/(dx/dt)。', 'dy/dt=3t²，dx/dt=2t。', '完整解析：dy/dx=3t²/(2t)=3t/2，t=1 时为 3/2。'],
-      diagnosis: { reason: '公式分子分母写反，或代入 t 求值算错。', advice: '参数方程求导 dy/dx=ψ′(t)/φ′(t)，回到第 36 页。', similar: '求 x=t+1, y=t² 在 t=0 处的 dy/dx。' }
-    },
-    {
-      id: 'm-eq14', type: 'short', source: '真题', difficulty: '基础', score: 10, knowledgeId: 'm-k22',
-      stem: '微分 dy 的几何意义是什么？它与函数增量 Δy 有何关系？',
-      options: [], answer: null,
-      keywords: ['切线', '增量', '线性主部', '近似'],
-      reference: '几何上，微分 dy 是曲线 y=f(x) 在点 (x₀,f(x₀)) 处切线纵坐标的增量；而 Δy 是曲线纵坐标的增量。当 Δx→0 时，Δy−dy 是比 Δx 高阶的无穷小，故可用 dy 近似代替 Δy，即 Δy≈dy=f′(x₀)Δx。',
-      hints: ['先说出 dy 对应哪条线的增量。', '说明 Δy 与 dy 的差是高阶无穷小。', '完整解析：见 reference。'],
-      diagnosis: { reason: '只说 dy 近似 Δy，没说几何意义是切线增量。', advice: '从几何意义（切线增量）和近似关系两层作答，回到第 38 页。', similar: '说明为什么 |Δx| 很小时可以用 dy 近似 Δy。' }
-    }
+      {
+        "type": "short",
+        "source": "真题 · 卷一",
+        "difficulty": "基础",
+        "score": 5,
+        "topic": "第二章 导数与微分",
+        "stem": "设 y=e^{sin 2x}，求 dy|_{x=0}。",
+        "options": [],
+        "answer": null,
+        "reference": "dy=y′dx=e^{sin 2x}·2cos 2x dx，代入 x=0 得 dy=2dx。",
+        "keywords": [
+          "2dx",
+          "2"
+        ],
+        "knowledgeId": "m-k23",
+        "id": "m-eq1"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 卷一",
+        "difficulty": "基础",
+        "score": 5,
+        "topic": "第二章 导数与微分",
+        "stem": "函数 y=x²+2x−1 在 [1,2] 上满足拉格朗日中值定理的 ξ=______。",
+        "options": [],
+        "answer": null,
+        "reference": "f(2)−f(1)=7−2=5，f′(ξ)=2ξ+2=5，解得 ξ=3/2。",
+        "keywords": [
+          "3/2"
+        ],
+        "id": "m-eq2"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 卷一",
+        "difficulty": "基础",
+        "score": 5,
+        "topic": "第四章 定积分及其应用",
+        "stem": "计算 ∫_{−π/2}^{π/2} [sin x/(1+x⁶)+cos x] dx。",
+        "options": [],
+        "answer": null,
+        "reference": "sin x/(1+x⁶) 是奇函数，在对称区间上积分为 0；∫_{−π/2}^{π/2}cos x dx=2。故原式=2。",
+        "keywords": [
+          "2",
+          "奇函数"
+        ],
+        "id": "m-eq3"
+      },
+      {
+        "type": "single",
+        "source": "真题 · 卷一",
+        "difficulty": "基础",
+        "score": 5,
+        "topic": "第一章 极限与连续",
+        "stem": "设 f(x)={ ln x/(1−x)，x>1；3ax+1，x≤1 } 在 x=1 处连续，则 a 的值为（ ）。",
+        "options": [
+          "2/3",
+          "−2/3",
+          "1",
+          "2"
+        ],
+        "answer": 1,
+        "reference": "x→1⁺ 时 ln x/(1−x)→−1（洛必达法则）；x→1⁻ 时 3a+1。连续要求 3a+1=−1，故 a=−2/3。",
+        "keywords": [],
+        "knowledgeId": "m-k13",
+        "id": "m-eq4"
+      },
+      {
+        "type": "single",
+        "source": "真题 · 卷一",
+        "difficulty": "基础",
+        "score": 5,
+        "topic": "第三章 不定积分",
+        "stem": "已知 f(x)=4/√(1−x²)，则 ∫f′(x)dx=（ ）。",
+        "options": [
+          "4ln√(1−x²)+C",
+          "4arcsin x+C",
+          "4arctan x+C",
+          "4/√(1−x²)+C"
+        ],
+        "answer": 3,
+        "reference": "由不定积分定义，∫f′(x)dx=f(x)+C=4/√(1−x²)+C。",
+        "keywords": [],
+        "id": "m-eq5"
+      },
+      {
+        "type": "single",
+        "source": "真题 · 卷一",
+        "difficulty": "提高",
+        "score": 5,
+        "topic": "第五章 微分方程",
+        "stem": "微分方程 y″−3y′+2y=xe^{2x} 的特解形式 y* 可设为（ ）。",
+        "options": [
+          "x²(ax+b)e^{3x}",
+          "x(ax+b)e^{2x}",
+          "ax²e^{3x}",
+          "(ax+b)e^{3x}"
+        ],
+        "answer": 1,
+        "reference": "特征方程 r²−3r+2=0 的根为 r=1、r=2。右端对应 λ=2，是特征单根，故设 y*=x(ax+b)e^{2x}。",
+        "keywords": [],
+        "id": "m-eq6"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 卷一",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第二章 导数与微分",
+        "stem": "求曲线 x=ln(1+t²)，y=t−arctan t 在 t=1 处的切线方程与法线方程。",
+        "options": [],
+        "answer": null,
+        "reference": "dx/dt=2t/(1+t²)=1，dy/dt=1−1/(1+t²)=1/2，故 dy/dx=1/2。t=1 时点为 (ln2, 1−π/4)。\n切线：y−(1−π/4)=(1/2)(x−ln2)；\n法线：y−(1−π/4)=−2(x−ln2)。",
+        "keywords": [
+          "1/2",
+          "切线",
+          "法线",
+          "ln2"
+        ],
+        "knowledgeId": "m-k21",
+        "id": "m-eq7"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 卷一",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第一章 极限与连续",
+        "stem": "求极限 lim_{x→∞} ((x+2)/(x−1))^x。",
+        "options": [],
+        "answer": null,
+        "reference": "取对数：x ln((x+2)/(x−1))=x ln(1+3/(x−1))→3，故原式=e³。",
+        "keywords": [
+          "e³",
+          "3"
+        ],
+        "id": "m-eq8"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 卷一",
+        "difficulty": "提高",
+        "score": 10,
+        "topic": "第一章 极限与连续",
+        "stem": "求极限 lim_{x→0} ∫_0^x (e^t+e^{−t}−2)dt / (1−cos x)。",
+        "options": [],
+        "answer": null,
+        "reference": "e^t+e^{−t}−2~t²，故分子~x³/3；分母 1−cos x~x²/2。原式=lim (x³/3)/(x²/2)=0。",
+        "keywords": [
+          "0",
+          "等价无穷小"
+        ],
+        "id": "m-eq9"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 卷一",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第二章 导数与微分",
+        "stem": "求函数 y=x³−6x²+9x−4 的单调区间、极值、凹凸区间和拐点。",
+        "options": [],
+        "answer": null,
+        "reference": "y′=3(x−1)(x−3)：增区间 (−∞,1)、(3,+∞)，减区间 (1,3)；极大值 y(1)=0，极小值 y(3)=−4。\ny″=6(x−2)：凹区间 (2,+∞)，凸区间 (−∞,2)，拐点 (2,−2)。",
+        "keywords": [
+          "x=1",
+          "x=3",
+          "极大值0",
+          "极小值−4",
+          "拐点(2,−2)"
+        ],
+        "table": {
+          "headers": ["x", "(−∞,1)", "1", "(1,2)", "2", "(2,3)", "3", "(3,+∞)"],
+          "rows": [
+            ["y′", "+", "0", "−", "−", "−", "0", "+"],
+            ["y″", "−", "−", "−", "0", "+", "+", "+"],
+            ["y", "↗", "极大值 0", "↘", "拐点 (2,−2)", "↘", "极小值 −4", "↗"]
+          ]
+        },
+        "id": "m-eq10"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 卷一",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第三章 不定积分",
+        "stem": "计算不定积分 ∫(x²−1)ln x dx。",
+        "options": [],
+        "answer": null,
+        "reference": "分部积分：∫(x²−1)ln x dx=(x³/3−x)ln x−∫(x²/3−1)dx=(x³/3−x)ln x−x³/9+x+C。",
+        "keywords": [
+          "(x³/3−x)ln x",
+          "x³/9",
+          "C"
+        ],
+        "id": "m-eq11"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 卷一",
+        "difficulty": "提高",
+        "score": 10,
+        "topic": "第四章 定积分及其应用",
+        "stem": "计算广义积分 ∫_1^{+∞} 1/(x√(x+1)) dx。",
+        "options": [],
+        "answer": null,
+        "reference": "令 t=√(x+1)，x=t²−1，dx=2t dt，原式=∫2/(t²−1)dt=ln|(t−1)/(t+1)|。代入上下限得 ln((√2+1)/(√2−1))=2ln(1+√2)。",
+        "keywords": [
+          "2ln(1+√2)",
+          "ln(3+2√2)"
+        ],
+        "id": "m-eq12"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 卷一",
+        "difficulty": "提高",
+        "score": 10,
+        "topic": "第四章 定积分及其应用",
+        "stem": "设 f(x)={1/(1+x)，x≥0；1/(1+e^x)，x<0}，求 ∫_0^2 f(x−1)dx。",
+        "options": [],
+        "answer": null,
+        "reference": "令 u=x−1，原式=∫_{−1}^0 1/(1+e^u)du+∫_0^1 1/(1+u)du=ln((1+e)/2)+ln2=ln(1+e)。",
+        "keywords": [
+          "ln(1+e)",
+          "换元"
+        ],
+        "id": "m-eq13"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 卷一",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第五章 微分方程",
+        "stem": "求微分方程 y′+y cos x=e^{−sin x} 的通解。",
+        "options": [],
+        "answer": null,
+        "reference": "积分因子 e^{∫cos x dx}=e^{sin x}，方程化为 (y e^{sin x})′=1，故 y e^{sin x}=x+C，即 y=(x+C)e^{−sin x}。",
+        "keywords": [
+          "e^{sin x}",
+          "积分因子",
+          "x+C"
+        ],
+        "id": "m-eq14"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 卷一",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第五章 微分方程",
+        "stem": "求方程 y″−3y′+2y=0 的通解及满足 y|_{x=0}=3，y′|_{x=0}=5 的特解。",
+        "options": [],
+        "answer": null,
+        "reference": "特征根 r=1、2，通解 y=C₁e^x+C₂e^{2x}。代入 y(0)=3、y′(0)=5 得 C₁+C₂=3，C₁+2C₂=5，解得 C₁=1，C₂=2，特解 y=e^x+2e^{2x}。",
+        "keywords": [
+          "C₁e^x+C₂e^{2x}",
+          "e^x+2e^{2x}"
+        ],
+        "id": "m-eq15"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 卷一",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第五章 微分方程",
+        "stem": "设有微分方程 (x+1)y dx+x(1−y)dy=0，求通解。",
+        "options": [],
+        "answer": null,
+        "reference": "分离变量：(1+1/x)dx+(1/y−1)dy=0，积分得 x+ln|x|+ln|y|−y=C。",
+        "keywords": [
+          "ln|x|",
+          "ln|y|",
+          "C"
+        ],
+        "id": "m-eq16"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 卷一",
+        "difficulty": "提高",
+        "score": 10,
+        "topic": "第四章 定积分及其应用",
+        "stem": "由曲线 y=1−x² 及其在点 (1,0) 处的切线和 y 轴围成平面图形 S，求 S 的面积和绕 x 轴旋转所得旋转体的体积 V。",
+        "options": [],
+        "answer": null,
+        "reference": "切线斜率 y′(1)=−2，切线为 y=−2x+2。\n面积 S=∫_0^1[(−2x+2)−(1−x²)]dx=∫_0^1(1−2x+x²)dx=1/3。\n体积 V=π∫_0^1[(−2x+2)²−(1−x²)²]dx=π∫_0^1(3−8x+6x²−x⁴)dx=4π/5。",
+        "keywords": [
+          "1/3",
+          "4π/5",
+          "切线y=−2x+2"
+        ],
+        "id": "m-eq17"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 卷一",
+        "difficulty": "提高",
+        "score": 10,
+        "topic": "第四章 定积分及其应用",
+        "stem": "设 f(x) 在 [1,3] 上连续可导，且 ∫_1^3 e^x f(x)dx=2e f(1)。证明：存在 ξ∈(1,3)，使 f(ξ)+f′(ξ)=0。",
+        "options": [],
+        "answer": null,
+        "reference": "由积分中值定理，存在 η∈(1,3) 使 ∫_1^3 e^x f(x)dx=2e^η f(η)，故 e^η f(η)=e f(1)。\n令 F(x)=e^x f(x)，则 F(η)=F(1)，由罗尔定理存在 ξ∈(1,η)⊂(1,3) 使 F′(ξ)=e^ξ[f(ξ)+f′(ξ)]=0，即 f(ξ)+f′(ξ)=0。",
+        "keywords": [
+          "积分中值定理",
+          "罗尔定理",
+          "e^x f(x)"
+        ],
+        "id": "m-eq18"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 卷二",
+        "difficulty": "基础",
+        "score": 5,
+        "topic": "第二章 导数与微分",
+        "stem": "设 y=e^{cos x}，求 dy|_{x=0}。",
+        "options": [],
+        "answer": null,
+        "reference": "dy=−sin x·e^{cos x}dx，代入 x=0 得 dy=0。",
+        "keywords": [
+          "0"
+        ],
+        "knowledgeId": "m-k23",
+        "id": "m-eq19"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 卷二",
+        "difficulty": "基础",
+        "score": 5,
+        "topic": "第二章 导数与微分",
+        "stem": "函数 y=x²+2x 在 [1,2] 上满足拉格朗日中值定理的 ξ=______。",
+        "options": [],
+        "answer": null,
+        "reference": "f(2)−f(1)=8−3=5，f′(ξ)=2ξ+2=5，解得 ξ=3/2。",
+        "keywords": [
+          "3/2"
+        ],
+        "id": "m-eq20"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 卷二",
+        "difficulty": "基础",
+        "score": 5,
+        "topic": "第四章 定积分及其应用",
+        "stem": "计算 ∫_{−π/4}^{π/4} [4x/(1+x⁴)+cos x]dx。",
+        "options": [],
+        "answer": null,
+        "reference": "4x/(1+x⁴) 是奇函数，积分为 0；∫_{−π/4}^{π/4}cos x dx=2sin(π/4)=√2。故原式=√2。",
+        "keywords": [
+          "√2",
+          "奇函数"
+        ],
+        "id": "m-eq21"
+      },
+      {
+        "type": "single",
+        "source": "真题 · 卷二",
+        "difficulty": "基础",
+        "score": 5,
+        "topic": "第一章 极限与连续",
+        "stem": "函数 f(x)={e^x+a，x<0；2cos x+sin 2x，x≥0} 在 (−1,1) 上连续，则 a=（ ）。",
+        "options": [
+          "1",
+          "−1",
+          "2",
+          "0"
+        ],
+        "answer": 0,
+        "reference": "右极限 f(0⁺)=2cos0+sin0=2，左极限 f(0⁻)=1+a。连续要求 1+a=2，故 a=1。",
+        "keywords": [],
+        "knowledgeId": "m-k13",
+        "id": "m-eq22"
+      },
+      {
+        "type": "single",
+        "source": "真题 · 卷二",
+        "difficulty": "基础",
+        "score": 5,
+        "topic": "第三章 不定积分",
+        "stem": "已知 f(x)=4/√(1−x²)，则 ∫f′(x)dx=（ ）。",
+        "options": [
+          "4ln√(1−x²)+C",
+          "4arcsin x+C",
+          "4arctan x+C",
+          "4/√(1−x²)+C"
+        ],
+        "answer": 3,
+        "reference": "由不定积分定义，∫f′(x)dx=f(x)+C=4/√(1−x²)+C。",
+        "keywords": [],
+        "id": "m-eq23"
+      },
+      {
+        "type": "single",
+        "source": "真题 · 卷二",
+        "difficulty": "提高",
+        "score": 5,
+        "topic": "第五章 微分方程",
+        "stem": "微分方程 y″−3y′+2y=xe^{2x} 的特解形式 y* 可设为（ ）。",
+        "options": [
+          "x²(ax+b)e^{3x}",
+          "x(ax+b)e^{2x}",
+          "ax²e^{3x}",
+          "(ax+b)e^{3x}"
+        ],
+        "answer": 1,
+        "reference": "特征根为 1、2，λ=2 是单根，故设 y*=x(ax+b)e^{2x}。",
+        "keywords": [],
+        "id": "m-eq24"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 卷二",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第二章 导数与微分",
+        "stem": "求曲线 x=6(1−cos t)，y=2(t−sin t) 在 t=π/2 处的切线方程与法线方程。",
+        "options": [],
+        "answer": null,
+        "reference": "dx/dt=6sin t=6，dy/dt=2(1−cos t)=2，dy/dx=1/3。t=π/2 时点为 (6, π−2)。\n切线：y−(π−2)=(1/3)(x−6)；法线：y−(π−2)=−3(x−6)。",
+        "keywords": [
+          "1/3",
+          "切线",
+          "法线",
+          "π−2"
+        ],
+        "knowledgeId": "m-k21",
+        "id": "m-eq25"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 卷二",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第三章 不定积分",
+        "stem": "计算不定积分 ∫1/(x²−5x−6)dx。",
+        "options": [],
+        "answer": null,
+        "reference": "1/(x²−5x−6)=1/7[1/(x−6)−1/(x+1)]，积分得 (1/7)ln|(x−6)/(x+1)|+C。",
+        "keywords": [
+          "(1/7)ln",
+          "x−6",
+          "x+1"
+        ],
+        "id": "m-eq26"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 卷二",
+        "difficulty": "提高",
+        "score": 10,
+        "topic": "第一章 极限与连续",
+        "stem": "求极限 lim_{x→0} (x−∫_0^x e^{2t}dt)/∫_0^x ln(1+t)dt。",
+        "options": [],
+        "answer": null,
+        "reference": "0/0 型，用洛必达法则：lim (1−e^{2x})/ln(1+x)=lim (−2x)/x=−2。",
+        "keywords": [
+          "−2",
+          "洛必达"
+        ],
+        "id": "m-eq27"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 卷二",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第四章 定积分及其应用",
+        "stem": "计算定积分 ∫_0^1 1/(x²+4)dx。",
+        "options": [],
+        "answer": null,
+        "reference": "原式=(1/2)arctan(x/2)|_0^1=(1/2)arctan(1/2)。",
+        "keywords": [
+          "(1/2)arctan(1/2)",
+          "arctan"
+        ],
+        "id": "m-eq28"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 卷二",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第三章 不定积分",
+        "stem": "计算不定积分 ∫x²ln x dx。",
+        "options": [],
+        "answer": null,
+        "reference": "分部积分：原式=(x³/3)ln x−∫(x²/3)dx=(x³/3)ln x−x³/9+C。",
+        "keywords": [
+          "(x³/3)ln x",
+          "x³/9"
+        ],
+        "id": "m-eq29"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 卷二",
+        "difficulty": "提高",
+        "score": 10,
+        "topic": "第四章 定积分及其应用",
+        "stem": "计算广义积分 ∫_3^{+∞} 1/(x√(x−1))dx。",
+        "options": [],
+        "answer": null,
+        "reference": "令 t=√(x−1)，x=t²+1，dx=2t dt，原式=∫2/(t²+1)dt=2arctan t。代入 t=√2 到 +∞ 得 π−2arctan√2。",
+        "keywords": [
+          "π−2arctan√2",
+          "换元"
+        ],
+        "id": "m-eq30"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 卷二",
+        "difficulty": "提高",
+        "score": 10,
+        "topic": "第四章 定积分及其应用",
+        "stem": "设 f(x)={xe^x，x<0；3/√(1−x²)−3，x≥0}，计算定积分 ∫_0^2 f(x−1)dx。",
+        "options": [],
+        "answer": null,
+        "reference": "令 u=x−1，原式=∫_{−1}^0 u e^u du+∫_0^1[3/√(1−u²)−3]du=(−1+2/e)+(3π/2−3)=3π/2−4+2/e。",
+        "keywords": [
+          "3π/2",
+          "2/e",
+          "换元"
+        ],
+        "id": "m-eq31"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 卷二",
+        "difficulty": "提高",
+        "score": 10,
+        "topic": "第五章 微分方程",
+        "stem": "求微分方程 xy′−y=−3x ln x 的通解。",
+        "options": [],
+        "answer": null,
+        "reference": "化为 y′−y/x=−3ln x，积分因子 1/x，得 (y/x)′=−3ln x/x，积分得 y/x=−(3/2)(ln x)²+C，故 y=x[C−(3/2)(ln x)²]。",
+        "keywords": [
+          "1/x",
+          "(ln x)²",
+          "C"
+        ],
+        "id": "m-eq32"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 卷二",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第五章 微分方程",
+        "stem": "求方程 y″−3y′+2y=0 的通解及满足 y|_{x=0}=3，y′|_{x=0}=5 的特解。",
+        "options": [],
+        "answer": null,
+        "reference": "通解 y=C₁e^x+C₂e^{2x}。由 y(0)=3、y′(0)=5 得 C₁=1，C₂=2，特解 y=e^x+2e^{2x}。",
+        "keywords": [
+          "C₁e^x+C₂e^{2x}",
+          "e^x+2e^{2x}"
+        ],
+        "id": "m-eq33"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 卷二",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第五章 微分方程",
+        "stem": "设有微分方程 (2+x)y dx+x(2−y)dy=0，求通解。",
+        "options": [],
+        "answer": null,
+        "reference": "分离变量：(2/x+1)dx+(2/y−1)dy=0，积分得 2ln|x|+x+2ln|y|−y=C。",
+        "keywords": [
+          "2ln|x|",
+          "2ln|y|",
+          "C"
+        ],
+        "id": "m-eq34"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 卷二",
+        "difficulty": "提高",
+        "score": 10,
+        "topic": "第四章 定积分及其应用",
+        "stem": "求由曲线 y=cos x 与直线 x=0，x=π/2 以及 Ox 轴所围平面图形的面积 S，并求该图形绕 Ox 轴旋转一周所得旋转体体积 V。",
+        "options": [],
+        "answer": null,
+        "reference": "S=∫_0^{π/2}cos x dx=1；V=π∫_0^{π/2}cos²x dx=π·π/4=π²/4。",
+        "keywords": [
+          "1",
+          "π²/4",
+          "旋转体"
+        ],
+        "id": "m-eq35"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 卷二",
+        "difficulty": "提高",
+        "score": 10,
+        "topic": "第四章 定积分及其应用",
+        "stem": "利用积分中值定理证明：lim_{n→∞} ∫_0^{π/4} sin^n x dx=0。",
+        "options": [],
+        "answer": null,
+        "reference": "0≤∫_0^{π/4}sin^n x dx≤(π/4)(√2/2)^n，而 (√2/2)^n→0，由夹逼准则极限为 0。",
+        "keywords": [
+          "积分中值定理",
+          "夹逼",
+          "0"
+        ],
+        "id": "m-eq36"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1A阶段考",
+        "difficulty": "基础",
+        "score": 5,
+        "topic": "第一章 极限与连续",
+        "stem": "计算 lim_{x→0} (x−sin x)/x³。",
+        "options": [],
+        "answer": null,
+        "reference": "用洛必达法则或泰勒展开：x−sin x~x³/6，故极限为 1/6。",
+        "keywords": [
+          "1/6"
+        ],
+        "knowledgeId": "m-k1",
+        "id": "m-eq37"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1A阶段考",
+        "difficulty": "基础",
+        "score": 5,
+        "topic": "第二章 导数与微分",
+        "stem": "函数 y=x²+2x 在 [1,3] 上满足拉格朗日中值定理的 ξ=______。",
+        "options": [],
+        "answer": null,
+        "reference": "f(3)−f(1)=15−3=12，f′(ξ)=2ξ+2=12/2=6，解得 ξ=2。",
+        "keywords": [
+          "2"
+        ],
+        "id": "m-eq38"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1A阶段考",
+        "difficulty": "基础",
+        "score": 5,
+        "topic": "第三章 不定积分",
+        "stem": "计算 ∫x cos x² dx。",
+        "options": [],
+        "answer": null,
+        "reference": "令 u=x²，du=2x dx，原式=(1/2)∫cos u du=(1/2)sin x²+C。",
+        "keywords": [
+          "(1/2)sin x²+C",
+          "sin x²"
+        ],
+        "id": "m-eq39"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1A阶段考",
+        "difficulty": "基础",
+        "score": 5,
+        "topic": "第三章 不定积分",
+        "stem": "计算 ∫1/(4+x²)dx。",
+        "options": [],
+        "answer": null,
+        "reference": "原式=(1/2)arctan(x/2)+C。",
+        "keywords": [
+          "(1/2)arctan(x/2)+C",
+          "arctan"
+        ],
+        "id": "m-eq40"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1A阶段考",
+        "difficulty": "基础",
+        "score": 5,
+        "topic": "第三章 不定积分",
+        "stem": "计算 ∫ln x dx。",
+        "options": [],
+        "answer": null,
+        "reference": "分部积分：∫ln x dx=x ln x−∫x·(1/x)dx=x ln x−x+C。",
+        "keywords": [
+          "x ln x−x+C",
+          "分部积分"
+        ],
+        "id": "m-eq41"
+      },
+      {
+        "type": "single",
+        "source": "真题 · 1A阶段考",
+        "difficulty": "基础",
+        "score": 5,
+        "topic": "第一章 极限与连续",
+        "stem": "计算 lim_{x→+∞} ln x/x=（ ）。",
+        "options": [
+          "0",
+          "1",
+          "+∞",
+          "∞"
+        ],
+        "answer": 0,
+        "reference": "洛必达法则：lim (1/x)/1=0，故原式为 0。",
+        "keywords": [],
+        "knowledgeId": "m-k1",
+        "id": "m-eq42"
+      },
+      {
+        "type": "single",
+        "source": "真题 · 1A阶段考",
+        "difficulty": "基础",
+        "score": 5,
+        "topic": "第二章 导数与微分",
+        "stem": "函数 y=x³−3x² 在区间 [−2,4] 上的最小值为（ ）。",
+        "options": [
+          "−4",
+          "−20",
+          "16",
+          "18"
+        ],
+        "answer": 1,
+        "reference": "y′=3x²−6x=3x(x−2)，驻点 x=0、2。比较 f(−2)=−20，f(0)=0，f(2)=−4，f(4)=16，最小值为 −20。",
+        "keywords": [],
+        "id": "m-eq43"
+      },
+      {
+        "type": "single",
+        "source": "真题 · 1A阶段考",
+        "difficulty": "基础",
+        "score": 5,
+        "topic": "第三章 不定积分",
+        "stem": "设 f(x) 的一个原函数为 tan x，则 ∫f(x)dx=（ ）。",
+        "options": [
+          "sec²x",
+          "sec²x+C",
+          "tan x",
+          "tan x+C"
+        ],
+        "answer": 3,
+        "reference": "由原函数定义，∫f(x)dx=tan x+C。",
+        "keywords": [],
+        "id": "m-eq44"
+      },
+      {
+        "type": "single",
+        "source": "真题 · 1A阶段考",
+        "difficulty": "基础",
+        "score": 5,
+        "topic": "第二章 导数与微分",
+        "stem": "设在 (a,b) 内 f′(x)>0，f″(x)>0，则 f(x) 在 (a,b) 内是（ ）。",
+        "options": [
+          "单调减少的凹曲线",
+          "单调增加的凹曲线",
+          "单调减少的凸曲线",
+          "单调增加的凸曲线"
+        ],
+        "answer": 1,
+        "reference": "f′>0 说明单调增加，f″>0 说明曲线为凹（下凸），故选 B。",
+        "keywords": [],
+        "id": "m-eq45"
+      },
+      {
+        "type": "single",
+        "source": "真题 · 1A阶段考",
+        "difficulty": "提高",
+        "score": 5,
+        "topic": "第二章 导数与微分",
+        "stem": "讨论 y=(3/8)x^{8/3}−(3/2)x^{2/3} 的极值，下列说法正确的是（ ）。",
+        "options": [
+          "x=−1,x=1 为极大值点；x=0 为极小值点",
+          "x=−1,x=0 为极小值点；x=1 为极大值点",
+          "y=−9/8 为极小值，y=0 为极大值",
+          "y=0 为极小值，y=−9/8 为极大值"
+        ],
+        "answer": 2,
+        "reference": "y′=x^{5/3}−x^{−1/3}=x^{−1/3}(x²−1)。x=±1 时 y=−9/8，且为极小值；x=0 时 y=0，且为极大值。",
+        "keywords": [],
+        "id": "m-eq46"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1A阶段考",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第一章 极限与连续",
+        "stem": "计算 lim_{x→0}(1/x−1/(e^x−1))。",
+        "options": [],
+        "answer": null,
+        "reference": "通分得 [(e^x−1)−x]/[x(e^x−1)]。分母~x²，分子~x²/2，故极限为 1/2。",
+        "keywords": [
+          "1/2",
+          "通分",
+          "洛必达"
+        ],
+        "id": "m-eq47"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1A阶段考",
+        "difficulty": "提高",
+        "score": 10,
+        "topic": "第一章 极限与连续",
+        "stem": "计算 lim_{x→0⁺} x^{sin x}。",
+        "options": [],
+        "answer": null,
+        "reference": "取对数：sin x·ln x→0，故原式=e⁰=1。",
+        "keywords": [
+          "1",
+          "取对数",
+          "e^0"
+        ],
+        "id": "m-eq48"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1A阶段考",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第三章 不定积分",
+        "stem": "计算 ∫sin³x cos x dx。",
+        "options": [],
+        "answer": null,
+        "reference": "令 u=sin x，原式=∫u³du=(1/4)sin⁴x+C。",
+        "keywords": [
+          "(1/4)sin⁴x+C",
+          "换元"
+        ],
+        "id": "m-eq49"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1A阶段考",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第三章 不定积分",
+        "stem": "计算 ∫1/(x²−4x−5)dx。",
+        "options": [],
+        "answer": null,
+        "reference": "1/(x²−4x−5)=1/6[1/(x−5)−1/(x+1)]，积分得 (1/6)ln|(x−5)/(x+1)|+C。",
+        "keywords": [
+          "(1/6)ln",
+          "x−5",
+          "x+1"
+        ],
+        "id": "m-eq50"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1A阶段考",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第三章 不定积分",
+        "stem": "计算 ∫x e^{−x}dx。",
+        "options": [],
+        "answer": null,
+        "reference": "分部积分：原式=−∫x d(e^{−x})=−x e^{−x}+∫e^{−x}dx=−(x+1)e^{−x}+C。",
+        "keywords": [
+          "−(x+1)e^{−x}+C",
+          "分部积分"
+        ],
+        "id": "m-eq51"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1A阶段考",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第三章 不定积分",
+        "stem": "计算 ∫1/(1+√(x+1))dx。",
+        "options": [],
+        "answer": null,
+        "reference": "令 t=√(x+1)，x=t²−1，dx=2t dt，原式=∫2t/(1+t)dt=2t−2ln(1+t)+C=2√(x+1)−2ln(1+√(x+1))+C。",
+        "keywords": [
+          "2√(x+1)",
+          "2ln(1+√(x+1))",
+          "换元"
+        ],
+        "id": "m-eq52"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1A阶段考",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第二章 导数与微分",
+        "stem": "求函数 f(x)=2x³−6x²+1 的单调区间与极值，以及凹凸区间与拐点。",
+        "options": [],
+        "answer": null,
+        "reference": "f′=6x(x−2)：增区间 (−∞,0)、(2,+∞)，减区间 (0,2)；极大值 f(0)=1，极小值 f(2)=−7。\nf″=12(x−1)：凸区间 (−∞,1)，凹区间 (1,+∞)，拐点 (1,−3)。",
+        "keywords": [
+          "极大值1",
+          "极小值−7",
+          "拐点(1,−3)",
+          "x=0",
+          "x=2"
+        ],
+        "table": {
+          "headers": ["x", "(−∞,0)", "0", "(0,1)", "1", "(1,2)", "2", "(2,+∞)"],
+          "rows": [
+            ["y′", "+", "0", "−", "−", "−", "0", "+"],
+            ["y″", "−", "−", "−", "0", "+", "+", "+"],
+            ["y", "↗", "极大值 1", "↘", "拐点 (1,−3)", "↘", "极小值 −7", "↗"]
+          ]
+        },
+        "id": "m-eq53"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1A阶段考",
+        "difficulty": "提高",
+        "score": 10,
+        "topic": "第二章 导数与微分",
+        "stem": "求曲线 y=sin3x/x 的渐近线。",
+        "options": [],
+        "answer": null,
+        "reference": "lim_{x→∞}sin3x/x=0，故 y=0 是水平渐近线；lim_{x→0}sin3x/x=3，无垂直渐近线；lim_{x→∞}f(x)/x=0，无斜渐近线。",
+        "keywords": [
+          "y=0",
+          "水平渐近线",
+          "无垂直渐近线"
+        ],
+        "id": "m-eq54"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1A阶段考",
+        "difficulty": "提高",
+        "score": 10,
+        "topic": "第四章 定积分及其应用",
+        "stem": "设函数 f(x) 在 [0,a] 上连续，在 (0,a) 内可导，且 f(a)=0。证明：在 (0,a) 内至少存在一点 ξ，使 ξf′(ξ)+2f(ξ)=0。",
+        "options": [],
+        "answer": null,
+        "reference": "令 F(x)=x²f(x)，则 F(0)=0，F(a)=a²f(a)=0。由罗尔定理，存在 ξ∈(0,a) 使 F′(ξ)=ξ²f′(ξ)+2ξf(ξ)=0。因 ξ≠0，两边除以 ξ 得 ξf′(ξ)+2f(ξ)=0。",
+        "keywords": [
+          "罗尔定理",
+          "x²f(x)",
+          "ξf′(ξ)+2f(ξ)=0"
+        ],
+        "id": "m-eq55"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期中",
+        "difficulty": "基础",
+        "score": 5,
+        "topic": "第六章 空间解析几何",
+        "stem": "设 a=(1,−1,2)，b=(−2,0,1)，则 a·b=______。",
+        "options": [],
+        "answer": null,
+        "reference": "a·b=1×(−2)+(−1)×0+2×1=−2+0+2=0。",
+        "keywords": [
+          "0"
+        ],
+        "id": "m-eq56"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期中",
+        "difficulty": "基础",
+        "score": 5,
+        "topic": "第七章 多元函数微分学",
+        "stem": "函数 z=arcsin(x/2)+√(x−y) 的定义域为______。",
+        "options": [],
+        "answer": null,
+        "reference": "arcsin(x/2) 要求 |x/2|≤1，即 −2≤x≤2；√(x−y) 要求 x−y≥0，即 y≤x。故定义域为 {−2≤x≤2，y≤x}。",
+        "keywords": [
+          "−2≤x≤2",
+          "y≤x"
+        ],
+        "id": "m-eq57"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期中",
+        "difficulty": "基础",
+        "score": 5,
+        "topic": "第八章 多元函数积分学",
+        "stem": "二次积分 ∫_0^1 dx∫_0^x f(x,y)dy 交换积分次序后为______。",
+        "options": [],
+        "answer": null,
+        "reference": "积分区域为 0≤x≤1，0≤y≤x，即 0≤y≤1，y≤x≤1，故交换后为 ∫_0^1 dy∫_y^1 f(x,y)dx。",
+        "keywords": [
+          "∫_0^1 dy∫_y^1 f(x,y)dx",
+          "y≤x≤1"
+        ],
+        "id": "m-eq58"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期中",
+        "difficulty": "基础",
+        "score": 5,
+        "topic": "第六章 空间解析几何",
+        "stem": "已知点 M₁(1,0,0)、M₂(0,2,0)、M₃(0,0,5)，则过 M₁、M₂、M₃ 的平面方程为______。",
+        "options": [],
+        "answer": null,
+        "reference": "平面在三个坐标轴上的截距分别为 1、2、5，由截距式 x/1+y/2+z/5=1，化简得 10x+5y+2z=10。",
+        "keywords": [
+          "10x+5y+2z=10",
+          "截距式"
+        ],
+        "id": "m-eq59"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期中",
+        "difficulty": "基础",
+        "score": 5,
+        "topic": "第八章 多元函数积分学",
+        "stem": "交换二重积分的积分顺序 ∫_0^1 dx∫_0^x f(x,y)dy=______。",
+        "options": [],
+        "answer": null,
+        "reference": "积分区域 0≤x≤1，0≤y≤x 等价于 0≤y≤1，y≤x≤1，故为 ∫_0^1 dy∫_y^1 f(x,y)dx。",
+        "keywords": [
+          "∫_0^1 dy∫_y^1 f(x,y)dx"
+        ],
+        "id": "m-eq60"
+      },
+      {
+        "type": "single",
+        "source": "真题 · 1B1期中",
+        "difficulty": "基础",
+        "score": 5,
+        "topic": "第六章 空间解析几何",
+        "stem": "曲线 {z=x²，y=0} 绕 Oz 轴旋转后得到的曲面方程为（ ）。",
+        "options": [
+          "z=x²",
+          "z=x²+y²",
+          "z²=x²",
+          "z²=x²+y²"
+        ],
+        "answer": 1,
+        "reference": "曲线 z=x² 在 y=0 平面内，绕 Oz 轴旋转时把 x² 换成 x²+y²，得 z=x²+y²。",
+        "keywords": [],
+        "id": "m-eq61"
+      },
+      {
+        "type": "single",
+        "source": "真题 · 1B1期中",
+        "difficulty": "基础",
+        "score": 5,
+        "topic": "第七章 多元函数微分学",
+        "stem": "考虑函数 f(x,y) 在点 M(x,y) 处的 4 条性质：①连续；②两个偏导数连续；③两个偏导数存在；④可微。则下列结论正确的是（ ）。",
+        "options": [
+          "②→④→①",
+          "④→②→①",
+          "②→③→①",
+          "④→①→③"
+        ],
+        "answer": 0,
+        "reference": "偏导数连续 ⇒ 可微 ⇒ 连续，即 ②⇒④⇒①。偏导数存在不能保证连续或可微。",
+        "keywords": [],
+        "id": "m-eq62"
+      },
+      {
+        "type": "single",
+        "source": "真题 · 1B1期中",
+        "difficulty": "基础",
+        "score": 5,
+        "topic": "第七章 多元函数微分学",
+        "stem": "设函数 f(x,y,z)=x²+y²+z²，则 grad f(2,−1,1)=（ ）。",
+        "options": [
+          "(4,−2,2)",
+          "(4,2,2)",
+          "4",
+          "−1"
+        ],
+        "answer": 0,
+        "reference": "grad f=(2x,2y,2z)，代入 (2,−1,1) 得 (4,−2,2)。",
+        "keywords": [],
+        "id": "m-eq63"
+      },
+      {
+        "type": "single",
+        "source": "真题 · 1B1期中",
+        "difficulty": "提高",
+        "score": 5,
+        "topic": "第八章 多元函数积分学",
+        "stem": "设 I₁=∬_D (x²+y²)dσ，I₂=∬_D (x²+y²)³dσ，其中 D={(x,y)|x²+y²≤1}，则（ ）。",
+        "options": [
+          "I₂≤I₁≤π",
+          "π≤I₂≤I₁",
+          "I₁≤I₂≤π",
+          "π≤I₁≤I₂"
+        ],
+        "answer": 0,
+        "reference": "在 D 上 0≤x²+y²≤1，故 (x²+y²)³≤x²+y²，所以 I₂≤I₁。又 I₁=∫_0^{2π}∫_0^1 r²·r dr dθ=2π·(1/4)=π/2≤π，故选 A。",
+        "keywords": [],
+        "id": "m-eq64"
+      },
+      {
+        "type": "single",
+        "source": "真题 · 1B1期中",
+        "difficulty": "基础",
+        "score": 5,
+        "topic": "第六章 空间解析几何",
+        "stem": "设 a=(1,1,2)，b=(1,1,−1)，则下列选项正确的是（ ）。",
+        "options": [
+          "a·b=4",
+          "a∥b",
+          "a⊥b",
+          "a×b=(1,0,1)"
+        ],
+        "answer": 2,
+        "reference": "a·b=1×1+1×1+2×(−1)=0，故 a⊥b。",
+        "keywords": [],
+        "id": "m-eq65"
+      },
+      {
+        "type": "single",
+        "source": "真题 · 1B1期中",
+        "difficulty": "基础",
+        "score": 5,
+        "topic": "第七章 多元函数微分学",
+        "stem": "设函数 f(x,y,z)=xy²+yz³，则 grad f(2,−1,1)=（ ）。",
+        "options": [
+          "(1,−2,1)",
+          "(1,−3,−3)",
+          "√2/3",
+          "−1"
+        ],
+        "answer": 1,
+        "reference": "f_x=y²=1，f_y=2xy+z³=−4+1=−3，f_z=3yz²=−3，故梯度为 (1,−3,−3)。",
+        "keywords": [],
+        "id": "m-eq66"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期中",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第六章 空间解析几何",
+        "stem": "设平面过点 M(1,2,3) 且与直线 {x+y+z=1；x−y+z=0} 垂直，求该平面方程。",
+        "options": [],
+        "answer": null,
+        "reference": "两平面的法向量分别为 (1,1,1)、(1,−1,1)，其叉积 (2,0,−2)∥(1,0,−1) 即为所求平面法向量。平面方程 (x−1)−(z−3)=0，即 x−z+2=0。",
+        "keywords": [
+          "x−z+2=0",
+          "叉积",
+          "法向量"
+        ],
+        "id": "m-eq67"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期中",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第七章 多元函数微分学",
+        "stem": "已知 z=e^{xy}sin(x+y)，求 ∂z/∂x|_{(0,0)}。",
+        "options": [],
+        "answer": null,
+        "reference": "z_x=y e^{xy}sin(x+y)+e^{xy}cos(x+y)，代入 x=0,y=0 得 0+1=1。",
+        "keywords": [
+          "1",
+          "链式法则"
+        ],
+        "id": "m-eq68"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期中",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第七章 多元函数微分学",
+        "stem": "设 z=√(x²+y²)，求 dz|_{(1,1)}。",
+        "options": [],
+        "answer": null,
+        "reference": "z_x=x/√(x²+y²)=1/√2，z_y=y/√(x²+y²)=1/√2，故 dz=(dx+dy)/√2。",
+        "keywords": [
+          "(dx+dy)/√2",
+          "1/√2"
+        ],
+        "id": "m-eq69"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期中",
+        "difficulty": "提高",
+        "score": 10,
+        "topic": "第七章 多元函数微分学",
+        "stem": "设 z=f(x+y,xy)，其中 f 具有连续二阶偏导数，求 ∂z/∂x、∂z/∂y、∂²z/∂x∂y。",
+        "options": [],
+        "answer": null,
+        "reference": "z_x=f₁+y f₂，z_y=f₁+x f₂。\nz_xy=f₁₁+x f₁₂+f₂+y(f₂₁+x f₂₂)=f₁₁+(x+y)f₁₂+xy f₂₂+f₂。",
+        "keywords": [
+          "f₁+y f₂",
+          "f₁+x f₂",
+          "f₁₁",
+          "f₁₂",
+          "f₂₂"
+        ],
+        "id": "m-eq70"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期中",
+        "difficulty": "提高",
+        "score": 10,
+        "topic": "第七章 多元函数微分学",
+        "stem": "设 z=z(x,y) 是由方程 xy+y²z−xz²=4 所确定的隐函数，求 ∂z/∂x 及 ∂z/∂y。",
+        "options": [],
+        "answer": null,
+        "reference": "令 F=xy+y²z−xz²−4，则 F_x=y−z²，F_y=x+2yz，F_z=y²−2xz。\n∂z/∂x=−(y−z²)/(y²−2xz)，∂z/∂y=−(x+2yz)/(y²−2xz)。",
+        "keywords": [
+          "y−z²",
+          "x+2yz",
+          "y²−2xz"
+        ],
+        "id": "m-eq71"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期中",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第七章 多元函数微分学",
+        "stem": "求曲线 {x=t；y=t²；z=t³} 在 t=1 处的切线方程及法平面方程。",
+        "options": [],
+        "answer": null,
+        "reference": "t=1 时点为 (1,1,1)，切向量为 (1,2t,3t²)|_{t=1}=(1,2,3)。\n切线：(x−1)/1=(y−1)/2=(z−1)/3；法平面：(x−1)+2(y−1)+3(z−1)=0，即 x+2y+3z=6。",
+        "keywords": [
+          "(x−1)/1",
+          "x+2y+3z=6",
+          "切向量"
+        ],
+        "id": "m-eq72"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期中",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第七章 多元函数微分学",
+        "stem": "求函数 u=xy²+yz²−zx² 在点 P₀(1,1,1) 处沿 l=(2,2,1) 方向的方向导数。",
+        "options": [],
+        "answer": null,
+        "reference": "grad u=(y²−2zx, 2xy+z², 2yz−x²)，在 P₀ 为 (−1,3,1)。单位方向 (2/3,2/3,1/3)，方向导数=(−2+6+1)/3=5/3。",
+        "keywords": [
+          "5/3",
+          "梯度",
+          "单位向量"
+        ],
+        "id": "m-eq73"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期中",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第七章 多元函数微分学",
+        "stem": "求函数 f(x,y)=x²+xy+y²−2x−y+2 的极值。",
+        "options": [],
+        "answer": null,
+        "reference": "f_x=2x+y−2=0，f_y=x+2y−1=0，解得 x=1，y=0。A=f_xx=2，B=f_xy=1，C=f_yy=2，AC−B²=3>0 且 A>0，故在 (1,0) 取极小值 f(1,0)=1。",
+        "keywords": [
+          "(1,0)",
+          "极小值1",
+          "AC−B²"
+        ],
+        "id": "m-eq74"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期中",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第八章 多元函数积分学",
+        "stem": "计算二重积分 ∬_D (x+y)dxdy，其中 D 是由 y=x² 和 y=1 围成的平面区域。",
+        "options": [],
+        "answer": null,
+        "reference": "D：−1≤x≤1，x²≤y≤1。∬(x+y)dσ=∫_{−1}^1[x(1−x²)+(1−x⁴)/2]dx。x 的奇次项积分为 0，故原式=∫_{−1}^1(1−x⁴)/2 dx=4/5。",
+        "keywords": [
+          "4/5",
+          "先y后x"
+        ],
+        "id": "m-eq75"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期中",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第八章 多元函数积分学",
+        "stem": "计算二重积分 ∬_D (x²+y²)dxdy，其中 D={(x,y)|x²+y²≤1}。",
+        "options": [],
+        "answer": null,
+        "reference": "用极坐标：∫_0^{2π}∫_0^1 r²·r dr dθ=2π·(1/4)=π/2。",
+        "keywords": [
+          "π/2",
+          "极坐标"
+        ],
+        "id": "m-eq76"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期中",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第七章 多元函数微分学",
+        "stem": "求函数 z=e^{x−2y} 在点 (1,0) 处的全微分 dz|_{(1,0)}。",
+        "options": [],
+        "answer": null,
+        "reference": "z_x=e^{x−2y}，z_y=−2e^{x−2y}，在 (1,0) 处分别为 e、−2e，故 dz=e dx−2e dy。",
+        "keywords": [
+          "e dx−2e dy",
+          "全微分"
+        ],
+        "id": "m-eq77"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期中",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第六章 空间解析几何",
+        "stem": "求过点 M(2,2,7) 且与直线 {x−2y+z+3=0；x+y−3z−2=0} 平行的直线方程。",
+        "options": [],
+        "answer": null,
+        "reference": "两平面法向量 (1,−2,1)、(1,1,−3)，叉积为 (5,4,3)，即为所求直线方向。直线方程：(x−2)/5=(y−2)/4=(z−7)/3。",
+        "keywords": [
+          "(x−2)/5",
+          "(y−2)/4",
+          "(z−7)/3"
+        ],
+        "id": "m-eq78"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期中",
+        "difficulty": "提高",
+        "score": 10,
+        "topic": "第七章 多元函数微分学",
+        "stem": "设二元函数 z=f(x,y) 由方程 sin y+e^x−xy²+z²=5 确定，求 ∂z/∂x，∂z/∂y。",
+        "options": [],
+        "answer": null,
+        "reference": "令 F=sin y+e^x−xy²+z²−5，F_x=e^x−y²，F_y=cos y−2xy，F_z=2z。\n∂z/∂x=−(e^x−y²)/(2z)，∂z/∂y=−(cos y−2xy)/(2z)。",
+        "keywords": [
+          "e^x−y²",
+          "cos y−2xy",
+          "2z"
+        ],
+        "id": "m-eq79"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期中",
+        "difficulty": "提高",
+        "score": 10,
+        "topic": "第七章 多元函数微分学",
+        "stem": "设 z=f(xy,x²+y²)，其中 f 具有连续二阶偏导数，求 ∂z/∂x、∂²z/∂x∂y。",
+        "options": [],
+        "answer": null,
+        "reference": "z_x=y f₁+2x f₂。\nz_xy=f₁+y(x f₁₁+2y f₁₂)+2x(x f₂₁+2y f₂₂)=f₁+xy f₁₁+2(x²+y²)f₁₂+4xy f₂₂。",
+        "keywords": [
+          "y f₁+2x f₂",
+          "f₁",
+          "f₁₁",
+          "f₁₂",
+          "f₂₂"
+        ],
+        "id": "m-eq80"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期中",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第七章 多元函数微分学",
+        "stem": "求曲面 z=x²+y²−3 在点 M(1,1,−1) 处的切平面和法线方程。",
+        "options": [],
+        "answer": null,
+        "reference": "令 F=x²+y²−z−3，法向量 (2x,2y,−1)|_M=(2,2,−1)。\n切平面：2(x−1)+2(y−1)−(z+1)=0，即 2x+2y−z=5；\n法线：(x−1)/2=(y−1)/2=(z+1)/(−1)。",
+        "keywords": [
+          "2x+2y−z=5",
+          "法向量(2,2,−1)",
+          "法线"
+        ],
+        "id": "m-eq81"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期中",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第七章 多元函数微分学",
+        "stem": "已知 u=x²+y²+z²+3xz，求 u 在点 P₀(1,1,1) 沿方向 l=(1,2,2) 的方向导数。",
+        "options": [],
+        "answer": null,
+        "reference": "grad u=(2x+3z,2y,2z+3x)，在 P₀ 为 (5,2,5)。单位方向 (1/3,2/3,2/3)，方向导数=(5+4+10)/3=19/3。",
+        "keywords": [
+          "19/3",
+          "梯度",
+          "单位向量"
+        ],
+        "id": "m-eq82"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期中",
+        "difficulty": "提高",
+        "score": 10,
+        "topic": "第七章 多元函数微分学",
+        "stem": "求函数 f(x,y)=x³+y³−3xy 的极值。",
+        "options": [],
+        "answer": null,
+        "reference": "f_x=3x²−3y=0，f_y=3y²−3x=0，得 (0,0) 与 (1,1)。\n(0,0) 处 AC−B²=−9<0，非极值；(1,1) 处 A=6，B=−3，C=6，AC−B²=27>0 且 A>0，取极小值 f(1,1)=−1。",
+        "keywords": [
+          "(1,1)",
+          "极小值−1",
+          "AC−B²"
+        ],
+        "id": "m-eq83"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期中",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第八章 多元函数积分学",
+        "stem": "求二重积分 ∬_D xy dxdy，其中 D 由抛物线 y=x² 和直线 y=2x 所围成。",
+        "options": [],
+        "answer": null,
+        "reference": "交点 x=0、2，D：0≤x≤2，x²≤y≤2x。原式=∫_0^2 x[(2x)²−x⁴]/2 dx=(1/2)∫_0^2(4x³−x⁵)dx=(1/2)(16−32/3)=8/3。",
+        "keywords": [
+          "8/3",
+          "先y后x"
+        ],
+        "id": "m-eq84"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期中",
+        "difficulty": "提高",
+        "score": 10,
+        "topic": "第八章 多元函数积分学",
+        "stem": "求二重积分 ∬_D (1+xy)/(1+x²+y²)dxdy，其中 D 由曲线 x²+y²=1 围成。",
+        "options": [],
+        "answer": null,
+        "reference": "xy/(1+x²+y²) 关于 x 为奇函数，积分为 0。余下用极坐标：∫_0^{2π}∫_0^1 r/(1+r²)dr dθ=2π·(1/2)ln2=π ln2。",
+        "keywords": [
+          "πln2",
+          "奇偶性",
+          "极坐标"
+        ],
+        "id": "m-eq85"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期中",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第八章 多元函数积分学",
+        "stem": "求三重积分 ∭_Ω xyz dxdydz，其中 Ω={(x,y,z)|0≤x≤1,0≤y≤1,0≤z≤1}。",
+        "options": [],
+        "answer": null,
+        "reference": "被积函数可分离：∫_0^1x dx·∫_0^1y dy·∫_0^1z dz=(1/2)³=1/8。",
+        "keywords": [
+          "1/8",
+          "分离变量"
+        ],
+        "id": "m-eq86"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期中",
+        "difficulty": "提高",
+        "score": 10,
+        "topic": "第八章 多元函数积分学",
+        "stem": "求三重积分 ∭_Ω (x²+y²+z²)dxdydz，其中 Ω={(x,y,z)|√(x²+y²)≤z≤√(1−x²−y²)}。",
+        "options": [],
+        "answer": null,
+        "reference": "区域为锥面 φ=π/4 与单位球面所围。用球坐标：∫_0^{2π}dθ∫_0^{π/4}sinφ dφ∫_0^1 r⁴dr=2π(1−√2/2)(1/5)=(2π/5)(1−√2/2)。",
+        "keywords": [
+          "(2π/5)(1−√2/2)",
+          "球坐标"
+        ],
+        "id": "m-eq87"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期中",
+        "difficulty": "提高",
+        "score": 10,
+        "topic": "第七章 多元函数微分学",
+        "stem": "求证曲面 F(x−2z,y−3z)=0 上任意一点处的切平面与直线 x/2=y/3=z 平行，其中 F 为可微函数。",
+        "options": [],
+        "answer": null,
+        "reference": "令 u=x−2z，v=y−3z，曲面法向量 n=(F_u,F_v,−2F_u−3F_v)。直线方向为 (2,3,1)，n·(2,3,1)=2F_u+3F_v−2F_u−3F_v=0，故法向量与直线方向垂直，切平面与直线平行。",
+        "keywords": [
+          "法向量",
+          "F_u",
+          "F_v",
+          "点积为0"
+        ],
+        "id": "m-eq88"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期末",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第六章 空间解析几何",
+        "stem": "求过点 A(1,0,0)、B(0,2,0)、C(0,0,3) 的平面方程。",
+        "options": [],
+        "answer": null,
+        "reference": "由截距式 x/1+y/2+z/3=1，两边乘以 6 得 6x+3y+2z=6。",
+        "keywords": [
+          "6x+3y+2z=6",
+          "截距式"
+        ],
+        "id": "m-eq89"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期末",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第六章 空间解析几何",
+        "stem": "已知 a=3i−k，b=2i−3j+2k，求 a·b 与 a×b。",
+        "options": [],
+        "answer": null,
+        "reference": "a=(3,0,−1)，b=(2,−3,2)。a·b=6+0−2=4；\na×b=(0×2−(−1)×(−3), (−1)×2−3×2, 3×(−3)−0×2)=(−3,−8,−9)。",
+        "keywords": [
+          "a·b=4",
+          "(−3,−8,−9)"
+        ],
+        "id": "m-eq90"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期末",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第七章 多元函数微分学",
+        "stem": "设 z=e^{xy}sin x，求 dz|_{(1,1)}。",
+        "options": [],
+        "answer": null,
+        "reference": "z_x=y e^{xy}sin x+e^{xy}cos x，z_y=x e^{xy}sin x。在 (1,1) 处 z_x=e(sin1+cos1)，z_y=e sin1，故 dz=e(sin1+cos1)dx+e sin1 dy。",
+        "keywords": [
+          "e(sin1+cos1)",
+          "e sin1"
+        ],
+        "id": "m-eq91"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期末",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第七章 多元函数微分学",
+        "stem": "设 z=e^{xy}cos x，求 dz|_{(1,1)}。",
+        "options": [],
+        "answer": null,
+        "reference": "z_x=y e^{xy}cos x−e^{xy}sin x=e(cos1−sin1)，z_y=x e^{xy}cos x=e cos1，故 dz=e(cos1−sin1)dx+e cos1 dy。",
+        "keywords": [
+          "e(cos1−sin1)",
+          "e cos1"
+        ],
+        "id": "m-eq92"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期末",
+        "difficulty": "提高",
+        "score": 10,
+        "topic": "第七章 多元函数微分学",
+        "stem": "设由方程 2x²+y²+z²−2z=0 确定隐函数 z=f(x,y)，求 ∂z/∂x、∂z/∂y 以及 ∂z/∂x|_{(1,1,2)}。",
+        "options": [],
+        "answer": null,
+        "reference": "F=2x²+y²+z²−2z，F_x=4x，F_y=2y，F_z=2z−2。\n∂z/∂x=−4x/(2z−2)=−2x/(z−1)，∂z/∂y=−2y/(2z−2)=−y/(z−1)。\n在 (1,1,2) 处 ∂z/∂x=−2，∂z/∂y=−1。",
+        "keywords": [
+          "−2x/(z−1)",
+          "−y/(z−1)",
+          "−2",
+          "−1"
+        ],
+        "id": "m-eq93"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期末",
+        "difficulty": "提高",
+        "score": 10,
+        "topic": "第七章 多元函数微分学",
+        "stem": "设由方程 x³+y³+z³−5xyz=0 确定隐函数 z=f(x,y)，求 ∂z/∂x 及 ∂z/∂y（取曲面上点 (1,1,2)）。",
+        "options": [],
+        "answer": null,
+        "reference": "F=x³+y³+z³−5xyz，F_x=3x²−5yz，F_y=3y²−5xz，F_z=3z²−5xy。\n∂z/∂x=−(3x²−5yz)/(3z²−5xy)，∂z/∂y=−(3y²−5xz)/(3z²−5xy)。\n在 (1,1,2) 处两式均为 1。",
+        "keywords": [
+          "3x²−5yz",
+          "3z²−5xy",
+          "1"
+        ],
+        "id": "m-eq94"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期末",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第七章 多元函数微分学",
+        "stem": "求函数 z=x³+y³−3xy 的梯度 grad z(1,1,1)。",
+        "options": [],
+        "answer": null,
+        "reference": "z_x=3x²−3y，z_y=3y²−3x，在 (1,1) 处均为 0，故梯度为 (0,0)。",
+        "keywords": [
+          "(0,0)",
+          "梯度"
+        ],
+        "id": "m-eq95"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期末",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第七章 多元函数微分学",
+        "stem": "求函数 u=xy²+z³−3xyz 的梯度 grad u(1,1,1)。",
+        "options": [],
+        "answer": null,
+        "reference": "u_x=y²−3yz=−2，u_y=2xy−3xz=−1，u_z=3z²−3xy=0，故梯度为 (−2,−1,0)。",
+        "keywords": [
+          "(−2,−1,0)",
+          "偏导数"
+        ],
+        "id": "m-eq96"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期末",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第七章 多元函数微分学",
+        "stem": "求函数 u=xy²+yz² 在点 P₀(1,1,1) 处沿方向 l=(1,1,1) 的方向导数。",
+        "options": [],
+        "answer": null,
+        "reference": "grad u=(y²,2xy+z²,2yz)，在 P₀ 为 (1,3,2)。单位方向 (1/√3,1/√3,1/√3)，方向导数=(1+3+2)/√3=2√3。",
+        "keywords": [
+          "2√3",
+          "梯度",
+          "单位向量"
+        ],
+        "id": "m-eq97"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期末",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第七章 多元函数微分学",
+        "stem": "求函数 u=xy²+yz² 在点 P₀(2,−1,1) 处沿方向 l=(2,2,−1) 的方向导数。",
+        "options": [],
+        "answer": null,
+        "reference": "grad u=(y²,2xy+z²,2yz)，在 P₀ 为 (1,−3,−2)。单位方向 (2/3,2/3,−1/3)，方向导数=(2−6+2)/3=−2/3。",
+        "keywords": [
+          "−2/3",
+          "梯度",
+          "单位向量"
+        ],
+        "id": "m-eq98"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期末",
+        "difficulty": "提高",
+        "score": 10,
+        "topic": "第七章 多元函数微分学",
+        "stem": "求椭球面 x²/4+y²−z²/9=−1 在点 P₀(4,2,−9) 处的切平面和法线方程。",
+        "options": [],
+        "answer": null,
+        "reference": "F=x²/4+y²−z²/9+1，法向量 (x/2,2y,−2z/9)|_{P₀}=(2,4,2)。\n切平面：2(x−4)+4(y−2)+2(z+9)=0，即 x+2y+z+1=0；\n法线：(x−4)/1=(y−2)/2=(z+9)/1。",
+        "keywords": [
+          "x+2y+z+1=0",
+          "法向量(2,4,2)",
+          "法线"
+        ],
+        "id": "m-eq99"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期末",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第七章 多元函数微分学",
+        "stem": "求曲面 e^z−z+xy=3 在点 P₀(2,1,0) 处的切平面和法线方程。",
+        "options": [],
+        "answer": null,
+        "reference": "F=e^z−z+xy−3，法向量 (y,x,e^z−1)|_{P₀}=(1,2,0)。\n切平面：(x−2)+2(y−1)=0，即 x+2y−4=0；\n法线：(x−2)/1=(y−1)/2，z=0。",
+        "keywords": [
+          "x+2y−4=0",
+          "法向量(1,2,0)",
+          "法线"
+        ],
+        "id": "m-eq100"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期末",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第八章 多元函数积分学",
+        "stem": "计算 ∬_D xy dxdy，其中 D 是由抛物线 y=x² 和 x=1 以及 Ox 轴所围成的有界闭区域。",
+        "options": [],
+        "answer": null,
+        "reference": "D：0≤x≤1，0≤y≤x²。原式=∫_0^1 x·(x⁴/2)dx=(1/2)·(1/6)=1/12。",
+        "keywords": [
+          "1/12",
+          "先y后x"
+        ],
+        "id": "m-eq101"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期末",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第八章 多元函数积分学",
+        "stem": "求二重积分 ∬_D x²y dxdy，其中 D 是由 y=√x 和 y=1 以及 Oy 轴所围成的有界闭区域。",
+        "options": [],
+        "answer": null,
+        "reference": "D：0≤y≤1，0≤x≤y²。原式=∫_0^1∫_0^{y²}x²y dxdy=∫_0^1 y·(y⁶/3)dy=(1/3)·(1/8)=1/24。",
+        "keywords": [
+          "1/24",
+          "先x后y"
+        ],
+        "id": "m-eq102"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期末",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第八章 多元函数积分学",
+        "stem": "计算 ∭_Ω (x²+y²)dv，其中 Ω={(x,y,z)|x²+y²≤z≤1}。",
+        "options": [],
+        "answer": null,
+        "reference": "柱坐标：∫_0^{2π}∫_0^1∫_{r²}^1 r²·r dz dr dθ=2π∫_0^1(r³−r⁵)dr=2π(1/4−1/6)=π/6。",
+        "keywords": [
+          "π/6",
+          "柱坐标"
+        ],
+        "id": "m-eq103"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期末",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第八章 多元函数积分学",
+        "stem": "计算 ∭_Ω √(x²+y²)dv，其中 Ω={(x,y,z)|√(x²+y²)≤z≤1}。",
+        "options": [],
+        "answer": null,
+        "reference": "柱坐标：∫_0^{2π}∫_0^1∫_r^1 r·r dz dr dθ=2π∫_0^1(r²−r³)dr=2π(1/3−1/4)=π/6。",
+        "keywords": [
+          "π/6",
+          "柱坐标"
+        ],
+        "id": "m-eq104"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期末",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第八章 多元函数积分学",
+        "stem": "计算 ∫_L (x²+y²)ds，其中 L：x=2cosθ，y=2sinθ，0≤θ≤π。",
+        "options": [],
+        "answer": null,
+        "reference": "ds=√((−2sinθ)²+(2cosθ)²)dθ=2dθ，x²+y²=4，故原式=∫_0^π 4·2dθ=8π。",
+        "keywords": [
+          "8π",
+          "参数方程"
+        ],
+        "id": "m-eq105"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期末",
+        "difficulty": "基础",
+        "score": 10,
+        "topic": "第八章 多元函数积分学",
+        "stem": "计算 ∫_L (x²+y²)ds，其中 L：x²+y²=9。",
+        "options": [],
+        "answer": null,
+        "reference": "在 L 上 x²+y²=9，L 为半径 3 的圆，周长 6π，故原式=9·6π=54π。",
+        "keywords": [
+          "54π",
+          "周长"
+        ],
+        "id": "m-eq106"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期末",
+        "difficulty": "提高",
+        "score": 10,
+        "topic": "第八章 多元函数积分学",
+        "stem": "计算 ∬_Σ (x+y+z)dS，其中 Σ 为圆锥面 z=√(x²+y²) 被 z=0、z=2 所截得的有限部分。",
+        "options": [],
+        "answer": null,
+        "reference": "dS=√2 dxdy，投影 D：r≤2。x、y 的奇函数项积分为 0，余下 ∬ z dS=√2∫_0^{2π}∫_0^2 r·r dr dθ=√2·2π·(8/3)=16√2π/3。",
+        "keywords": [
+          "16√2π/3",
+          "dS=√2dxdy",
+          "极坐标"
+        ],
+        "id": "m-eq107"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期末",
+        "difficulty": "提高",
+        "score": 10,
+        "topic": "第八章 多元函数积分学",
+        "stem": "计算 ∬_Σ (2x+3y+z)dS，其中 Σ 为圆锥面 z=√(x²+y²) 被 z=0、z=1 所截得的有限部分。",
+        "options": [],
+        "answer": null,
+        "reference": "dS=√2 dxdy，投影 D：r≤1。x、y 项积分为 0，余下 √2∫_0^{2π}∫_0^1 r·r dr dθ=√2·2π/3=2√2π/3。",
+        "keywords": [
+          "2√2π/3",
+          "dS=√2dxdy"
+        ],
+        "id": "m-eq108"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期末",
+        "difficulty": "提高",
+        "score": 10,
+        "topic": "第八章 多元函数积分学",
+        "stem": "计算 ∮_L (x+y)dx−(x−y)dy，其中 L：x²+y²=9 逆时针方向。",
+        "options": [],
+        "answer": null,
+        "reference": "P=x+y，Q=−(x−y)=−x+y，Q_x−P_y=−1−1=−2。由格林公式，原式=−2·面积(D)=−2·9π=−18π。",
+        "keywords": [
+          "−18π",
+          "格林公式"
+        ],
+        "id": "m-eq109"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期末",
+        "difficulty": "提高",
+        "score": 10,
+        "topic": "第八章 多元函数积分学",
+        "stem": "计算 ∫_L y dx−x dy，其中 L 为 x²+y²=2x 的上半圆弧由 (2,0) 到原点。",
+        "options": [],
+        "answer": null,
+        "reference": "圆心 (1,0)、半径 1，上半圆弧逆时针。由格林公式，Q_x−P_y=−1−1=−2，区域为半圆面积 π/2，故原式=−2·π/2=−π。",
+        "keywords": [
+          "−π",
+          "格林公式",
+          "半圆"
+        ],
+        "id": "m-eq110"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期末",
+        "difficulty": "提高",
+        "score": 10,
+        "topic": "第八章 多元函数积分学",
+        "stem": "计算 ∬_Σ 5x dydz−y dzdx+(z+1)dxdy，其中 Σ 是上半球面 z=√(9−x²−y²) 的上侧。",
+        "options": [],
+        "answer": null,
+        "reference": "补上 z=0 的圆盘取下侧构成闭曲面。散度 5−1+1=5，体积为半球 (2/3)π·27=18π，故闭曲面积分 90π。圆盘上只剩 (z+1)dxdy=1，下侧积分 −9π（注意方向），故原式=90π−9π=81π。",
+        "keywords": [
+          "81π",
+          "高斯公式",
+          "补面"
+        ],
+        "id": "m-eq111"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期末",
+        "difficulty": "提高",
+        "score": 10,
+        "topic": "第八章 多元函数积分学",
+        "stem": "计算 ∬_Σ xz²dydz+(x²y−z³)dzdx+(y²z−1)dxdy，其中 Σ 为 z=√(4−x²−y²) 的下侧。",
+        "options": [],
+        "answer": null,
+        "reference": "散度 z²+x²+y²=r²。补 z=0 圆盘构成闭曲面，∭r²dV=∫_0^{2π}∫_0^{π/2}∫_0^2 r⁴sinφ dr dφ dθ=64π/5。\n圆盘下侧通量为 ∬1dA=4π。设上半球面上侧通量为 Φ，则 Φ+4π=64π/5，Φ=44π/5。Σ 为下侧，故原式=−44π/5。",
+        "keywords": [
+          "−44π/5",
+          "高斯公式",
+          "补面"
+        ],
+        "id": "m-eq112"
+      },
+      {
+        "type": "single",
+        "source": "真题 · 1B1期末",
+        "difficulty": "基础",
+        "score": 5,
+        "topic": "第九章 无穷级数",
+        "stem": "判别级数 Σ_{n=1}^{∞} 1/n² 的敛散性。",
+        "options": [
+          "收敛",
+          "发散"
+        ],
+        "answer": 0,
+        "reference": "p 级数 Σ1/n^p，p=2>1，收敛。",
+        "keywords": [],
+        "id": "m-eq113"
+      },
+      {
+        "type": "single",
+        "source": "真题 · 1B1期末",
+        "difficulty": "基础",
+        "score": 5,
+        "topic": "第九章 无穷级数",
+        "stem": "判别级数 Σ_{n=1}^{∞} 1/(3n−2) 的敛散性。",
+        "options": [
+          "收敛",
+          "发散"
+        ],
+        "answer": 1,
+        "reference": "通项~1/(3n)，与调和级数同阶，发散。",
+        "keywords": [],
+        "id": "m-eq114"
+      },
+      {
+        "type": "single",
+        "source": "真题 · 1B1期末",
+        "difficulty": "基础",
+        "score": 5,
+        "topic": "第九章 无穷级数",
+        "stem": "判别级数 Σ_{n=1}^{∞} 1/√n 的敛散性。",
+        "options": [
+          "收敛",
+          "发散"
+        ],
+        "answer": 1,
+        "reference": "p 级数 p=1/2≤1，发散。",
+        "keywords": [],
+        "id": "m-eq115"
+      },
+      {
+        "type": "single",
+        "source": "真题 · 1B1期末",
+        "difficulty": "基础",
+        "score": 5,
+        "topic": "第九章 无穷级数",
+        "stem": "判别级数 Σ_{n=1}^{∞} ln(1+1/n) 的敛散性。",
+        "options": [
+          "收敛",
+          "发散"
+        ],
+        "answer": 1,
+        "reference": "ln(1+1/n)~1/n，与调和级数同阶，发散；部分和 ln(n+1)→∞。",
+        "keywords": [],
+        "id": "m-eq116"
+      },
+      {
+        "type": "single",
+        "source": "真题 · 1B1期末",
+        "difficulty": "基础",
+        "score": 5,
+        "topic": "第九章 无穷级数",
+        "stem": "判别级数 Σ_{n=1}^{∞} 1/n^π 的敛散性。",
+        "options": [
+          "收敛",
+          "发散"
+        ],
+        "answer": 0,
+        "reference": "p 级数 p=π>1，收敛。",
+        "keywords": [],
+        "id": "m-eq117"
+      },
+      {
+        "type": "single",
+        "source": "真题 · 1B1期末",
+        "difficulty": "基础",
+        "score": 5,
+        "topic": "第九章 无穷级数",
+        "stem": "判别级数 Σ_{n=1}^{∞} sin(1/n) 的敛散性。",
+        "options": [
+          "收敛",
+          "发散"
+        ],
+        "answer": 1,
+        "reference": "sin(1/n)~1/n，与调和级数同阶，发散。",
+        "keywords": [],
+        "id": "m-eq118"
+      },
+      {
+        "type": "single",
+        "source": "真题 · 1B1期末",
+        "difficulty": "基础",
+        "score": 5,
+        "topic": "第九章 无穷级数",
+        "stem": "判别级数 Σ_{n=1}^{∞} 1/(3n+1) 的敛散性。",
+        "options": [
+          "收敛",
+          "发散"
+        ],
+        "answer": 1,
+        "reference": "通项~1/(3n)，与调和级数同阶，发散。",
+        "keywords": [],
+        "id": "m-eq119"
+      },
+      {
+        "type": "single",
+        "source": "真题 · 1B1期末",
+        "difficulty": "基础",
+        "score": 5,
+        "topic": "第九章 无穷级数",
+        "stem": "判别级数 Σ_{n=1}^{∞} (−1)^n/n 的敛散性。",
+        "options": [
+          "收敛",
+          "发散"
+        ],
+        "answer": 0,
+        "reference": "交错级数，通项绝对值 1/n 单调递减趋于 0，由莱布尼茨判别法收敛。",
+        "keywords": [],
+        "id": "m-eq120"
+      },
+      {
+        "type": "single",
+        "source": "真题 · 1B1期末",
+        "difficulty": "提高",
+        "score": 5,
+        "topic": "第九章 无穷级数",
+        "stem": "判别级数 Σ_{n=1}^{∞} (−1)^{n−1}/√(n+1) 的敛散性（若收敛，指出绝对还是条件收敛）。",
+        "options": [
+          "绝对收敛",
+          "条件收敛",
+          "发散"
+        ],
+        "answer": 1,
+        "reference": "通项绝对值 1/√(n+1) 单调递减趋于 0，原级数收敛；但 Σ1/√(n+1) 为 p=1/2 的 p 级数，发散，故为条件收敛。",
+        "keywords": [],
+        "id": "m-eq121"
+      },
+      {
+        "type": "single",
+        "source": "真题 · 1B1期末",
+        "difficulty": "提高",
+        "score": 5,
+        "topic": "第九章 无穷级数",
+        "stem": "判别级数 Σ_{n=1}^{∞} (−1)^{n−1}/√(n³+3) 的敛散性（若收敛，指出绝对还是条件收敛）。",
+        "options": [
+          "绝对收敛",
+          "条件收敛",
+          "发散"
+        ],
+        "answer": 0,
+        "reference": "通项绝对值~1/n^{3/2}，Σ1/n^{3/2} 收敛，故原级数绝对收敛。",
+        "keywords": [],
+        "id": "m-eq122"
+      },
+      {
+        "type": "single",
+        "source": "真题 · 1B1期末",
+        "difficulty": "提高",
+        "score": 5,
+        "topic": "第九章 无穷级数",
+        "stem": "判别级数 Σ_{n=1}^{∞} (−1)^n sin(π/2^n) 的敛散性（若收敛，指出绝对还是条件收敛）。",
+        "options": [
+          "绝对收敛",
+          "条件收敛",
+          "发散"
+        ],
+        "answer": 0,
+        "reference": "|sin(π/2^n)|~π/2^n，而 Σπ/2^n 收敛，故原级数绝对收敛。",
+        "keywords": [],
+        "id": "m-eq123"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期末",
+        "difficulty": "提高",
+        "score": 10,
+        "topic": "第九章 无穷级数",
+        "stem": "求幂级数 Σ_{n=1}^{∞} x^n/(n·3^n) 的收敛半径、收敛区间、收敛域。",
+        "options": [],
+        "answer": null,
+        "reference": "ρ=lim |a_{n+1}/a_n|=1/3，R=3，收敛区间 (−3,3)。\nx=3 时为 Σ1/n，发散；x=−3 时为 Σ(−1)^n/n，收敛。故收敛域为 [−3,3)。",
+        "keywords": [
+          "R=3",
+          "[−3,3)"
+        ],
+        "id": "m-eq124"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期末",
+        "difficulty": "提高",
+        "score": 10,
+        "topic": "第九章 无穷级数",
+        "stem": "求幂级数 Σ_{n=1}^{∞} (−1)^n x^n/(n·4^n) 的收敛半径、收敛区间、收敛域。",
+        "options": [],
+        "answer": null,
+        "reference": "ρ=1/4，R=4，收敛区间 (−4,4)。\nx=4 时为 Σ(−1)^n/n，收敛；x=−4 时为 Σ1/n，发散。故收敛域为 (−4,4]。",
+        "keywords": [
+          "R=4",
+          "(−4,4]"
+        ],
+        "id": "m-eq125"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期末",
+        "difficulty": "提高",
+        "score": 10,
+        "topic": "第九章 无穷级数",
+        "stem": "将函数 f(x)=1/(4−x) 展开为 x−2 的幂级数，并写出收敛域。",
+        "options": [],
+        "answer": null,
+        "reference": "1/(4−x)=1/[2−(x−2)]=(1/2)·1/[1−(x−2)/2]=Σ_{n=0}^{∞}(x−2)^n/2^{n+1}，收敛条件 |x−2|<2，即 0<x<4。",
+        "keywords": [
+          "Σ(x−2)^n/2^{n+1}",
+          "0<x<4",
+          "|x−2|<2"
+        ],
+        "id": "m-eq126"
+      },
+      {
+        "type": "short",
+        "source": "真题 · 1B1期末",
+        "difficulty": "提高",
+        "score": 10,
+        "topic": "第九章 无穷级数",
+        "stem": "将函数 f(x)=1/(3−x) 展开为 x−1 的幂级数，并写出收敛域。",
+        "options": [],
+        "answer": null,
+        "reference": "1/(3−x)=1/[2−(x−1)]=(1/2)·1/[1−(x−1)/2]=Σ_{n=0}^{∞}(x−1)^n/2^{n+1}，收敛条件 |x−1|<2，即 −1<x<3。",
+        "keywords": [
+          "Σ(x−1)^n/2^{n+1}",
+          "−1<x<3",
+          "|x−1|<2"
+        ],
+        "id": "m-eq127"
+      }
   ],
   textbook: {
     examples: [

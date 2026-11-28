@@ -78,7 +78,7 @@ function learnView() {
         <div class="sub">${tab === 'ppt'
           ? `${esc(db.courseware.fileName)} · 共 ${db.courseware.pages} 页 · 已标注 ${pointPages.length} 页知识点`
           : tab === 'check'
-            ? '对照整门课的知识框架，逐个标记掌握情况，看清自己哪里还薄弱'
+            ? '可按整本书、章节或小节展开知识框架，逐个标记掌握情况'
             : `课件来源：${esc(db.courseware.fileName)} · 教师已核对`}</div>
       </div>
       <div class="tabs learn-tabs">
@@ -143,19 +143,47 @@ function learnView() {
 
 /* ---------------- 学生 · 知识点自我检测 ---------------- */
 
-/** 对照整门课的知识框架，学生逐个标记「已掌握 / 待复习」并查看进度 */
+/** 可按整本书、章节或小节筛选，并逐层展开标记「已掌握 / 待复习」 */
 function selfCheckView() {
   const map = selfCheckOf(db.courseId);
   const filter = ui.selfCheckFilter || 'all';
+  const collapsed = ui.selfCheckCollapsed || {};
 
-  /* 展开知识框架：章节 → 小节 → 知识点（过滤掉空章节） */
-  const chapters = (db.mindMap || []).map(ch => ({
+  const allChapters = (db.mindMap || []).map(ch => ({
+    id: ch.id,
     title: ch.title,
     sections: (ch.sections || []).map(sec => ({
+      id: sec.id,
       title: sec.title,
       points: (sec.points || []).map(P).filter(Boolean)
     })).filter(sec => sec.points.length)
   })).filter(ch => ch.sections.length);
+
+  let scope = ui.selfCheckScope || 'all';
+  let chapters = allChapters;
+  let scopeLabel = '整本书';
+  if (scope.startsWith('ch:')) {
+    const chapter = allChapters.find(ch => `ch:${ch.id}` === scope);
+    if (chapter) {
+      chapters = [chapter];
+      scopeLabel = chapter.title;
+    } else scope = 'all';
+  } else if (scope.startsWith('sec:')) {
+    let found = false;
+    for (const chapter of allChapters) {
+      const section = chapter.sections.find(sec => `sec:${sec.id}` === scope);
+      if (!section) continue;
+      chapters = [{ ...chapter, sections: [section] }];
+      scopeLabel = `${chapter.title} / ${section.title}`;
+      found = true;
+      break;
+    }
+    if (!found) scope = 'all';
+  } else scope = 'all';
+  if (scope === 'all') {
+    chapters = allChapters;
+    scopeLabel = '整本书';
+  }
 
   let total = 0, mastered = 0, review = 0;
   chapters.forEach(ch => ch.sections.forEach(sec => sec.points.forEach(p => {
@@ -177,16 +205,29 @@ function selfCheckView() {
   const chip = (f, label, count) =>
     `<button class="chip-btn ${filter === f ? 'active' : ''}" data-act="self-check-filter" data-filter="${f}">${label} <b>${count}</b></button>`;
 
+  const scopeOptions = allChapters.map(ch => `
+    <optgroup label="${esc(ch.title)}">
+      <option value="ch:${esc(ch.id)}" ${scope === `ch:${ch.id}` ? 'selected' : ''}>整章：${esc(ch.title)}</option>
+      ${ch.sections.map(sec => `<option value="sec:${esc(sec.id)}" ${scope === `sec:${sec.id}` ? 'selected' : ''}>${esc(sec.title)}</option>`).join('')}
+    </optgroup>`).join('');
+
   const body = chapters.map(ch => {
     const chPts = ch.sections.reduce((arr, s) => arr.concat(s.points), []);
     const chTotal = chPts.length;
     const chMastered = chPts.filter(p => map[p.id] === 'mastered').length;
     const chPct = chTotal ? Math.round(chMastered * 100 / chTotal) : 0;
+    const chKey = `ch:${ch.id}`;
+    const chOpen = collapsed[chKey] === false;
+    const matchedSections = ch.sections.map(sec => ({
+      ...sec,
+      matchedPoints: sec.points.filter(passFilter)
+    })).filter(sec => sec.matchedPoints.length);
+    if (!matchedSections.length) return '';
 
-    const secHtml = ch.sections.map(sec => {
-      const pts = sec.points.filter(passFilter);
-      if (!pts.length) return '';
-      const rows = pts.map(p => {
+    const secHtml = chOpen ? matchedSections.map(sec => {
+      const secKey = `sec:${sec.id}`;
+      const secOpen = collapsed[secKey] === false;
+      const rows = secOpen ? sec.matchedPoints.map(p => {
         const cur = map[p.id] || '';
         return `
         <div class="sc-leaf">
@@ -201,34 +242,47 @@ function selfCheckView() {
             <button class="btn btn-sm btn-ghost" data-act="open-point" data-id="${p.id}">查看</button>
           </div>
         </div>`;
-      }).join('');
+      }).join('') : '';
       return `
       <div class="sc-section">
-        <div class="sc-section-title">${esc(sec.title)}</div>
-        <div class="sc-points">${rows}</div>
+        <button type="button" class="sc-section-title sc-node-toggle" data-act="self-check-toggle" data-key="${esc(secKey)}" aria-expanded="${secOpen}">
+          <span class="sc-caret">${secOpen ? '▾' : '▸'}</span>
+          <span>${esc(sec.title)}</span>
+          <span class="sc-section-meta">${sec.points.length} 个知识点</span>
+        </button>
+        ${secOpen ? `<div class="sc-points">${rows}</div>` : ''}
       </div>`;
-    }).filter(Boolean).join('');
+    }).join('') : '';
 
-    if (!secHtml) return '';
     return `
     <div class="sc-chapter">
-      <div class="sc-chapter-head">
+      <button type="button" class="sc-chapter-head sc-node-toggle" data-act="self-check-toggle" data-key="${esc(chKey)}" aria-expanded="${chOpen}">
+        <span class="sc-caret">${chOpen ? '▾' : '▸'}</span>
         <span class="sc-chapter-title">${esc(ch.title)}</span>
-        <div class="sc-progress"><div class="sc-progress-bar" style="width:${chPct}%"></div></div>
+        <span class="sc-progress" aria-hidden="true"><span class="sc-progress-bar" style="width:${chPct}%"></span></span>
         <span class="sc-chapter-meta">${chMastered}/${chTotal}</span>
-      </div>
-      <div class="sc-sections">${secHtml}</div>
+      </button>
+      ${chOpen ? `<div class="sc-sections">${secHtml}</div>` : ''}
     </div>`;
   }).filter(Boolean).join('');
 
   return `
   <div class="sc-wrap">
+    <div class="sc-scopebar">
+      <label class="sc-scope-label" for="self-check-scope">检测范围</label>
+      <select id="self-check-scope" class="sc-scope-select">
+        <option value="all" ${scope === 'all' ? 'selected' : ''}>整本书（全部章节）</option>
+        ${scopeOptions}
+      </select>
+      <div class="sc-scope-hint">点击章节展开小节，点击小节展开知识点；再次点击即可收起。</div>
+    </div>
+
     <div class="sc-summary">
       <div class="sc-summary-main">
         <div class="sc-pct">${pct}<small>%</small></div>
         <div>
           <div class="sc-summary-title">自我检测进度</div>
-          <div class="sub">${esc(db.course.name)} · 共 ${total} 个知识点</div>
+          <div class="sub">${esc(db.course.name)} · ${esc(scopeLabel)} · 共 ${total} 个知识点</div>
         </div>
       </div>
       <div class="sc-stats">
@@ -608,6 +662,15 @@ function practiceSelfView() {
   </div>`;
 }
 
+/* 单调性/极值/凹凸/拐点类大题的表格化标准答案 */
+function reviewTableHtml(q) {
+  const t = q && q.table;
+  if (!t || !Array.isArray(t.headers) || !Array.isArray(t.rows)) return '';
+  const head = t.headers.map(h => `<th>${esc(h)}</th>`).join('');
+  const rows = t.rows.map(row => `<tr>${row.map((c, i) => `<td${i === 0 ? ' style="font-weight:600"' : ''}>${esc(c)}</td>`).join('')}</tr>`).join('');
+  return `<div class="answer-table-wrap"><table class="table"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
 function practicePlayView() {
   const paper = ui.practice;
   if (!paper || !paper.questions) {
@@ -661,8 +724,9 @@ function practicePlayView() {
             <div class="review-text">${answerDisplayHtml(value)}</div>
           </div>
           <div class="review-card">
-            <div class="review-head"><b>✅ 标准答案</b>${point ? `<span class="badge outline">课件第 ${point.page} 页</span>` : ''}</div>
+            <div class="review-head"><b>✅ 标准答案</b>${point ? `<span class="badge outline">课件第 ${point.page} 页</span>` : (q.topic ? `<span class="badge outline">${esc(q.topic)}</span>` : '')}</div>
             <div class="review-text">${esc(q.reference || '').replace(/\n/g, '<br>')}</div>
+            ${reviewTableHtml(q)}
           </div>
           ${review ? `
           <div class="review-card ai">
@@ -702,7 +766,7 @@ function practicePlayView() {
       <div class="q-head">
         <div>
           <div class="q-stem"><span class="q-no">Q${index + 1}</span> ${esc(q.stem)}</div>
-          <div class="q-meta"><span>${q.type === 'single' ? '单选题' : '简答题'}</span><span>·</span><span>${q.score} 分</span>${q.source ? `<span>·</span><span>${esc(q.source)}</span>` : ''}<span>·</span><span>${esc(P(q.knowledgeId)?.title || '')}</span></div>
+          <div class="q-meta"><span>${q.type === 'single' ? '单选题' : '简答题'}</span><span>·</span><span>${q.score} 分</span>${q.source ? `<span>·</span><span>${esc(q.source)}</span>` : ''}<span>·</span><span>${esc(P(q.knowledgeId)?.title || q.topic || '')}</span></div>
         </div>
       </div>
       ${q.type === 'single'
@@ -1543,10 +1607,10 @@ function messagesView() {
   return `
   <div class="notice">
     <span>🔒</span>
-    <div><b>匿名说明：</b>勾选「匿名公开」后，问题会出现在课程问答广场，其他同学只能看到「匿名同学」；不勾选则只有你和任课老师可见。可在下方选择请教哪位老师，该课程的任课老师都能看到并回答。</div>
+    <div><b>匿名说明：</b>勾选「匿名公开」后，问题会出现在课程问答广场，全班师生可见并参与回答；同学发言统一显示为「匿名同学」。不勾选则只有你和任课老师可见，私信仍由老师回复。</div>
   </div>
 
-  <div class="grid-2" style="grid-template-columns:1fr 1fr;align-items:start">
+  <div class="grid-2" style="align-items:start">
     <div class="card">
       <div class="card-head"><h2>向任课老师提问</h2><span class="badge brand">私信</span></div>
       <div class="card-body">
@@ -1569,7 +1633,7 @@ function messagesView() {
         </div>
         <label class="check" style="margin-bottom:14px">
           <input type="checkbox" id="msg-anon">
-          <span>匿名公开到课程问答广场<br><span class="form-hint" style="margin:0">公开后全班可见问题与老师回答，但不显示你的姓名、头像和学号</span></span>
+          <span>匿名公开到课程问答广场<br><span class="form-hint" style="margin:0">公开后全班可见问题与师生回答，你也可以匿名回答其他同学的问题</span></span>
         </label>
         <button class="btn btn-primary btn-block" data-act="send-message">发送问题</button>
       </div>
@@ -1585,19 +1649,28 @@ function messagesView() {
 
   <div class="card" style="margin-top:16px">
     <div class="card-head">
-      <div><h2>课程问答广场</h2><div class="sub">本课程同学匿名公开的问题，老师回答后全班可见</div></div>
+      <div><h2>课程问答广场</h2><div class="sub">本课程同学匿名公开的问题，老师和同学都可以回答、补充解法</div></div>
       <span class="badge ai">${publicMessages.length} 个问题</span>
     </div>
     <div class="card-body">
-      ${publicHtml ? `<div class="msg-list">${publicHtml}</div>` : '<div class="empty"><b>暂无公开问答</b>你可以把典型问题匿名分享到这里</div>'}
+      ${publicHtml ? `<div class="msg-list">${publicHtml}</div>` : '<div class="empty"><b>暂无公开问答</b>匿名分享典型问题，也可以参与回答其他同学的问题</div>'}
     </div>
   </div>`;
 }
 
 function messageCard(m, asPublic) {
-  const pending = !m.answer;
+  const answers = messageAnswers(m);
+  const pending = !answers.length;
+  const isPublic = m.visibility === 'public';
   const author = asPublic ? '匿名同学' : (m.authorName === '李同学' ? '我' : m.authorName);
-  const teacherName = m.answeredBy || m.addressedToName || db.course.teacher;
+  const answersHtml = answers.map(a => {
+    const isTeacher = a.authorRole === 'teacher';
+    const name = isTeacher ? (a.authorName || '老师') : '匿名同学';
+    return `<div class="answer">
+      <b>${esc(name)}<span class="badge ${isTeacher ? 'brand' : ''}">${isTeacher ? '教师' : '同学'}</span>${a.createdAt ? `<span>· ${esc(a.createdAt)}</span>` : ''}</b>
+      ${esc(a.body)}
+    </div>`;
+  }).join('');
   return `
   <div class="msg">
     <div class="msg-head">
@@ -1605,13 +1678,18 @@ function messageCard(m, asPublic) {
       <span class="msg-author">${esc(author)}</span>
       ${asPublic ? '<span class="badge">匿名公开</span>' : `<span class="badge ${m.anonymous ? 'ai' : 'brand'}">${m.anonymous ? '已匿名公开' : '仅双方可见'}</span>`}
       ${m.addressedToName ? `<span class="badge">请教 ${esc(m.addressedToName)}</span>` : ''}
-      <span class="badge ${pending ? 'warning' : 'success'}">${pending ? '待回答' : '老师已回答'}</span>
+      <span class="badge ${pending ? 'warning' : 'success'}">${pending ? '待回答' : (isPublic ? `${answers.length} 条回答` : '老师已回答')}</span>
       <span class="msg-time">${esc(m.createdAt)}</span>
     </div>
     <div class="msg-body">${esc(m.body)}</div>
     ${m.questionId ? `<div class="msg-link">关联题目 · Q${db.questions.findIndex(q => q.id === m.questionId) + 1}</div>` : ''}
-    ${m.answer
-      ? `<div class="answer"><b>${esc(teacherName)}的回答</b>${esc(m.answer)}</div>`
-      : '<div class="answer pending"><b>等待老师回答</b>老师回复后这里会同步显示</div>'}
+    ${answersHtml || `<div class="answer pending"><b>${isPublic ? '暂无回答' : '等待老师回答'}</b>${isPublic ? '欢迎老师或同学分享思路、补充解法' : '老师回复后这里会同步显示'}</div>`}
+    ${asPublic ? `
+      <div class="field" style="margin-top:14px">
+        <label>参与回答</label>
+        <textarea class="textarea reply-input" id="reply-input-${m.id}" data-message-id="${m.id}" placeholder="分享你的解法、补充思路，或指出还不理解的地方"></textarea>
+        <div class="form-hint">你将以「匿名同学」身份发布，回答对本课程全班师生可见。</div>
+      </div>
+      <button class="btn btn-primary" data-act="send-reply" data-id="${m.id}">发布回答</button>` : ''}
   </div>`;
 }

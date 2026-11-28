@@ -12,6 +12,7 @@ const ui = {
   drawerPointId: null,
   editQuestionId: null,
   mmCollapsed: {},
+  mmScope: 'all',
   mmEdit: false,
   mmScale: 1,
   editingNode: null,
@@ -37,6 +38,8 @@ const ui = {
   pendingJoin: '',
   learnTab: 'map',
   selfCheckFilter: 'all',
+  selfCheckScope: 'all',
+  selfCheckCollapsed: {},
   pptPage: null,
   aiPage: null,
   aiSection: null,
@@ -59,7 +62,11 @@ const ui = {
   exTargets: null,
   reviewPointId: null,
   llmSettingsOpen: false,
-  llmPending: false
+  llmPending: false,
+  /* 发布/修改任务时间弹窗：新建 { qid, mode }，编辑 { assignmentId } */
+  publishDraft: null,
+  /* 教材习题下发的截止时间（时间戳），null 表示用默认 3 天 */
+  exDueAt: null
 };
 
 function loadDb() {
@@ -121,6 +128,7 @@ function resetDb() {
   ui.drawerPointId = null;
   ui.editQuestionId = null;
   ui.mmCollapsed = {};
+  ui.mmScope = 'all';
   ui.activeQuestionId = 'q1';
   ui.qaTab = 'private';
   ui.practiceTab = 'quiz';
@@ -151,10 +159,14 @@ function resetDb() {
   ui.scanOpen = false;
   ui.courseModalOpen = false;
   ui.courseDraftCode = '';
+  ui.publishDraft = null;
+  ui.exDueAt = null;
   ui.exRecommendReason = '';
   ui.practiceItem = null;
   ui.learnTab = 'map';
   ui.selfCheckFilter = 'all';
+  ui.selfCheckScope = 'all';
+  ui.selfCheckCollapsed = {};
   ui.pptPage = null;
   ui.aiPage = null;
   ui.aiSection = null;
@@ -227,6 +239,18 @@ function formatDue(ts) {
   const d = new Date(ts);
   const pad = n => String(n).padStart(2, '0');
   return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** 「今天 MM-DD HH:mm」，用于任务发布时间展示 */
+function formatToday() {
+  return `今天 ${formatDue(Date.now())}`;
+}
+
+/** 把时间戳转成 datetime-local 输入框的值（本地时区 YYYY-MM-DDTHH:mm） */
+function toLocalInputValue(ts) {
+  const d = new Date(ts);
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 function remainingText(assignment) {
@@ -329,6 +353,21 @@ function currentClass() {
 
 function myClass() {
   return (db.classes || []).find(c => c.id === db.studentClassId) || null;
+}
+
+/* 问答回答：新数据使用 answers，旧单条教师回答动态转换，保证本地记录继续可见 */
+function messageAnswers(message) {
+  if (Array.isArray(message.answers)) return message.answers;
+  if (!message.answer) return [];
+  return [{
+    id: `${message.id}-legacy`,
+    body: message.answer,
+    authorId: message.answeredById || null,
+    authorName: message.answeredBy || message.addressedToName || '老师',
+    authorRole: 'teacher',
+    anonymous: false,
+    createdAt: message.answeredAt || ''
+  }];
 }
 
 /* ---------------- 学生班级与课程 ---------------- */

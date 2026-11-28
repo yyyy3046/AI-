@@ -339,8 +339,8 @@ document.addEventListener('click', event => {
       break;
     case 'toggle-node': {
       ui.mmCollapsed = ui.mmCollapsed || {};
-      if (ui.mmCollapsed[id]) delete ui.mmCollapsed[id];
-      else ui.mmCollapsed[id] = true;
+      const isCollapsed = ui.mmCollapsed[id] !== false;
+      ui.mmCollapsed[id] = !isCollapsed;
       render();
       break;
     }
@@ -440,6 +440,12 @@ document.addEventListener('click', event => {
     case 'toggle-ex-target':
       toggleExTarget(id);
       break;
+    case 'ex-due-shift': {
+      const hours = Number(target.dataset.hours) || 72;
+      ui.exDueAt = Date.now() + hours * 3600 * 1000;
+      render();
+      break;
+    }
     case 'toggle-review-point':
       toggleReviewPoint(id);
       break;
@@ -498,8 +504,71 @@ document.addEventListener('click', event => {
       break;
 
     case 'publish':
-      publishQuestion(id, target.dataset.mode);
+      openPublishModal(id, target.dataset.mode);
       break;
+
+    case 'edit-schedule':
+      openScheduleModal(id);
+      break;
+
+    case 'close-publish':
+      closePublishModal();
+      break;
+
+    case 'publish-set-duration': {
+      const input = document.getElementById('publish-duration');
+      if (input) input.value = target.dataset.min;
+      break;
+    }
+
+    case 'publish-due-shift': {
+      const input = document.getElementById('publish-due');
+      if (input) {
+        const hours = Number(target.dataset.hours) || 72;
+        input.value = toLocalInputValue(Date.now() + hours * 3600 * 1000);
+      }
+      break;
+    }
+
+    case 'publish-toggle-nodue': {
+      const input = document.getElementById('publish-due');
+      if (input) input.disabled = target.checked;
+      break;
+    }
+
+    case 'confirm-publish': {
+      const draft = ui.publishDraft;
+      if (!draft) break;
+      const isEdit = !!draft.assignmentId;
+      const assignment = isEdit ? A(draft.assignmentId) : null;
+      const mode = isEdit ? (assignment && assignment.mode) : draft.mode;
+
+      if (mode === 'quiz') {
+        const duration = Number(document.getElementById('publish-duration')?.value);
+        if (!duration || duration < 1) { toast('请输入有效的做题时长'); break; }
+        if (isEdit) {
+          if (updateAssignmentSchedule(draft.assignmentId, { duration }) !== false) closePublishModal();
+        } else {
+          publishQuestion(draft.qid, mode, { duration });
+          closePublishModal();
+        }
+      } else {
+        const noDue = !!document.getElementById('publish-nodue')?.checked;
+        let dueAt = null;
+        if (!noDue) {
+          const val = document.getElementById('publish-due')?.value;
+          dueAt = val ? new Date(val).getTime() : 0;
+          if (!dueAt || dueAt <= Date.now()) { toast('截止时间需晚于当前时间'); break; }
+        }
+        if (isEdit) {
+          if (updateAssignmentSchedule(draft.assignmentId, { noDue, dueAt }) !== false) closePublishModal();
+        } else {
+          publishQuestion(draft.qid, mode, { noDue, dueAt });
+          closePublishModal();
+        }
+      }
+      break;
+    }
 
     case 'preview-question':
       openTutor(id);
@@ -824,6 +893,11 @@ document.addEventListener('change', event => {
     el.value = v;
     return;
   }
+  if (el.dataset && el.dataset.act === 'ex-due-change') {
+    const ts = el.value ? new Date(el.value).getTime() : 0;
+    if (ts && ts > Date.now()) ui.exDueAt = ts;
+    return;
+  }
   if (el.dataset && el.dataset.act === 'answer-file' && el.files && el.files.length) {
     handleAnswerFiles(el.files, el.dataset.kind, el.dataset.id);
     el.value = '';
@@ -853,6 +927,10 @@ document.addEventListener('keydown', event => {
 
 /* 课件文件选择 */
 document.addEventListener('change', event => {
+  if (event.target.id === 'mindmap-scope') {
+    setMindmapScope(event.target.value);
+    return;
+  }
   if (event.target.id === 'self-check-scope') {
     setSelfCheckScope(event.target.value);
     return;

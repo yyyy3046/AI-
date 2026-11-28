@@ -43,6 +43,21 @@ function showLoginError(message) {
 
 /* ---------------- 思维导图订正 ---------------- */
 
+function setMindmapScope(scope) {
+  const next = scope || 'all';
+  ui.mmScope = next;
+  ui.mmCollapsed = ui.mmCollapsed || {};
+  if (next.startsWith('ch:')) ui.mmCollapsed[next.slice(3)] = false;
+  if (next.startsWith('sec:')) {
+    const sectionId = next.slice(4);
+    const chapter = (db.mindMap || []).find(ch =>
+      (ch.sections || []).some(sec => sec.id === sectionId));
+    if (chapter) ui.mmCollapsed[chapter.id] = false;
+    ui.mmCollapsed[sectionId] = false;
+  }
+  render();
+}
+
 function saveMindmapNode() {
   const form = document.getElementById('mm-form');
   const node = ui.editingNode;
@@ -149,6 +164,7 @@ function loginAs(role, teacherId) {
   ui.chapterId = db.mindMap[0]?.id || null;
   ui.sectionId = db.mindMap[0]?.sections[0]?.id || null;
   ui.mmCollapsed = {};
+  ui.mmScope = 'all';
   ui.mmEdit = false;
   ui.editingNode = null;
   saveDb();
@@ -322,6 +338,7 @@ function createCourse() {
   ui.chapterId = db.mindMap[0]?.id || null;
   ui.sectionId = db.mindMap[0]?.sections[0]?.id || null;
   ui.mmCollapsed = {};
+  ui.mmScope = 'all';
   ui.mmEdit = false;
   ui.editingNode = null;
   ui.drawerPointId = null;
@@ -348,6 +365,7 @@ function switchCourse(id) {
   ui.chapterId = db.mindMap[0]?.id || null;
   ui.sectionId = db.mindMap[0]?.sections[0]?.id || null;
   ui.mmCollapsed = {};
+  ui.mmScope = 'all';
   ui.mmEdit = false;
   ui.editingNode = null;
   ui.drawerPointId = null;
@@ -389,6 +407,7 @@ function switchStudentCourse(courseId, silent) {
   ui.chapterId = db.mindMap[0]?.id || null;
   ui.sectionId = db.mindMap[0]?.sections[0]?.id || null;
   ui.mmCollapsed = {};
+  ui.mmScope = 'all';
   ui.mmEdit = false;
   ui.mmScale = 1;
   ui.editingNode = null;
@@ -407,6 +426,8 @@ function switchStudentCourse(courseId, silent) {
   ui.wrongCourseId = courseId;
   ui.pptPage = null;
   ui.selfCheckFilter = 'all';
+  ui.selfCheckScope = 'all';
+  ui.selfCheckCollapsed = {};
   saveDb();
   render();
   if (!silent) toast(`已切换到「${db.course.name}」`);
@@ -446,6 +467,25 @@ function openLearnStat(kind) {
 
 function setSelfCheckFilter(f) {
   ui.selfCheckFilter = f;
+  render();
+}
+
+function setSelfCheckScope(scope) {
+  ui.selfCheckScope = scope || 'all';
+  if (scope.startsWith('ch:')) ui.selfCheckCollapsed[scope] = false;
+  if (scope.startsWith('sec:')) {
+    const chapter = (db.mindMap || []).find(ch =>
+      (ch.sections || []).some(sec => `sec:${sec.id}` === scope));
+    if (chapter) ui.selfCheckCollapsed[`ch:${chapter.id}`] = false;
+    ui.selfCheckCollapsed[scope] = false;
+  }
+  render();
+}
+
+function toggleSelfCheckNode(key) {
+  if (!key) return;
+  const isCollapsed = ui.selfCheckCollapsed[key] !== false;
+  ui.selfCheckCollapsed[key] = !isCollapsed;
   render();
 }
 
@@ -1009,7 +1049,8 @@ function saveQuestionEditor(form) {
   toast('题目已保存');
 }
 
-function publishQuestion(qid, mode) {
+function publishQuestion(qid, mode, opts) {
+  const o = opts || {};
   const existing = db.assignments.find(a => a.mode === mode);
   if (existing && existing.questionIds.includes(qid)) {
     toast(`该题已在${mode === 'quiz' ? '课堂问答' : '课后作业'}中`);
@@ -1018,19 +1059,77 @@ function publishQuestion(qid, mode) {
   if (existing) {
     existing.questionIds.push(qid);
   } else {
+    const duration = mode === 'quiz' ? clampDuration(o.duration) : null;
+    const dueAt = mode === 'homework' ? (o.noDue ? null : Number(o.dueAt) || null) : null;
     db.assignments.push({
       id: `${db.courseId}-a${db.assignments.length + 1}`,
       mode,
       title: mode === 'quiz' ? '课堂问答 · 新增题目' : '课后作业 · 新增题目',
       questionIds: [qid],
-      publishedAt: '11-29 09:20',
-      note: mode === 'quiz' ? '课堂内完成' : '72 小时内提交',
-      dueAt: mode === 'homework' ? Date.now() + 72 * 3600 * 1000 : null
+      publishedAt: formatToday(),
+      note: mode === 'quiz'
+        ? `限时 ${duration} 分钟`
+        : (dueAt ? `截止 ${formatDue(dueAt)} 前提交` : '不设截止'),
+      dueAt,
+      duration
     });
   }
   saveDb();
   render();
   toast(`已发布为${mode === 'quiz' ? '课堂问答' : '课后作业'}`);
+}
+
+/** 限制做题时长（分钟）取值范围：1 ~ 240 */
+function clampDuration(v) {
+  const n = Math.floor(Number(v));
+  if (!n || n < 1) return 10;
+  return Math.min(240, n);
+}
+
+/** 修改已发布任务的截止时间 / 做题时长 */
+function updateAssignmentSchedule(assignmentId, opts) {
+  const a = A(assignmentId);
+  if (!a) return;
+  const o = opts || {};
+  if (a.mode === 'quiz') {
+    a.duration = clampDuration(o.duration);
+    a.note = `限时 ${a.duration} 分钟`;
+  } else {
+    if (o.noDue) {
+      a.dueAt = null;
+      a.note = '不设截止';
+    } else {
+      const ts = Number(o.dueAt);
+      if (ts && ts > Date.now()) {
+        a.dueAt = ts;
+        a.note = `截止 ${formatDue(ts)} 前提交`;
+      } else {
+        toast('截止时间需晚于当前时间');
+        return false;
+      }
+    }
+  }
+  saveDb();
+  render();
+  toast('任务时间已更新');
+  return true;
+}
+
+/** 打开发布配置弹窗（新发布） */
+function openPublishModal(qid, mode) {
+  ui.publishDraft = { qid, mode };
+  render();
+}
+
+/** 打开修改任务时间弹窗（编辑已发布任务） */
+function openScheduleModal(assignmentId) {
+  ui.publishDraft = { assignmentId };
+  render();
+}
+
+function closePublishModal() {
+  ui.publishDraft = null;
+  render();
 }
 
 /* ---------------- 整卷上传与 AI 批注 ---------------- */
@@ -1248,6 +1347,13 @@ function distributeExercises() {
     toast('请选择发放班级');
     return;
   }
+  /* 读取老师设置的截止时间，无效则回退默认 3 天 */
+  const dueInput = document.getElementById('ex-due');
+  let dueAt = dueInput && dueInput.value ? new Date(dueInput.value).getTime() : 0;
+  if (!dueAt || dueAt <= Date.now()) {
+    dueAt = Date.now() + 3 * 24 * 3600 * 1000;
+  }
+  ui.exDueAt = dueAt;
   classIds.forEach(classId => {
     const count = db.distributed.filter(d => d.classId === classId).length;
     db.distributed.unshift({
@@ -1255,8 +1361,8 @@ function distributeExercises() {
       classId,
       title: `第 ${count + 1} 组练习`,
       exerciseIds: [...ids],
-      distributedAt: '今天 10:40',
-      dueAt: Date.now() + 2 * 24 * 3600 * 1000
+      distributedAt: formatToday(),
+      dueAt
     });
   });
   ui.exSelected = [];
@@ -2571,8 +2677,9 @@ function sendMessage(form) {
     answer: null,
     answeredBy: null,
     answeredById: null,
-    createdAt: '11-29 09:52',
-    answeredAt: null
+    createdAt: nowStamp(),
+    answeredAt: null,
+    answers: []
   });
   ui.prefillMessage = '';
   saveDb();
@@ -2588,18 +2695,60 @@ function openMessage(id) {
 function sendReply(id, text) {
   const message = db.messages.find(m => m.id === id);
   const body = (text || '').trim();
-  if (!message) return;
+  const isTeacher = db.session.role === 'teacher';
+  const isStudent = db.session.role === 'student';
+  if (!message || (!isTeacher && !isStudent)) return;
   if (!body) {
     toast('请输入回答内容');
     return;
   }
-  message.answer = body;
-  message.answeredBy = currentTeacher().name;
-  message.answeredById = currentTeacher().id;
-  message.answeredAt = '11-29 10:05';
+  const classId = isTeacher ? teacherClassId() : db.studentClassId;
+  if (message.courseId !== db.courseId || message.classId !== classId) {
+    toast('只能回答当前课程和班级的问题');
+    return;
+  }
+  if (message.visibility !== 'public' && !isTeacher) {
+    toast('私信仅任课老师可以回答');
+    return;
+  }
+
+  const at = nowStamp();
+  const teacher = isTeacher ? currentTeacher() : null;
+  const reply = {
+    id: `a-${Date.now()}`,
+    body,
+    authorId: teacher ? teacher.id : STUDENT_ACCOUNT.id,
+    authorName: teacher ? teacher.name : STUDENT_ACCOUNT.name,
+    authorRole: teacher ? 'teacher' : 'student',
+    anonymous: !teacher,
+    createdAt: at
+  };
+
+  if (message.visibility === 'public') {
+    message.answers = messageAnswers(message).concat(reply);
+  } else {
+    message.answer = body;
+    message.answeredBy = teacher.name;
+    message.answeredById = teacher.id;
+    message.answeredAt = at;
+    message.answers = [reply];
+  }
   saveDb();
   render();
-  toast('已回答');
+  toast(message.visibility === 'public' ? '回答已发布到问答广场' : '已回答');
+}
+
+function reopenReply(id) {
+  const message = db.messages.find(m => m.id === id);
+  if (db.session.role !== 'teacher' || !message || message.visibility !== 'private') return;
+  if (message.courseId !== db.courseId || message.classId !== teacherClassId()) return;
+  message.answer = null;
+  message.answeredBy = null;
+  message.answeredById = null;
+  message.answeredAt = null;
+  message.answers = [];
+  saveDb();
+  render();
 }
 
 /* ---------------- AI 答疑 ---------------- */

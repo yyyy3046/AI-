@@ -300,6 +300,7 @@ function shellView(pageKey, content) {
     ${courseModal()}
     ${drawerPoint()}
     ${questionModal()}
+    ${publishModal()}
     ${llmSettingsModal()}
     ${mindmapModal()}
     ${tutorDrawer()}
@@ -422,6 +423,24 @@ function mindmapView() {
   const colX = [0, 152, 356, 548];
   const colW = [108, 158, 144, 228];
   const collapsed = ui.mmCollapsed || {};
+  let scope = ui.mmScope || 'all';
+  let visibleMindMap = db.mindMap;
+  if (scope.startsWith('ch:')) {
+    const chapter = db.mindMap.find(ch => `ch:${ch.id}` === scope);
+    if (chapter) visibleMindMap = [chapter];
+    else scope = 'all';
+  } else if (scope.startsWith('sec:')) {
+    let found = false;
+    for (const chapter of db.mindMap) {
+      const section = (chapter.sections || []).find(sec => `sec:${sec.id}` === scope);
+      if (!section) continue;
+      visibleMindMap = [{ ...chapter, sections: [section] }];
+      found = true;
+      break;
+    }
+    if (!found) scope = 'all';
+  } else scope = 'all';
+  if (scope === 'all') visibleMindMap = db.mindMap;
   const checkMap = db.session.role === 'student' ? selfCheckOf(db.courseId) : {};
   let cursor = 0;
   const nodes = [];
@@ -435,7 +454,7 @@ function mindmapView() {
       id: sec.id, type: 'section', title: sec.title,
       meta: `${sec.points.length} 个知识点`, x: colX[2], w: colW[2], children: []
     };
-    if (!collapsed[sec.id] && sec.points.length) {
+    if (collapsed[sec.id] === false && sec.points.length) {
       sec.points.forEach(pid => {
         const p = P(pid);
         if (!p) return;
@@ -466,7 +485,7 @@ function mindmapView() {
       id: ch.id, type: 'chapter', title: ch.title,
       meta: `${ch.sections.length} 个小节`, x: colX[1], w: colW[1], children: []
     };
-    if (!collapsed[ch.id]) {
+    if (collapsed[ch.id] === false) {
       node.children = ch.sections.map(placeSection);
       node.y = node.children.length ? avgY(node.children) : rowCenter();
     } else {
@@ -478,7 +497,7 @@ function mindmapView() {
     return node;
   }
 
-  const chapters = db.mindMap.map(placeChapter);
+  const chapters = visibleMindMap.map(placeChapter);
   const root = {
     id: 'root', type: 'root', title: db.course.name,
     x: 0, w: colW[0], children: chapters,
@@ -487,7 +506,7 @@ function mindmapView() {
   links.push(...chapters.map(ch => ({ from: root, to: ch })));
 
   const height = Math.max(padTop * 2 + cursor * rowH, 220);
-  const width = colX[3] + colW[3];
+  const width = Math.max(320, ...[root, ...nodes].map(node => node.x + node.w));
   const scale = Math.max(0.4, Math.min(3, Number(ui.mmScale) || 1));
 
   const paths = links.map(({ from, to }) => {
@@ -521,14 +540,28 @@ function mindmapView() {
         ${node.formula ? `<span class="tn-formula">${esc(node.formula)}</span>` : ''}
       </button>`;
     }
-    const isCollapsed = !!collapsed[node.id];
-    return `<button class="tree-node ${node.type}" style="${style}" data-act="toggle-node" data-id="${node.id}">
+    const isCollapsed = collapsed[node.id] !== false;
+    return `<button class="tree-node ${node.type}" style="${style}" data-act="toggle-node" data-id="${node.id}" aria-expanded="${!isCollapsed}">
       <div class="tn-title">${esc(node.title)}<span class="tree-toggle">${isCollapsed ? '＋' : '－'}</span></div>
       <div class="tn-meta">${esc(node.meta)}</div>
     </button>`;
   }).join('');
 
+  const scopeOptions = db.mindMap.map(ch => `
+    <optgroup label="${esc(ch.title)}">
+      <option value="ch:${esc(ch.id)}" ${scope === `ch:${ch.id}` ? 'selected' : ''}>整章：${esc(ch.title)}</option>
+      ${(ch.sections || []).map(sec => `<option value="sec:${esc(sec.id)}" ${scope === `sec:${sec.id}` ? 'selected' : ''}>${esc(sec.title)}</option>`).join('')}
+    </optgroup>`).join('');
+
   return `
+  <div class="sc-scopebar mm-scopebar">
+    <label class="sc-scope-label" for="mindmap-scope">导图范围</label>
+    <select id="mindmap-scope" class="sc-scope-select">
+      <option value="all" ${scope === 'all' ? 'selected' : ''}>整本书（全部章节）</option>
+      ${scopeOptions}
+    </select>
+    <div class="sc-scope-hint">点击章节展开小节，点击小节展开知识点；再次点击即可收起。</div>
+  </div>
   <div class="mindmap-toolbar">
     <span class="badge brand">章节</span>
     <span class="badge">小节</span>
@@ -766,6 +799,97 @@ function questionModal() {
     <div class="modal-foot">
       <button class="btn" data-act="close-modal">取消</button>
       <button class="btn btn-primary" data-act="save-question">保存题目</button>
+    </div>
+  </div>`;
+}
+
+/* ---------------- 发布任务 / 修改时间弹窗 ---------------- */
+
+const DURATION_PRESETS = [5, 10, 15, 20, 30, 45, 60];
+
+function publishModal() {
+  if (!ui.publishDraft) return '';
+  const draft = ui.publishDraft;
+  const isEdit = !!draft.assignmentId;
+  const assignment = isEdit ? A(draft.assignmentId) : null;
+  const mode = isEdit ? (assignment && assignment.mode) : draft.mode;
+  const q = !isEdit ? Q(draft.qid) : null;
+
+  if (isEdit && !assignment) return '';
+
+  const title = isEdit
+    ? `修改任务时间 · ${esc(assignment.title)}`
+    : `发布为${mode === 'quiz' ? '课堂问答' : '课后作业'}`;
+  const sub = isEdit
+    ? (mode === 'quiz' ? '调整本次课堂问答的做题时长，学生端倒计时同步更新' : '调整本次作业的截止时间，到期后学生无法再提交')
+    : (mode === 'quiz'
+      ? '设置做题时长：计时从学生首次进入开始，刷新/切页不重置，到点自动交卷判分'
+      : '设置截止时间：到期后学生端将无法作答和提交；也可以选择不设截止');
+
+  /* 字段默认值 */
+  const defaultDue = Date.now() + 3 * 24 * 3600 * 1000;
+  const dueVal = isEdit
+    ? (assignment.dueAt ? toLocalInputValue(assignment.dueAt) : '')
+    : toLocalInputValue(defaultDue);
+  const noDueChecked = isEdit ? !assignment.dueAt : false;
+  const durVal = isEdit ? (assignment.duration || 10) : 10;
+
+  const body = mode === 'quiz'
+    ? `
+      <div class="field">
+        <label>做题时长（分钟）</label>
+        <input class="input" type="number" id="publish-duration" min="1" max="240" value="${durVal}" style="max-width:180px">
+      </div>
+      <div class="field">
+        <label>快捷选择</label>
+        <div class="chip-row">
+          ${DURATION_PRESETS.map(m => `<button type="button" class="chip-btn" data-act="publish-set-duration" data-min="${m}">${m} 分钟</button>`).join('')}
+        </div>
+      </div>`
+    : `
+      <div class="field">
+        <div class="llm-row">
+          <span>不设截止时间</span>
+          <label class="switch"><input type="checkbox" id="publish-nodue" data-act="publish-toggle-nodue" ${noDueChecked ? 'checked' : ''}><span class="slider"></span></label>
+        </div>
+      </div>
+      <div class="field" id="publish-due-field">
+        <label>截止日期与时间</label>
+        <input class="input" type="datetime-local" id="publish-due" value="${dueVal}" ${noDueChecked ? 'disabled' : ''}>
+      </div>
+      <div class="field">
+        <label>快捷设置</label>
+        <div class="chip-row">
+          <button type="button" class="chip-btn" data-act="publish-due-shift" data-hours="12">+12 小时</button>
+          <button type="button" class="chip-btn" data-act="publish-due-shift" data-hours="24">+1 天</button>
+          <button type="button" class="chip-btn" data-act="publish-due-shift" data-hours="72">+3 天</button>
+          <button type="button" class="chip-btn" data-act="publish-due-shift" data-hours="168">+7 天</button>
+        </div>
+      </div>`;
+
+  const questionPreview = (q && !isEdit) ? `
+    <div class="privacy-note" style="margin-bottom:12px">
+      <span>📝</span>
+      <div><b>${esc(q.stem)}</b><br><span class="muted">${q.type === 'single' ? '单选题' : '简答题'} · ${q.score} 分 · ${esc(P(q.knowledgeId)?.title || '')}</span></div>
+    </div>` : '';
+
+  return `
+  <div class="backdrop" data-act="close-publish"></div>
+  <div class="modal">
+    <div class="drawer-head">
+      <div>
+        <h3>${title}</h3>
+        <div class="sub">${sub}</div>
+      </div>
+      <button class="close-btn" data-act="close-publish">×</button>
+    </div>
+    <form class="modal-body" id="publish-form">
+      ${questionPreview}
+      ${body}
+    </form>
+    <div class="modal-foot">
+      <button class="btn" data-act="close-publish">取消</button>
+      <button class="btn btn-primary" data-act="confirm-publish">${isEdit ? '保存修改' : '确认发布'}</button>
     </div>
   </div>`;
 }
