@@ -2796,10 +2796,11 @@ function normalizeAiQuestion(raw, idx, courseId, pointId, difficulty) {
 async function generateAiQuestions(courseId, pointId, difficulty, count, focusPointIds) {
   if (!llmReady()) return { ok: false, reason: 'not-configured' };
   const n = Math.max(1, Math.min(5, Number(count) || 3));
-  const course = db.courses[courseId] && db.courses[courseId].course;
+  const courseData = db.courses[courseId] || null;
+  const course = courseData && courseData.course;
   const focusIds = Array.isArray(focusPointIds) ? focusPointIds.filter(Boolean) : [];
   const focusPointId = pointId || (focusIds.length ? focusIds[Math.floor(Math.random() * focusIds.length)] : '');
-  const point = focusPointId ? P(focusPointId) : null;
+  const point = focusPointId ? (((courseData && courseData.points) || []).find(p => p.id === focusPointId) || P(focusPointId)) : null;
   const diff = difficulty || '基础';
   const system = `你是高校「${course && course.name ? course.name : ''}」课程的命题专家。请严格只输出一个 JSON 数组，不要输出任何解释、代码块标记或多余文字。数组每个元素结构如下：
 {"type":"single 或 short","stem":"题干文本","options":["选项A","选项B","选项C","选项D"],"answer":单选填正确选项的索引整数(从0开始)，简答填标准答案要点字符串,"score":单选5或简答10,"keywords":["得分关键词1","得分关键词2"],"reference":"简答题的标准答案与要点，单选填空字符串"}`;
@@ -2823,6 +2824,7 @@ async function generateAiQuestions(courseId, pointId, difficulty, count, focusPo
 function startPracticePaper(questions, courseId) {
   const list = (questions || []).filter(Boolean);
   if (!list.length) { toast('没有可用的题目，请调整筛选条件'); return; }
+  if (db.courses[courseId]) useCourse(db, courseId);
   const answers = {};
   list.forEach(q => { answers[q.id] = { text: '', images: [] }; });
   ui.practice = { courseId, questions: list, answers, result: null, at: Date.now() };

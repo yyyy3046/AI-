@@ -251,6 +251,14 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 }
 .deadline.danger { background: #FDECEC; color: var(--danger); }
 
+/* ============ 考试组卷 ============ */
+.eb-qrow { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-bottom: 1px solid var(--border); cursor: pointer; }
+.eb-qrow.on { background: var(--surface-2); }
+.eb-qrow input[type="checkbox"] { margin-top: 3px; flex-shrink: 0; }
+@media (max-width: 560px) {
+  .eb-grid { grid-template-columns: 1fr !important; }
+}
+
 /* ============ 应用骨架 ============ */
 .shell { display: flex; min-height: 100vh; }
 .sidebar {

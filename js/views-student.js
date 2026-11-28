@@ -607,10 +607,12 @@ function renderAiHomeQuestion(tabs) {
 
 /* 某门课真题库覆盖的知识点（用于自主练习筛选） */
 function practiceCoursePoints(courseId) {
-  const eq = (db.courses[courseId] && db.courses[courseId].examQuestions) || [];
+  const data = db.courses[courseId];
+  const eq = (data && data.examQuestions) || [];
+  const points = (data && data.points) || [];
   const ids = [];
   eq.forEach(q => { if (q.knowledgeId && !ids.includes(q.knowledgeId)) ids.push(q.knowledgeId); });
-  return ids.map(id => P(id)).filter(Boolean);
+  return ids.map(id => points.find(p => p.id === id)).filter(Boolean);
 }
 
 function practiceSelfView() {

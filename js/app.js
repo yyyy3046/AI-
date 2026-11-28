@@ -32,21 +32,36 @@ function quizWatchdogTick() {
     const r = found ? quizRemaining(found.a) : null;
     if (r !== null) el.textContent = `剩余 ${formatClock(r)}`;
   });
+  document.querySelectorAll('[data-exam-left]').forEach(el => {
+    const found = findQuizAssignment(el.getAttribute('data-exam-left'));
+    if (!found) return;
+    const r = examRemaining(found.a);
+    if (r !== null) el.textContent = `剩余 ${formatClock(r)}`;
+    else if (isExamClosed(found.a)) el.textContent = '已结束';
+  });
 
   const list = (typeof studentCourses === 'function') ? studentCourses() : [];
   for (const c of list) {
     const data = db.courses[c.courseId];
     if (!data) continue;
     for (const a of (data.assignments || [])) {
-      if (!a || a.mode !== 'quiz' || (!a.duration && !a.qDuration)) continue;
-      if (!(db.quizStart && db.quizStart[a.id])) continue;
+      if (!a) continue;
       if (mySubmission(a.id)) continue;
-      if (a.qDuration && advanceQuizQuestions(a)) saveDb();
-      const r = quizRemaining(a);
-      const wholeOver = r !== null && r <= 0;
-      const allLocked = quizAllQuestionsLocked(a);
-      if (!wholeOver && !allLocked) continue;
-      /* 到点 / 全部题目锁定：切到对应课程后自动交卷判分 */
+      let trigger = false;
+      if (a.mode === 'quiz') {
+        if (!a.duration && !a.qDuration) continue;
+        if (!(db.quizStart && db.quizStart[a.id])) continue;
+        if (a.qDuration && advanceQuizQuestions(a)) saveDb();
+        const r = quizRemaining(a);
+        trigger = (r !== null && r <= 0) || quizAllQuestionsLocked(a);
+      } else if (a.mode === 'exam') {
+        const r = examRemaining(a);
+        trigger = isExamClosed(a) || (r !== null && r <= 0);
+      } else {
+        continue;
+      }
+      if (!trigger) continue;
+      /* 到点：切到对应课程后自动交卷判分 */
       if (c.courseId !== db.courseId) {
         const cls = classOfCourseForStudent(c.courseId);
         if (cls) { useCourse(db, c.courseId); db.studentClassId = cls.id; }
@@ -170,7 +185,7 @@ function render() {
   if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
   if (db.session.role === 'student' && page === 'practice' && param) {
     const a = A(param);
-    if (a && a.mode === 'quiz' && !mySubmission(param) && (quizRemaining(a) !== null || a.qDuration)) {
+    if (a && !mySubmission(param) && ((a.mode === 'quiz' && (quizRemaining(a) !== null || a.qDuration)) || (a.mode === 'exam' && wholeDurationRemaining(a) !== null))) {
       let lockedCount = a.questionIds.filter(qid => quizQuestionLocked(a, qid)).length;
       const expectedHash = `#/student/practice/${param}`;
       const paint = () => {
@@ -630,6 +645,36 @@ document.addEventListener('click', event => {
       break;
     }
 
+    case 'open-exam-builder':
+      openExamBuilder();
+      break;
+    case 'close-exam-builder':
+      closeExamBuilder();
+      break;
+    case 'eb-toggle':
+      examBuilderToggleQuestion(id);
+      break;
+    case 'eb-remove':
+      examBuilderRemoveQuestion(target.dataset.idx);
+      break;
+    case 'eb-ocr-confirm':
+      examBuilderConfirmOcr(target.dataset.idx);
+      break;
+    case 'eb-ocr-remove':
+      examBuilderRemoveOcr(target.dataset.idx);
+      break;
+    case 'eb-ai-gen':
+      examBuilderAiGenerate();
+      break;
+    case 'eb-ocr-pick': {
+      const fi = document.getElementById('eb-ocr-file');
+      if (fi) fi.click();
+      break;
+    }
+    case 'eb-publish':
+      examBuilderPublish();
+      break;
+
     case 'preview-question':
       openTutor(id);
       break;
@@ -975,6 +1020,7 @@ document.addEventListener('click', event => {
 /* 主观题输入：保存但不重绘，避免丢失焦点 */
 document.addEventListener('input', event => {
   const el = event.target;
+  if (ui.examBuilder && el.dataset && el.dataset.ebField === 'title') { ui.examBuilder.title = el.value; return; }
   if (ui.publishDraft && el.id === 'publish-duration') ui.publishDraft.duration = el.value;
   if (ui.publishDraft && el.id === 'publish-qduration') ui.publishDraft.qDuration = el.value;
   if (el.dataset && el.dataset.act === 'redo-short' && el.dataset.id) {
@@ -1011,6 +1057,8 @@ document.addEventListener('input', event => {
 /* 照片作答：文件选择后压缩入库，不重绘以保留输入焦点 */
 document.addEventListener('change', event => {
   const el = event.target;
+  if (ui.examBuilder && el.dataset && el.dataset.ebField) { examBuilderSetField(el.dataset.ebField, el.value); render(); return; }
+  if (el.id === 'eb-ocr-file' && el.files && el.files.length) { ocrQuestionsFromFiles(el.files); el.value = ''; return; }
   if (ui.publishDraft && (el.id === 'publish-whole-on' || el.id === 'publish-per-on')) {
     if (el.id === 'publish-whole-on') ui.publishDraft.wholeOn = el.checked;
     else ui.publishDraft.perOn = el.checked;

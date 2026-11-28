@@ -166,7 +166,7 @@ const TITLES = {
   'student/learn': ['知识导图', '点击章节与知识点，查看公式与课件来源'],
   'student/practice': ['课堂与作业', '完成课堂问答与课后作业'],
   'student/practice-self': ['自主练习', '往年真题、AI 出题或混合组卷，支持按错题知识点强化'],
-  'student/wrong': ['错题本', '按科目汇总错题，勾选后可重新做一遍'],
+  'student/wrong': ['错题本 · 举一反三', '一键错题变式，或选择往年真题、AI 新题与混合组卷'],
   'student/ai': ['AI 问答', '基于课件的 AI 答疑，提问会汇总给老师讲评'],
   'student/messages': ['私信与问答', '向老师提问，或匿名分享给全班']
 };
@@ -311,6 +311,7 @@ function shellView(pageKey, content) {
     ${drawerPoint()}
     ${questionModal()}
     ${publishModal()}
+    ${examBuilderModal()}
     ${llmSettingsModal()}
     ${mindmapModal()}
     ${tutorDrawer()}
@@ -923,6 +924,121 @@ function publishModal() {
     <div class="modal-foot">
       <button class="btn" data-act="close-publish">取消</button>
       <button class="btn btn-primary" data-act="confirm-publish">${isEdit ? '保存修改' : '确认发布'}</button>
+    </div>
+  </div>`;
+}
+
+/* ---------------- 考试组卷弹窗 ---------------- */
+
+function examBuilderModal() {
+  const eb = ui.examBuilder;
+  if (!eb) return '';
+  const ids = eb.questionIds || [];
+  const points = db.points || [];
+  const bank = (db.questions || []).filter(q => !eb.pointFilter || q.knowledgeId === eb.pointFilter);
+  const ocrPending = eb.pendingOcr || [];
+
+  const pointOpts = [`<option value="">全部知识点</option>`]
+    .concat(points.map(p => `<option value="${p.id}" ${p.id === eb.pointFilter ? 'selected' : ''}>${esc(p.title)}（第 ${p.page} 页）</option>`))
+    .join('');
+
+  const bankHtml = bank.length ? bank.map((q, i) => {
+    const on = ids.includes(q.id);
+    return `
+    <label class="eb-qrow ${on ? 'on' : ''}" data-act="eb-toggle" data-id="${q.id}">
+      <input type="checkbox" ${on ? 'checked' : ''} style="pointer-events:none">
+      <div style="min-width:0">
+        <div class="q-stem">${i + 1}. ${esc(q.stem)}</div>
+        <div class="q-meta"><span>${questionTypeLabel(q)}</span><span>·</span><span>${q.score} 分</span><span>·</span><span>${esc(P(q.knowledgeId)?.title || '')}</span><span>·</span><span>${esc(q.source || '')}</span></div>
+      </div>
+    </label>`;
+  }).join('') : '<div class="empty" style="padding:16px">该知识点下暂无题目</div>';
+
+  const selectedHtml = ids.length ? ids.map((qid, idx) => {
+    const q = Q(qid);
+    return q ? `
+    <div class="eb-qrow on" style="cursor:default">
+      <div style="min-width:0">
+        <div class="q-stem">${idx + 1}. ${esc(q.stem)}</div>
+        <div class="q-meta"><span>${questionTypeLabel(q)}</span><span>·</span><span>${q.score} 分</span></div>
+      </div>
+      <button class="btn btn-sm btn-ghost" data-act="eb-remove" data-idx="${idx}">移除</button>
+    </div>` : '';
+  }).join('') : '<div class="empty" style="padding:16px">还没有选题，从左侧勾选、AI 生成或上传识别后加入</div>';
+
+  const ocrHtml = ocrPending.length ? ocrPending.map((raw, idx) => `
+    <div class="eb-qrow" style="cursor:default">
+      <div style="min-width:0">
+        <div class="q-stem">${idx + 1}. ${esc(String(raw.stem || '').slice(0, 80))}${String(raw.stem || '').length > 80 ? '…' : ''}</div>
+        <div class="q-meta"><span>${esc(String(raw.type || 'single'))}</span><span>·</span><span>待确认</span></div>
+      </div>
+      <div style="display:flex;gap:6px;flex-shrink:0">
+        <button class="btn btn-sm btn-primary" data-act="eb-ocr-confirm" data-idx="${idx}">加入试卷</button>
+        <button class="btn btn-sm btn-ghost" data-act="eb-ocr-remove" data-idx="${idx}">删除</button>
+      </div>
+    </div>`).join('') : '<div class="empty" style="padding:12px">上传图片或 PDF 后，识别出的题目会出现在这里，请逐条确认后加入试卷</div>';
+
+  const total = totalScore(ids);
+
+  return `
+  <div class="backdrop" data-act="close-exam-builder"></div>
+  <div class="modal" style="max-width:820px">
+    <div class="drawer-head">
+      <div>
+        <h3>📝 组建章节小测</h3>
+        <div class="sub">选题 / AI 出题 / 上传识别均可，设置发放与收卷时间后发布给学生</div>
+      </div>
+      <button class="close-btn" data-act="close-exam-builder">×</button>
+    </div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:14px">
+      <div class="card" style="box-shadow:none;border:1px solid var(--border)">
+        <div class="card-body" style="padding:12px">
+          <div class="field"><label>试卷标题</label><input class="input" id="eb-title" data-eb-field="title" value="${esc(eb.title)}" placeholder="如：第一章 导数概念 小测"></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div class="field"><label>发放时间（留空=立即发放）</label><input class="input" type="datetime-local" id="eb-open" data-eb-field="ebOpen" value="${eb.ebOpen}"></div>
+            <div class="field"><label>收卷时间（必填，到点自动收卷）</label><input class="input" type="datetime-local" id="eb-close" data-eb-field="ebClose" value="${eb.ebClose}"></div>
+          </div>
+          <div class="field"><label>做题时长（分钟，0 = 不限时，但不晚于收卷时间）</label><input class="input" type="number" id="eb-duration" min="0" max="240" data-eb-field="duration" value="${eb.duration}" style="max-width:160px"></div>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px" class="eb-grid">
+        <div class="card" style="box-shadow:none;border:1px solid var(--border)">
+          <div class="card-head"><h2>题库选题</h2></div>
+          <div class="card-body" style="padding:10px">
+            <select class="input" data-eb-field="pointFilter" style="margin-bottom:8px">${pointOpts}</select>
+            <div style="max-height:260px;overflow:auto;border:1px solid var(--border);border-radius:8px">${bankHtml}</div>
+            <div class="divider"></div>
+            <label style="font-size:12px;font-weight:600">AI 出题难度</label>
+            <select class="input" data-eb-field="aiDiff" style="margin:6px 0">
+              <option value="基础" ${eb.aiDiff === '基础' ? 'selected' : ''}>基础</option>
+              <option value="中等" ${eb.aiDiff === '中等' ? 'selected' : ''}>中等</option>
+              <option value="困难" ${eb.aiDiff === '困难' ? 'selected' : ''}>困难</option>
+            </select>
+            <button class="btn btn-block btn-ai" data-act="eb-ai-gen" ${eb.generating ? 'disabled' : ''}>${eb.generating ? 'AI 出题中…' : '🤖 生成 3 道题加入试卷'}</button>
+          </div>
+        </div>
+
+        <div class="card" style="box-shadow:none;border:1px solid var(--border)">
+          <div class="card-head"><h2>已选题目 <span class="badge">${ids.length} 题 · ${total} 分</span></h2></div>
+          <div class="card-body" style="padding:10px">
+            <div style="max-height:240px;overflow:auto;border:1px solid var(--border);border-radius:8px;margin-bottom:10px">${selectedHtml}</div>
+            <input type="file" id="eb-ocr-file" accept="image/*,.pdf" multiple style="display:none">
+            <button class="btn btn-block" data-act="eb-ocr-pick" ${eb.ocrBusy ? 'disabled' : ''}>${eb.ocrBusy ? '识别中…' : '📤 上传图片 / PDF 识别题目'}</button>
+            <div style="max-height:180px;overflow:auto;border:1px dashed var(--border);border-radius:8px;margin-top:10px">${ocrHtml}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="privacy-note">
+        <span>📌</span>
+        <div>考试按发放时间对学生可见，收卷时间到点自动收卷并判分；客观题自动判分，大题由 AI 初评后教师复核。上传识别依赖视觉模型（右上角「模型」配置），识别结果需老师确认后才入卷。</div>
+      </div>
+
+      <div class="modal-foot" style="display:flex;justify-content:flex-end;gap:8px">
+        <button class="btn" data-act="close-exam-builder">取消</button>
+        <button class="btn btn-primary" data-act="eb-publish">发布考试（${ids.length} 题）</button>
+      </div>
     </div>
   </div>`;
 }
