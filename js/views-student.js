@@ -736,7 +736,7 @@ function practicePlayView() {
       <div>
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
           <button class="btn btn-sm btn-ghost" data-act="exit-practice">← 返回</button>
-          <span class="badge brand">自主练习</span>
+          <span class="badge brand">举一反三</span>
           <span class="badge">${sourceLabel}</span>
         </div>
         <h1>${esc(courseName)} · ${isHistory ? '练习回顾' : '练习作答'}</h1>
