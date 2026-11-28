@@ -633,9 +633,9 @@ window.PHYSICS_VISUALIZATIONS = [
   },
   {
     id: 'pv-conductor-field', pointId: 'p-k13', kind: 'conductor', chartKey: 'A',
-    title: '导体表面附近场强与试探电荷受力', formula: 'σ=Q/A，E=|σ|/(ε₀εᵣ)，F=qE',
-    insight: '静电平衡导体内部场强为零，表面附近场强垂直表面；此处用均匀表面近似计算外侧试探电荷受力。',
-    output: { symbol: 'F', name: '外侧试探电荷受力', unit: 'N' },
+    title: '导体表面附近场强与试探电荷受力', formula: 'σ=Q/A，E=|σ|/(ε₀εᵣ)，F=|q|E',
+    insight: '静电平衡导体内部场强为零，表面附近场强垂直表面；此处用均匀表面近似计算外侧试探电荷受力大小。',
+    output: { symbol: 'F', name: '外侧试探电荷受力大小', unit: 'N' },
     variables: [
       { key: 'Q', symbol: 'Q', name: '导体表面电荷', unit: 'μC', min: -20, max: 20, step: 0.5, value: 6 },
       { key: 'A', symbol: 'A', name: '所取表面面积', unit: 'm²', min: 0.1, max: 2, step: 0.05, value: 0.5 },
@@ -684,7 +684,7 @@ window.PHYSICS_VISUALIZATIONS = [
 function physicsVizFmt(value) {
   const n = Number(value);
   if (!Number.isFinite(n)) return '—';
-  if (Math.abs(n) < 1e-15) return '0';
+  if (n === 0) return '0';
   const abs = Math.abs(n);
   if (abs >= 10000 || abs < 0.01) {
     const parts = n.toExponential(2).split('e');
@@ -759,8 +759,8 @@ window.PHYSICS_VIZ_ENGINE = {
   conductor(v) {
     const sigma = v.Q * 1e-6 / v.A;
     const field = Math.abs(sigma) / (8.854e-12 * v.er);
-    const value = v.q * 1e-9 * field;
-    return { value, substitution: `F = ${v.q}×10⁻⁹×|${v.Q}×10⁻⁶/${v.A}|/(8.854×10⁻¹²×${v.er}) = ${physicsVizFmt(value)} N`, aux: [`面电荷密度 σ = ${physicsVizFmt(sigma)} C/m²`, `表面附近 E = ${physicsVizFmt(field)} N/C，导体内部 E=0`] };
+    const value = Math.abs(v.q) * 1e-9 * field;
+    return { value, substitution: `F = |${v.q}×10⁻⁹|×|${v.Q}×10⁻⁶/${v.A}|/(8.854×10⁻¹²×${v.er}) = ${physicsVizFmt(value)} N`, aux: [`面电荷密度 σ = ${physicsVizFmt(sigma)} C/m²`, `表面附近 E = ${physicsVizFmt(field)} N/C，导体内部 E=0`] };
   },
   dielectric(v) {
     const field = v.E0 / v.er;

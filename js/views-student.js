@@ -663,7 +663,7 @@ function practiceSelfView() {
       <span class="practice-source-icon">${item.icon}</span>
       <b>${item.title}</b>
       <small>${item.desc}</small>
-      <span class="practice-source-tag">${item.tag}</span>
+      <span class="practice-source-tag ${!ready && item.id !== 'exam' ? 'warn' : ''}">${item.tag}</span>
     </button>`).join('');
   const sourceTitle = sourceOptions.find(item => item.id === source).title;
   const startLabel = ui.practiceGenLoading && source !== 'exam'
@@ -728,7 +728,16 @@ function practiceSelfView() {
             <span class="form-hint">${ui.practiceWrongOnly ? `优先覆盖 ${wrongPointIds.length} 个错题知识点` : '按当前课程与筛选条件组卷'} · ${sourceTitle}</span>
             <button class="btn btn-primary" data-act="practice-start" ${ui.practiceGenLoading || (source !== 'exam' && !ready) ? 'disabled' : ''}>${startLabel}</button>
           </div>
-          ${!ready && source !== 'exam' ? '<div class="form-hint" style="margin-top:10px">请先在右上角「模型」中配置可用的大模型，或切换到「往年真题」直接开始。</div>' : ''}
+          ${!ready && source !== 'exam' ? `<div class="practice-llm-guide" role="note">
+            <div class="practice-llm-guide-text">
+              <b>AI 出题需要先配置大模型</b>
+              <span>API Key 仅保存在本机浏览器（localStorage），不会上传服务器；配置保存后这里立即可用。</span>
+            </div>
+            <div class="practice-llm-guide-actions">
+              <button class="btn btn-primary btn-sm" data-act="open-llm-settings">去配置模型</button>
+              <button class="btn btn-sm btn-ghost" data-act="practice-source" data-id="exam">先用往年真题</button>
+            </div>
+          </div>` : ''}
         </div>
       </div>
     </div>

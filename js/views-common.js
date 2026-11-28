@@ -886,7 +886,7 @@ function physicsVizSceneSvg(model, values, result) {
     body = `<line x1="${280 - half}" y1="205" x2="${280 + half}" y2="205" stroke="${orange}" stroke-width="10" stroke-linecap="round"/>`
       + text(280, 232, `均匀带电细棒 L=${values.L} m，λ=${values.lambda} μC/m`)
       + `<circle cx="280" cy="${py}" r="7" fill="#172033"/>` + text(330, py + 5, `P，a=${values.a} m`)
-      + arrow(280, py, 280, py + (values.lambda >= 0 ? -len : len), values.lambda >= 0 ? red : blue)
+      + arrow(280, py, 280, py + (values.lambda >= 0 ? (py < 205 ? -len : len) : (py < 205 ? len : -len)), values.lambda >= 0 ? red : blue)
       + arrow(280, 195, 280, py + 8, gray, 1.3) + text(280, 35, '各电荷元在中垂线上的场强矢量积分', 'pv-svg-emphasis');
   } else if (model.kind === 'flux') {
     const c = Math.cos(values.theta * Math.PI / 180), s = Math.sin(values.theta * Math.PI / 180);
@@ -934,7 +934,7 @@ function physicsVizSceneSvg(model, values, result) {
       + text(175, 135, '导体内部 E = 0', 'pv-svg-emphasis')
       + [65, 100, 135, 170, 205].map(y => text(300, y, sign, 'pv-svg-charge')).join('')
       + charge(445, 130, 26, values.q >= 0 ? '+' : '−', `q=${values.q} nC`, values.q)
-      + (level ? arrow(445, 85, 445 + Math.sign(result.value || values.Q) * len, 85, red) : '')
+      + (level ? arrow(445, 85, 445 + Math.sign(values.q * values.Q) * len, 85, red) : '')
       + text(280, 250, `σ=Q/A=${physicsVizFmt(values.Q * 1e-6 / values.A)} C/m² · 表面场强垂直表面`, 'pv-svg-emphasis');
   } else if (model.kind === 'dielectric') {
     body = `<rect x="105" y="45" width="350" height="170" fill="#8b5cf6" fill-opacity=".08" stroke="#8b5cf6" stroke-width="2"/>`

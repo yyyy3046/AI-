@@ -2092,14 +2092,27 @@ button.practice-item:hover { border-color: #B9C8FF; }
   color: var(--text-3); font-size: 10.5px;
 }
 .practice-source-option.active .practice-source-tag { background: #fff; color: var(--brand); }
+.practice-source-tag.warn { background: var(--warning-soft); color: var(--warning); font-weight: 700; }
 .practice-section-title { margin-bottom: 14px; font-size: 14px; font-weight: 700; }
 .practice-start-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .practice-start-row .btn { flex-shrink: 0; }
+.practice-llm-guide {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+  margin-top: 12px; padding: 13px 15px; border: 1px solid #F3D9AE; border-radius: 12px;
+  background: var(--warning-soft);
+}
+.practice-llm-guide-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.practice-llm-guide-text b { font-size: 13px; color: #92610C; }
+.practice-llm-guide-text span { font-size: 11.5px; line-height: 1.6; color: var(--text-2); }
+.practice-llm-guide-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 @media (max-width: 640px) {
   .practice-source-grid { grid-template-columns: 1fr; }
   .practice-source-option small { min-height: 0; }
   .practice-start-row { align-items: stretch; flex-direction: column; }
   .practice-start-row .btn { width: 100%; justify-content: center; }
+  .practice-llm-guide { flex-direction: column; align-items: stretch; }
+  .practice-llm-guide-actions { flex-direction: column; align-items: stretch; }
+  .practice-llm-guide-actions .btn { width: 100%; justify-content: center; }
 }
 .wrong-course-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
 .wrong-course {
