@@ -78,6 +78,8 @@ const ui = {
   aiTreeCollapsed: {},
   /* 学生端章节块是否展开导图：默认收起，点一下才出现 */
   aiChapterOpen: {},
+  /* 学生端全书知识框架是否展开：默认收起 */
+  mmPanelOpen: false,
   /* 学生管理确认弹窗：{ kind: 'remove' | 'reset', studentId, classId } */
   studentAction: null,
   llmPending: false,
@@ -305,7 +307,20 @@ function aiMindmapCard(id) {
 
 function availableAiMindMaps() {
   const cards = db.aiMindMaps || [];
-  return db.session.role === 'student' ? cards.filter(card => card.reviewStatus === 'reviewed') : cards;
+  const visible = db.session.role === 'student' ? cards.filter(card => card.reviewStatus === 'reviewed') : cards;
+  /* 同一章节只展示一张导图卡片：优先已复核，其次创建时间最新，避免历史重复卡片堆叠 */
+  const byChapter = new Map();
+  visible.forEach(card => {
+    if (!card) return;
+    const key = card.chapterId || card.id;
+    const prev = byChapter.get(key);
+    if (!prev) { byChapter.set(key, card); return; }
+    const score = c => (c.reviewStatus === 'reviewed' ? 1 : 0);
+    if (score(card) > score(prev) || (score(card) === score(prev) && (card.createdAt || 0) > (prev.createdAt || 0))) {
+      byChapter.set(key, card);
+    }
+  });
+  return Array.from(byChapter.values());
 }
 
 function aiMindmapPoint(card, pointId) {

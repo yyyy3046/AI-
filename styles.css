@@ -646,7 +646,10 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 }
 .aimm-editor { border-top: 1px solid var(--border); background: var(--surface); }
 .aimm-legacy { border-top: 10px solid var(--bg); }
-.aimm-legacy-head { padding: 18px 20px 14px; border-bottom: 1px solid var(--border); }
+.aimm-legacy-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  padding: 16px 20px 12px; border-bottom: 1px solid var(--border);
+}
 .aimm-legacy-head h3 { font-size: 15px; }
 
 /* 卡片式章节导图详情：小节卡片 + 知识点卡片网格，替代完整思维导图树 */

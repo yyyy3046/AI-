@@ -100,8 +100,45 @@ function parseHash() {
   return raw.split('/').filter(Boolean);
 }
 
+/* 路由切换时关闭所有覆盖层，避免弹窗、抽屉和遮罩残留到新页面并叠加 */
+function closeRouteOverlays() {
+  ui.previewImage = null;
+  ui.editQuestionId = null;
+  ui.editingNode = null;
+  ui.editingAiNode = null;
+  ui.aiDrawerPoint = null;
+  ui.aiMapEditId = null;
+  ui.drawerPointId = null;
+  ui.mmEdit = false;
+  ui.courseModalOpen = false;
+  ui.accountModalOpen = false;
+  ui.llmSettingsOpen = false;
+  ui.scanOpen = false;
+  ui.studentAction = null;
+  ui.resetConfirmOpen = false;
+  ui.publishDraft = null;
+  ui.deckReleaseDraft = null;
+  ui.examBuilder = null;
+  ui.pptPreviewPage = null;
+  ui.vizActiveId = null;
+  ui.tutorQuestionId = null;
+  if (ui.slideDeck) {
+    if (typeof releaseSlideDeckAssets === 'function') {
+      ++slideDeckLoadToken;
+      releaseSlideDeckAssets();
+    }
+    ui.slideDeck = null;
+  }
+}
+
+let routeOverlayKey = null;
+
 function render() {
   const parts = parseHash();
+  /* 仅当角色/页面变化时清理覆盖层；同页内的刷新与参数切换保留弹窗 */
+  const routeOverlayNext = `${parts[0] || 'login'}/${parts[1] || ''}`;
+  if (routeOverlayKey !== null && routeOverlayNext !== routeOverlayKey) closeRouteOverlays();
+  routeOverlayKey = routeOverlayNext;
   if (deckReleaseTimer) {
     clearTimeout(deckReleaseTimer);
     deckReleaseTimer = null;
@@ -452,6 +489,11 @@ document.addEventListener('click', async event => {
     case 'export-ai-map-pdf':
       exportAiMindmapPdf(id);
       break;
+    case 'toggle-mm-panel': {
+      ui.mmPanelOpen = ui.mmPanelOpen !== true;
+      render();
+      break;
+    }
     case 'toggle-ai-chapter': {
       ui.aiChapterOpen = ui.aiChapterOpen || {};
       ui.aiChapterOpen[id] = ui.aiChapterOpen[id] !== true;

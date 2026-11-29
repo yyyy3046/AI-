@@ -653,7 +653,10 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 }
 .aimm-editor { border-top: 1px solid var(--border); background: var(--surface); }
 .aimm-legacy { border-top: 10px solid var(--bg); }
-.aimm-legacy-head { padding: 18px 20px 14px; border-bottom: 1px solid var(--border); }
+.aimm-legacy-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  padding: 16px 20px 12px; border-bottom: 1px solid var(--border);
+}
 .aimm-legacy-head h3 { font-size: 15px; }
 
 /* 卡片式章节导图详情：小节卡片 + 知识点卡片网格，替代完整思维导图树 */
@@ -8587,6 +8590,8 @@ const ui = {
   aiTreeCollapsed: {},
   /* 学生端章节块是否展开导图：默认收起，点一下才出现 */
   aiChapterOpen: {},
+  /* 学生端全书知识框架是否展开：默认收起 */
+  mmPanelOpen: false,
   /* 学生管理确认弹窗：{ kind: 'remove' | 'reset', studentId, classId } */
   studentAction: null,
   llmPending: false,
@@ -18312,7 +18317,7 @@ function learnView() {
       </div>
     </div>
     ${tab === 'map'
-      ? `<div class="card-body" style="padding:0">${aiMindmapPanel()}<div class="aimm-legacy"><div class="aimm-legacy-head"><div><h3>${esc((db.course && db.course.name) || '本课程')} · 全书知识框架</h3><div class="sub">教材完整 ${db.mindMap.length} 章 · 与上方课件导图分开维护</div></div><span class="badge">全书</span></div>${mindmapView()}</div></div>`
+      ? `<div class="card-body" style="padding:0">${aiMindmapPanel()}<div class="aimm-legacy"><div class="aimm-legacy-head"><div><h3>${esc((db.course && db.course.name) || '本课程')} · 全书知识框架</h3><div class="sub">教材完整 ${db.mindMap.length} 章 · 与上方课件导图分开维护</div></div><div class="aimm-chapter-actions"><span class="badge">全书</span><button type="button" class="btn btn-sm aimm-chapter-toggle" data-act="toggle-mm-panel" aria-expanded="${ui.mmPanelOpen === true}">${ui.mmPanelOpen === true ? '收起' : '展开导图'}</button></div></div>${ui.mmPanelOpen === true ? mindmapView() : `<div class="aimm-chapter-preview"><span class="aimm-preview-label">章节</span>${db.mindMap.slice(0, 3).map(ch => `<span class="aimm-preview-chip">${esc(ch.title)}</span>`).join('')}${db.mindMap.length > 3 ? `<span class="aimm-preview-more">+${db.mindMap.length - 3}</span>` : ''}</div>`}</div></div>`
       : tab === 'visual'
         ? physicsVisualizationsView()
         : tab === 'check'
@@ -20958,6 +20963,11 @@ document.addEventListener('click', async event => {
     case 'export-ai-map-pdf':
       exportAiMindmapPdf(id);
       break;
+    case 'toggle-mm-panel': {
+      ui.mmPanelOpen = ui.mmPanelOpen !== true;
+      render();
+      break;
+    }
     case 'toggle-ai-chapter': {
       ui.aiChapterOpen = ui.aiChapterOpen || {};
       ui.aiChapterOpen[id] = ui.aiChapterOpen[id] !== true;
