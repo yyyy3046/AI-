@@ -5,7 +5,8 @@
 function studioView() {
   const totalPoints = db.points.length;
   const publishedCount = db.assignments.reduce((sum, a) => sum + a.questionIds.length, 0);
-  const gen = ui.gen;
+  const gen = ui.gen && ui.gen.courseId === db.courseId ? ui.gen : null;
+  const genChapterId = db.mindMap.some(ch => ch.id === ui.genChapterId) ? ui.genChapterId : (db.mindMap[0]?.id || '');
   const pageNums = db.points.map(p => Number(p.page)).filter(n => Number.isFinite(n) && n > 0);
   const pageRange = pageNums.length ? `P${Math.min(...pageNums)} – P${Math.max(...pageNums)}` : '未标注';
   const unpublishedCount = db.questions.filter(q => !assignmentOfQuestion(q.id)).length;
@@ -71,6 +72,13 @@ function studioView() {
         </div>
         <div class="divider"></div>
         <div class="gen-steps">${stepsHtml}</div>
+        <div class="field aimm-generation-chapter">
+          <label for="ppt-chapter-select">生成所属章节</label>
+          <select class="input" id="ppt-chapter-select">
+            ${db.mindMap.map(chapter => `<option value="${esc(chapter.id)}" ${chapter.id === genChapterId ? 'selected' : ''}>${esc(chapter.title)}</option>`).join('')}
+          </select>
+          <div class="form-hint">一份 PPT 对应一个章节，生成独立导图卡片</div>
+        </div>
         <input type="file" id="ppt-input" accept=".ppt,.pptx" style="display:none">
         <div class="q-actions" style="margin-top:10px">
           <button class="btn btn-sm" data-act="teacher-ppt-preview">预览课件</button>
@@ -94,7 +102,7 @@ function studioView() {
           <div class="row"><span class="k">待发布题目</span><b class="${unpublishedCount ? 'warn' : ''}">${unpublishedCount} 道</b></div>
         </div>
         <div class="studio-result-links">
-          <button class="btn btn-sm btn-ghost" data-act="studio-scroll" data-target="studio-mindmap">🧭 查看导图</button>
+          <button class="btn btn-sm btn-ghost" data-act="studio-scroll" data-target="studio-ai-mindmaps">🧭 查看导图</button>
           <button class="btn btn-sm btn-ghost" data-act="studio-scroll" data-target="studio-questions">📝 题目库</button>
         </div>
         <div class="privacy-note">
@@ -158,10 +166,14 @@ function studioView() {
 
   ${db.courseId === 'physics' ? physicsVisualizationManageHtml() : ''}
 
-  <div class="card" id="studio-mindmap">
+  <div class="card" id="studio-ai-mindmaps">
+    <div class="card-body" style="padding:0">${aiMindmapPanel()}</div>
+  </div>
+
+  <div class="card" id="studio-mindmap" style="margin-top:16px">
     <div class="card-head">
       <div>
-        <h2>课件思维导图</h2>
+        <h2>原有思维导图</h2>
         <div class="sub">点击章节 → 小节 → 知识点，查看公式、参数与课件原文</div>
       </div>
       <div class="tag-row">
@@ -922,7 +934,7 @@ function analyticsView() {
     <div class="metric">
       <div class="label">平均得分率</div>
       <div class="value">${data.avgRate}<small>%</small></div>
-      <div class="delta">按已提交作业统计</div>
+      <div class="delta">仅统计学生实际提交</div>
     </div>
     <div class="metric">
       <div class="label">客观题正确率</div>
@@ -1509,6 +1521,7 @@ function classesView() {
 function analyticsData() {
   const objectiveIds = db.questions.filter(q => q.type === 'single').map(q => q.id);
   const relevantObjectives = objectiveIds.filter(id => db.assignments.some(a => a.questionIds.includes(id)));
+  /* 加载时已统一剔除种子提交，此处与其他页面共用同一批真实记录。 */
   const subs = db.submissions.filter(s => s.courseId === db.courseId && s.classId === teacherClassId());
   const students = new Set(subs.map(s => s.studentId));
 

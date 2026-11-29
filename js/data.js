@@ -24,26 +24,6 @@ function currentTeacher() {
   return TEACHERS.find(t => t.id === db.session.teacherId) || TEACHERS[0];
 }
 
-const PEER_ROWS = [
-  ['p01', '王一', [10, 10, 10, 16]],
-  ['p02', '陈晨', [10, 0, 10, 14]],
-  ['p03', '刘洋', [10, 10, 0, 18]],
-  ['p04', '赵敏', [0, 10, 10, 12]],
-  ['p05', '孙悦', [10, 10, 10, 20]],
-  ['p06', '周杰', [10, 0, 10, 16]],
-  ['p07', '吴倩', [10, 10, 0, 14]],
-  ['p08', '郑浩', [0, 0, 10, 12]],
-  ['p09', '冯雪', [10, 10, 10, 18]],
-  ['p10', '蒋涛', [10, 0, 10, 16]],
-  ['p11', '韩雨', [10, 10, 10, 20]],
-  ['p12', '曹阳', [0, 10, 0, 14]],
-  ['p13', '沈佳', [10, 10, 10, 16]],
-  ['p14', '谢婷', [10, 0, 10, 18]],
-  ['p15', '卢俊', [10, 10, 10, 12]],
-  ['p16', '邓超', [0, 10, 10, 16]],
-  ['p17', '苏晴', [10, 10, 0, 18]]
-];
-
 function clone(value) {
   return JSON.parse(JSON.stringify(value));
 }
@@ -62,6 +42,8 @@ function useCourse(target, courseId) {
   target.course = course.course;
   target.courseware = course.courseware;
   target.mindMap = course.mindMap;
+  if (!Array.isArray(course.aiMindMaps)) course.aiMindMaps = [];
+  target.aiMindMaps = course.aiMindMaps;
   target.points = course.points;
   target.questions = course.questions;
   target.assignments = course.assignments;
@@ -288,6 +270,7 @@ function buildSeed() {  const seed = {
       classIds: COURSE_CLASSES[id].slice(),
       courseware: clone(subject.courseware),
       mindMap: clone(subject.mindMap),
+      aiMindMaps: [],
       points: clone(subject.points),
       questions: clone(subject.questions),
       examQuestions: clone(subject.examQuestions || []),
@@ -318,80 +301,10 @@ function buildSeed() {  const seed = {
   SUBJECT_ORDER.forEach(id => {
     const source = SUBJECTS[id];
     const subject = seed.courses[id];
-    const questions = subject.questions;
-    const [q1, q2, q3, q4] = questions;
-
-    PEER_ROWS.forEach(([pid, name, scores], i) => {
-      const time = `11-28 ${19 + Math.floor(i / 6)}:${String(10 + (i % 6) * 7).padStart(2, '0')}`;
-
-      seed.submissions.push({
-        id: `${id}-sub-a1-${pid}`, courseId: id, classId: DEFAULT_CLASS, assignmentId: subject.assignments[0].id,
-        studentId: pid, studentName: name,
-        answers: { [q1.id]: scores[0] === q1.score ? q1.answer : (q1.answer + 1) % q1.options.length,
-                   [q2.id]: scores[1] === q2.score ? q2.answer : (q2.answer + 1) % q2.options.length },
-        scores: { [q1.id]: scores[0], [q2.id]: scores[1] },
-        total: scores[0] + scores[1], max: 20,
-        status: 'auto', submittedAt: time
-      });
-
-      const level = scores[3] >= 16 ? 'high' : scores[3] >= 10 ? 'mid' : 'low';
-      const shortText = (source.shortAnswers && source.shortAnswers[level]) || '（答案略）';
-      seed.submissions.push({
-        id: `${id}-sub-a2-${pid}`, courseId: id, classId: DEFAULT_CLASS, assignmentId: subject.assignments[1].id,
-        studentId: pid, studentName: name,
-        answers: { [q3.id]: scores[2] === q3.score ? q3.answer : (q3.answer + 1) % q3.options.length,
-                   [q4.id]: shortText },
-        scores: { [q3.id]: scores[2], [q4.id]: scores[3] },
-        total: scores[2] + scores[3], max: 30,
-        aiReviews: {
-          [q4.id]: {
-            score: scores[3],
-            comment: level === 'high'
-              ? '答案要点完整，术语使用准确，若能再补充一个具体情境会更有说服力。'
-              : level === 'mid'
-                ? '主要要点已经覆盖，但缺少对适用条件或理论意义的说明，建议对照课件补充。'
-                : '只给出结论，缺少公式与推导过程，建议回到课件对应页码重新梳理。'
-          }
-        },
-        status: 'ai_reviewed', submittedAt: time
-      });
-    });
 
     (source.seedMessages || []).forEach(msg => {
       seed.messages.push({ ...clone(msg), courseId: id, classId: DEFAULT_CLASS });
     });
-
-    /* 李同学本人有一份已批改的课后作业，含错题，便于展示错题本与重做 */
-    const homework = subject.assignments[1];
-    const wrongQ = questions[2];
-    const shortQ = questions[3];
-    if (homework && wrongQ && shortQ) {
-      const shortScore = Math.round(shortQ.score * 0.6);
-      const shortText = (source.shortAnswers && source.shortAnswers.mid) || '公式基本写对，但缺少适用条件说明。';
-      seed.submissions.push({
-        id: `${id}-sub-own-a2`,
-        courseId: id,
-        classId: DEFAULT_CLASS,
-        assignmentId: homework.id,
-        studentId: 's1',
-        studentName: '李同学',
-        answers: {
-          [wrongQ.id]: (wrongQ.answer + 1) % wrongQ.options.length,
-          [shortQ.id]: shortText
-        },
-        scores: { [wrongQ.id]: 0, [shortQ.id]: shortScore },
-        total: shortScore,
-        max: wrongQ.score + shortQ.score,
-        aiReviews: {
-          [shortQ.id]: {
-            score: shortScore,
-            comment: '要点基本覆盖，但表述停留在结论层面，缺少适用条件与推导过程，建议对照课件原文重新组织。'
-          }
-        },
-        status: 'ai_reviewed',
-        submittedAt: '11-28 20:10'
-      });
-    }
 
     const aiSeeds = [
       { name: '王一', point: subject.points[0], q: `「${subject.points[0].title}」到底怎么理解？书上这一段没看懂。` },

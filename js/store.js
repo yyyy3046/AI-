@@ -33,6 +33,13 @@ const ui = {
   tutorQuestionId: null,
   prefillMessage: '',
   gen: null,
+  genChapterId: db.mindMap[0]?.id || null,
+  aiMapFilter: 'all',
+  activeAiMapId: null,
+  aiMapCollapsed: {},
+  aiMapEditId: null,
+  editingAiNode: null,
+  aiDrawerPoint: null,
   activeExamId: null,
   examGen: null,
   tbTab: 'examples',
@@ -94,6 +101,14 @@ function loadDb() {
         if (!parsed.quizStart || typeof parsed.quizStart !== 'object') parsed.quizStart = {};
         if (!parsed.quizDrafts || typeof parsed.quizDrafts !== 'object') parsed.quizDrafts = {};
         if (!parsed.selfCheck || typeof parsed.selfCheck !== 'object') parsed.selfCheck = {};
+        /* 旧版本预置的模拟提交不参与任何真实学习流程，仅保留学生本人实际产生的记录。 */
+        const storedSubmissions = Array.isArray(parsed.submissions) ? parsed.submissions : [];
+        parsed.submissions = storedSubmissions.filter(s =>
+          s && s.isDemo !== true && !/^(?:math|physics)-sub-/.test(String(s.id || ''))
+        );
+        if (parsed.submissions.length !== storedSubmissions.length) {
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed)); } catch (e) { /* ignore */ }
+        }
         /* 学生端不再出现「课后习题」字样，旧数据统一改为中性名称 */
         Object.entries(parsed.courses).forEach(([courseId, data]) => {
           (data.distributed || []).forEach(d => {
@@ -104,6 +119,7 @@ function loadDb() {
           /* 兼容旧数据：缺少真题库或限时字段时补默认值 */
           if (!Array.isArray(data.examQuestions)) data.examQuestions = [];
           if (!Array.isArray(data.deckReleases)) data.deckReleases = [];
+          if (!Array.isArray(data.aiMindMaps)) data.aiMindMaps = [];
           if (!Array.isArray(data.visualizations) || (courseId === 'physics' && !data.visualizations.length)) data.visualizations = clone(courseId === 'physics' ? (window.PHYSICS_VISUALIZATIONS || []) : []);
           if (!Array.isArray(data.visualizationReleases)) data.visualizationReleases = [];
           data.deckReleases.forEach(r => {
@@ -126,14 +142,17 @@ function loadDb() {
         if (parsed.seedVersion !== SEED_VERSION) {
           const uploadedReleases = {};
           const visualReleases = {};
+          const aiMindMaps = {};
           Object.entries(parsed.courses).forEach(([courseId, data]) => {
             uploadedReleases[courseId] = (data.deckReleases || []).filter(r => r.kind === 'pptx' && r.deckKey);
             visualReleases[courseId] = data.visualizationReleases || [];
+            aiMindMaps[courseId] = data.aiMindMaps || [];
           });
           const fresh = buildSeed();
           Object.entries(fresh.courses).forEach(([courseId, data]) => {
             data.deckReleases = [...(uploadedReleases[courseId] || []), ...(data.deckReleases || [])];
             data.visualizationReleases = (visualReleases[courseId] || []).filter(r => (data.visualizations || []).some(v => v.id === r.modelId));
+            data.aiMindMaps = aiMindMaps[courseId] || [];
           });
           parsed.courses = fresh.courses;
           parsed.seedVersion = SEED_VERSION;
@@ -190,6 +209,7 @@ function resetDb() {
   ui.previewImage = null;
   ui.aiChats = {};
   ui.gen = null;
+  resetAiMindmapUi();
   ui.activeExamId = null;
   ui.examGen = null;
   ui.tbTab = 'examples';
@@ -262,6 +282,35 @@ function sectionOf(sectionId) {
     if (section) return section;
   }
   return null;
+}
+
+/* ---------------- AI 章节思维导图 ---------------- */
+
+function aiMindmapCard(id) {
+  return (db.aiMindMaps || []).find(card => card.id === id) || null;
+}
+
+function availableAiMindMaps() {
+  const cards = db.aiMindMaps || [];
+  return db.session.role === 'student' ? cards.filter(card => card.reviewStatus === 'reviewed') : cards;
+}
+
+function aiMindmapPoint(card, pointId) {
+  for (const section of (card?.sections || [])) {
+    const point = (section.points || []).find(p => p.id === pointId);
+    if (point) return { point, section };
+  }
+  return null;
+}
+
+function resetAiMindmapUi() {
+  ui.genChapterId = db.mindMap[0]?.id || null;
+  ui.aiMapFilter = 'all';
+  ui.activeAiMapId = null;
+  ui.aiMapCollapsed = {};
+  ui.aiMapEditId = null;
+  ui.editingAiNode = null;
+  ui.aiDrawerPoint = null;
 }
 
 function mySubmission(assignmentId) {

@@ -37,7 +37,7 @@ function learnView() {
         <span class="course-card-teacher">${esc(c.teacher)}</span>
       </div>
       <b>${esc(c.name)}</b>
-      <span class="course-card-meta">${esc(c.className)}</span>
+      <span class="course-card-meta">${esc(c.className)} · 全部任务类型</span>
       <div class="course-card-stats">
         <span><b>${pending}</b> 待完成</span>
         <span><b>${done}</b> 已完成</span>
@@ -94,7 +94,7 @@ function learnView() {
       </div>
     </div>
     ${tab === 'map'
-      ? `<div class="card-body" style="padding:0">${mindmapView()}</div>`
+      ? `<div class="card-body" style="padding:0">${aiMindmapPanel()}<div class="aimm-legacy"><div class="aimm-legacy-head"><h3>原有思维导图</h3><div class="sub">保留完整课程知识框架与掌握状态</div></div>${mindmapView()}</div></div>`
       : tab === 'visual'
         ? physicsVisualizationsView()
         : tab === 'check'
@@ -437,6 +437,14 @@ function coursewareView() {
   </div>`;
 }
 
+function aiReplyStatusHtml(msg) {
+  if (!msg || msg.pending) return '';
+  if (msg.usedLLM) {
+    return `<div class="chat-response-meta"><span class="badge ai">真实模型推理</span><span>${esc(msg.model || llmConfig.model || '已配置模型')}</span></div>`;
+  }
+  return `<div class="chat-response-meta is-fallback"><span class="badge warning">本地兜底 · 非模型推理</span><span>${esc(msg.fallbackReason || '未配置模型或模型调用未成功')}</span></div>`;
+}
+
 function aiChatView() {
   const mode = ui.aiHomeMode === 'question' ? 'question' : 'textbook';
   const tabs = `
@@ -476,6 +484,7 @@ function aiChatView() {
       <span class="chat-avatar">AI</span>
       <div class="chat-bubble">
         ${pending ? thinkingHtml() : esc(msg.text)}
+        ${aiReplyStatusHtml(msg)}
         ${!pending && page ? `<button class="cite-chip" data-act="open-courseware" data-page="${page}">查看教材第 ${page} 页 →</button>` : ''}
         ${!pending && msg.grounded === false ? '<span class="badge warning">教材未覆盖</span>' : ''}
         ${!pending && msg.source ? `
@@ -494,7 +503,7 @@ function aiChatView() {
       <h1>AI 问答</h1>
       <p>回答严格依据《${esc(db.course.name)}》当前课程的课件与教材标注内容，每条回答附原文与页码，教材未覆盖会明确说明</p>
     </div>
-    <span class="badge ai">课件依据</span>
+    <span class="badge ${llmReady() ? 'ai' : 'warning'}">${llmReady() ? '真实模型已配置 · 课件依据' : '未配置模型 · 本地兜底'}</span>
   </div>
   ${tabs}
 
@@ -574,6 +583,7 @@ function renderAiHomeQuestion(tabs) {
       <span class="chat-avatar">AI</span>
       <div class="chat-bubble">
         ${text}
+        ${aiReplyStatusHtml(c)}
         ${!pending && point ? `<button class="cite-chip" data-act="open-courseware" data-page="${point.page}">查看教材第 ${point.page} 页 →</button>` : ''}
       </div>
     </div>`;
@@ -1036,7 +1046,7 @@ function practiceView() {
     <span class="badge warning">待完成 ${pending.length}</span>
     <span class="badge success">已完成 ${done.length}</span>
     ${expiredItems.length ? `<span class="badge danger">${mode === 'exam' ? '已结束' : '已截止'} ${expiredItems.length}</span>` : ''}
-    <span class="practice-summary-hint">${mode === 'homework' ? `共 ${items.length} 项` : `共 ${items.length} 场`} · 覆盖 ${courses.length} 门课程</span>
+    <span class="practice-summary-hint">${mode === 'homework' ? `共 ${items.length} 项` : `共 ${items.length} 场`} · 当前类型 / ${courses.length} 门已加入课程</span>
   </div>
 
   <div class="practice-board">

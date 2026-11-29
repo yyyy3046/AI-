@@ -370,12 +370,14 @@ function shellView(pageKey, content) {
     ${previewImageModal()}
     ${courseModal()}
     ${drawerPoint()}
+    ${aiMindmapPointModal()}
     ${physicsVisualizationModal()}
     ${questionModal()}
     ${publishModal()}
     ${examBuilderModal()}
     ${llmSettingsModal()}
     ${mindmapModal()}
+    ${aiMindmapModal()}
     ${tutorDrawer()}
     ${slideDeckModal()}
     ${deckReleaseModal()}
@@ -475,7 +477,7 @@ function pageActions(pageKey) {
     return `<div class="page-actions">
       <button class="btn" data-act="open-create-course">＋ 新建课程</button>
       <button class="btn" data-act="open-upload">上传课件</button>
-      <button class="btn btn-primary" data-act="demo-generate">重新生成导图与题目</button>
+      <button class="btn btn-primary" data-act="demo-generate">生成章节导图</button>
     </div>`;
   }
   if (pageKey === 'teacher/classes') {
@@ -487,6 +489,270 @@ function pageActions(pageKey) {
     return '';
   }
   return '';
+}
+
+/* ---------------- AI 章节思维导图卡片 ---------------- */
+
+function aiMindmapPointCount(card) {
+  return (card.sections || []).reduce((sum, section) => sum + (section.points || []).length, 0);
+}
+
+function aiMindmapPanel() {
+  const isTeacher = db.session.role === 'teacher';
+  const cards = availableAiMindMaps();
+  const chapters = [];
+  cards.forEach(card => {
+    if (!chapters.some(chapter => chapter.id === card.chapterId)) {
+      chapters.push({ id: card.chapterId, title: card.title });
+    }
+  });
+  let filter = ui.aiMapFilter || 'all';
+  if (filter !== 'all' && !chapters.some(chapter => chapter.id === filter)) filter = 'all';
+  ui.aiMapFilter = filter;
+  const visibleCards = filter === 'all' ? cards : cards.filter(card => card.chapterId === filter);
+  const activeCard = visibleCards.find(card => card.id === ui.activeAiMapId) || null;
+  if (!activeCard && ui.activeAiMapId) {
+    ui.activeAiMapId = null;
+    ui.aiMapEditId = null;
+    ui.editingAiNode = null;
+    ui.aiDrawerPoint = null;
+  }
+
+  const cardsHtml = visibleCards.map(card => {
+    const reviewed = card.reviewStatus === 'reviewed';
+    return `<button type="button" class="aimm-card ${activeCard?.id === card.id ? 'active' : ''}" data-act="select-ai-map" data-id="${esc(card.id)}">
+      <span class="aimm-card-top">
+        <span class="aimm-card-icon">AI</span>
+        <span class="badge ${reviewed ? 'success' : 'warning'}">${reviewed ? '教师已复核' : '待教师复核'}</span>
+      </span>
+      <span class="aimm-card-title">${esc(card.title)}</span>
+      <span class="aimm-card-file" title="${esc(card.fileName)}">${esc(card.fileName)}</span>
+      <span class="aimm-card-stats">${(card.sections || []).length} 个小节 · ${aiMindmapPointCount(card)} 个知识点</span>
+      <span class="aimm-card-foot">生成于 ${esc(formatReleaseTime(card.createdAt))}<span>查看导图 →</span></span>
+    </button>`;
+  }).join('');
+
+  return `<section class="aimm-panel">
+    <div class="aimm-panel-head">
+      <div>
+        <h2>PPT 章节思维导图</h2>
+        <div class="sub">AI 按所选章节生成独立卡片 · ${isTeacher ? '编辑后完成复核，学生即可查看' : '仅展示教师已复核内容'}</div>
+      </div>
+      <span class="badge ai">${cards.length} 张卡片</span>
+    </div>
+    <div class="aimm-filterbar">
+      <label for="ai-map-filter">章节筛选</label>
+      <select class="input" id="ai-map-filter">
+        <option value="all" ${filter === 'all' ? 'selected' : ''}>全部章节</option>
+        ${chapters.map(chapter => `<option value="${esc(chapter.id)}" ${filter === chapter.id ? 'selected' : ''}>${esc(chapter.title)}</option>`).join('')}
+      </select>
+      <span>${visibleCards.length} 张导图卡片</span>
+    </div>
+    ${cardsHtml ? `<div class="aimm-card-grid">${cardsHtml}</div>` : `<div class="empty aimm-empty">${isTeacher ? '还没有章节导图卡片，请在上方选择章节并上传 PPT 生成。' : '暂时没有已复核的章节导图，请等待教师完成复核。'}</div>`}
+    ${activeCard ? aiMindmapDetail(activeCard) : (visibleCards.length ? '<div class="aimm-detail-empty">选择上方卡片，查看该章节的完整思维导图</div>' : '')}
+  </section>`;
+}
+
+function aiMindmapDetail(card) {
+  const isTeacher = db.session.role === 'teacher';
+  const reviewed = card.reviewStatus === 'reviewed';
+  const editing = isTeacher && ui.aiMapEditId === card.id;
+  return `<div class="aimm-detail">
+    <div class="aimm-detail-head">
+      <div>
+        <div class="aimm-detail-title"><h3>${esc(card.title)}</h3><span class="badge ${reviewed ? 'success' : 'warning'}">${reviewed ? '已复核' : '待复核'}</span></div>
+        <div class="sub">来源：${esc(card.fileName)} · ${aiMindmapPointCount(card)} 个知识点</div>
+      </div>
+      ${isTeacher ? `<div class="aimm-detail-actions">
+        <button class="btn btn-sm ${editing ? 'btn-primary' : ''}" data-act="toggle-ai-map-edit" data-id="${esc(card.id)}">${editing ? '完成编辑' : '编辑导图'}</button>
+        ${reviewed ? '' : `<button class="btn btn-sm btn-primary" data-act="review-ai-map" data-id="${esc(card.id)}">完成复核</button>`}
+      </div>` : ''}
+    </div>
+    ${reviewed ? `<div class="aimm-review-note success">已由 ${esc(card.reviewedBy || '教师')} 复核${card.reviewedAt ? ` · ${esc(formatReleaseTime(card.reviewedAt))}` : ''}</div>` : '<div class="aimm-review-note">AI 内容待教师复核，复核通过后才会在学生端展示；修改后需重新复核。</div>'}
+    <div class="aimm-map-hint">点击小节展开或收起知识点，点击知识点查看公式与课件溯源</div>
+    <div class="aimm-map-scroll">${aiMindmapCanvas(card)}</div>
+    ${editing ? aiMindmapEditor(card) : ''}
+  </div>`;
+}
+
+function aiMindmapCanvas(card) {
+  const rowH = 94;
+  const padTop = 30;
+  const colX = [0, 220, 472];
+  const colW = [180, 190, 260];
+  const collapsed = ui.aiMapCollapsed || {};
+  const nodes = [];
+  const links = [];
+  let cursor = 0;
+  const rowCenter = () => padTop + cursor * rowH + rowH / 2;
+  const avgY = list => list.length ? Math.round(list.reduce((sum, node) => sum + node.y, 0) / list.length) : rowCenter();
+
+  const sections = (card.sections || []).map(section => {
+    const node = {
+      id: section.id,
+      type: 'section',
+      title: section.title,
+      meta: `${(section.points || []).length} 个知识点`,
+      x: colX[1],
+      w: colW[1],
+      children: []
+    };
+    if (collapsed[section.id] === false && section.points?.length) {
+      node.children = section.points.map(point => ({
+        id: point.id,
+        type: 'point',
+        title: point.title,
+        page: point.page,
+        formula: point.formulas?.[0] || '',
+        x: colX[2],
+        w: colW[2],
+        y: rowCenter()
+      }));
+      node.children.forEach(() => cursor++);
+      node.y = avgY(node.children);
+    } else {
+      node.y = rowCenter();
+      cursor++;
+    }
+    nodes.push(node, ...node.children);
+    links.push(...node.children.map(child => ({ from: node, to: child })));
+    return node;
+  });
+
+  const root = {
+    id: `root-${card.id}`,
+    type: 'root',
+    title: card.title,
+    x: colX[0],
+    w: colW[0],
+    y: avgY(sections)
+  };
+  links.push(...sections.map(section => ({ from: root, to: section })));
+  const height = Math.max(padTop * 2 + cursor * rowH, 220);
+  const width = colX[2] + colW[2];
+  const paths = links.map(({ from, to }) => {
+    const x1 = from.x + from.w;
+    const y1 = from.y;
+    const x2 = to.x;
+    const y2 = to.y;
+    const curve = Math.max(26, (x2 - x1) / 2);
+    return `<path d="M ${x1} ${y1} C ${x1 + curve} ${y1}, ${x2 - curve} ${y2}, ${x2} ${y2}" /><circle cx="${x2}" cy="${y2}" r="3" />`;
+  }).join('');
+
+  const nodeHtml = [root, ...nodes].map(node => {
+    const style = `left:${node.x}px;top:${node.y}px;width:${node.w}px`;
+    if (node.type === 'root') {
+      return `<div class="tree-node root" style="${style}"><div class="tn-title">AI 章节导图</div><div class="tn-meta" style="color:rgba(255,255,255,.62)">${esc(node.title)}</div></div>`;
+    }
+    if (node.type === 'point') {
+      return `<button type="button" class="tree-node point" style="${style}" data-act="open-ai-point" data-map="${esc(card.id)}" data-id="${esc(node.id)}">
+        <span class="tn-point-meta"><span class="tn-source">课件第 ${Number(node.page) || 1} 页</span></span>
+        <span class="tn-title">${esc(node.title)}</span>
+        ${node.formula ? `<span class="tn-formula">${esc(node.formula)}</span>` : ''}
+      </button>`;
+    }
+    const isCollapsed = collapsed[node.id] !== false;
+    return `<button type="button" class="tree-node section" style="${style}" data-act="toggle-ai-map-node" data-id="${esc(node.id)}" aria-expanded="${!isCollapsed}">
+      <div class="tn-title">${esc(node.title)}<span class="tree-toggle">${isCollapsed ? '＋' : '－'}</span></div>
+      <div class="tn-meta">${esc(node.meta)}</div>
+    </button>`;
+  }).join('');
+
+  return `<div class="mm-stage" style="width:${width}px;height:${height}px">
+    <div class="mindmap-canvas" style="width:${width}px;height:${height}px">
+      <svg class="mm-lines" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${paths}</svg>
+      ${nodeHtml}
+    </div>
+  </div>`;
+}
+
+function aiMindmapEditor(card) {
+  return `<div class="mm-editor aimm-editor">
+    <div class="mm-editor-head">
+      <div><b>章节导图结构订正</b><span>保存后该卡将重新进入待复核状态，不影响旧思维导图</span></div>
+      <span class="badge outline">${card.sections.length} 小节 · ${aiMindmapPointCount(card)} 知识点</span>
+    </div>
+    <div class="mm-edit-list">
+      <div class="mm-edit-chapter">
+        <div class="mm-edit-row is-chapter">
+          <span class="mm-edit-name">${esc(card.title)}</span>
+          <span class="mm-edit-count">${card.sections.length} 小节</span>
+          <span class="mm-edit-tools">
+            <button class="icon-btn" title="重命名章节" data-act="edit-ai-mm-node" data-map="${esc(card.id)}" data-type="chapter" data-id="${esc(card.id)}">✎</button>
+            <button class="icon-btn add" title="新增小节" data-act="add-ai-mm-node" data-map="${esc(card.id)}" data-type="section">＋</button>
+          </span>
+        </div>
+        ${card.sections.map(section => `<div class="mm-edit-section">
+          <div class="mm-edit-row is-section">
+            <span class="mm-edit-name">${esc(section.title)}</span>
+            <span class="mm-edit-count">${section.points.length} 个知识点</span>
+            <span class="mm-edit-tools">
+              <button class="icon-btn" title="重命名小节" data-act="edit-ai-mm-node" data-map="${esc(card.id)}" data-type="section" data-id="${esc(section.id)}">✎</button>
+              <button class="icon-btn add" title="新增知识点" data-act="add-ai-mm-node" data-map="${esc(card.id)}" data-type="point" data-parent="${esc(section.id)}">＋</button>
+            </span>
+          </div>
+          <div class="mm-edit-points">
+            ${section.points.map(point => `<button class="mm-edit-point" data-act="edit-ai-mm-node" data-map="${esc(card.id)}" data-type="point" data-id="${esc(point.id)}">
+              <span class="mm-dot"></span><span class="mm-edit-name">${esc(point.title)}</span><span class="mm-edit-page">第 ${point.page} 页</span><span class="mm-edit-pencil">✎</span>
+            </button>`).join('') || '<div class="mm-edit-empty">还没有知识点，点右上角 ＋ 添加</div>'}
+          </div>
+        </div>`).join('')}
+      </div>
+    </div>
+  </div>`;
+}
+
+function aiMindmapModal() {
+  const node = ui.editingAiNode;
+  if (!node) return '';
+  const card = aiMindmapCard(node.mapId);
+  if (!card) return '';
+  const found = node.type === 'point' && node.id ? aiMindmapPoint(card, node.id) : null;
+  const point = found?.point || null;
+  const section = node.type === 'section' && node.id
+    ? card.sections.find(item => item.id === node.id)
+    : (node.type === 'point' ? (found?.section || card.sections.find(item => item.id === node.parentId)) : null);
+  const titles = {
+    chapter: '重命名章节',
+    section: node.id ? '重命名小节' : '新增小节',
+    point: node.id ? '订正知识点' : '新增知识点'
+  };
+  let fields = `<div class="field"><label>标题</label><input class="input" name="title" value="${esc(point?.title || section?.title || (node.type === 'chapter' ? card.title : '') || '')}" placeholder="填写名称"></div>`;
+  if (node.type === 'point') {
+    fields += `<div class="field"><label>核心公式（每行一条）</label><textarea class="textarea" name="formulas" style="min-height:72px">${esc((point?.formulas || []).join('\n'))}</textarea></div>
+      <div class="field"><label>课件页码</label><input class="input" type="number" name="page" min="1" value="${point?.page || 1}" style="max-width:140px"></div>
+      <div class="field"><label>讲解摘要</label><textarea class="textarea" name="summary" style="min-height:70px">${esc(point?.summary || '')}</textarea></div>
+      <div class="field"><label>课件原文</label><textarea class="textarea" name="excerpt" style="min-height:70px">${esc(point?.excerpt || '')}</textarea></div>`;
+  }
+  return `<div class="backdrop" data-act="close-ai-mm-modal"></div>
+    <div class="modal">
+      <div class="drawer-head"><div><h3>${titles[node.type]}</h3><div class="sub">${node.type === 'point' ? `所属小节「${esc(section?.title || '')}」` : `所属章节「${esc(card.title)}」`}</div></div><button class="close-btn" data-act="close-ai-mm-modal">×</button></div>
+      <form class="modal-body" id="ai-mm-form">${fields}<div class="form-hint">保存后需重新完成教师复核，学生端才会展示最新内容。</div></form>
+      <div class="modal-foot"><button class="btn" data-act="close-ai-mm-modal">取消</button><button class="btn btn-primary" data-act="save-ai-mm-node">保存</button></div>
+    </div>`;
+}
+
+function aiMindmapPointModal() {
+  const ref = ui.aiDrawerPoint;
+  if (!ref) return '';
+  const card = aiMindmapCard(ref.mapId);
+  if (!card || (db.session.role === 'student' && card.reviewStatus !== 'reviewed')) return '';
+  const found = aiMindmapPoint(card, ref.pointId);
+  if (!found) return '';
+  const { point, section } = found;
+  const block = (dot, title, content) => `<div class="kp-block"><div class="kp-block-title"><span class="kp-dot kp-dot-${dot}"></span>${title}</div>${content}</div>`;
+  const blocks = [
+    point.formulas?.length ? block('formula', '核心公式', `<div class="formula">${point.formulas.map(formula => `<div>${esc(formula)}</div>`).join('')}</div>`) : '',
+    point.params?.length ? block('param', '公式参数', `<table class="kv"><tbody>${point.params.map(param => `<tr><th><code>${esc(param.sym)}</code> ${esc(param.name)}</th><td>${esc(param.desc)}</td></tr>`).join('')}</tbody></table>`) : '',
+    point.example ? block('example', '生活化示例', `<div class="kp-example">${esc(point.example)}</div>`) : '',
+    point.excerpt ? block('source', '课件溯源', `<div class="source-box"><b>${esc(card.fileName)} · 第 ${point.page} 页</b>${esc(point.excerpt)}</div>`) : ''
+  ].join('');
+  return `<div class="backdrop" data-act="close-ai-point"></div>
+    <div class="modal point-modal">
+      <div class="drawer-head"><div><h3>${esc(point.title)}</h3><div class="sub"><span class="crumb-pill">${esc(card.title)} / ${esc(section.title)}</span><span class="page-pill">第 ${point.page} 页</span></div></div><button class="close-btn" data-act="close-ai-point">×</button></div>
+      <div class="drawer-body point-detail">${point.summary ? `<div class="kp-lead">${esc(point.summary)}</div>` : ''}${blocks}</div>
+      <div class="drawer-foot"><button class="btn btn-block" data-act="close-ai-point">关闭</button></div>
+    </div>`;
 }
 
 /* ---------------- 思维导图 ---------------- */

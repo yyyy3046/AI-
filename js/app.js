@@ -328,7 +328,7 @@ document.addEventListener('click', async event => {
       switchClass(id);
       break;
     case 'reset-demo':
-      resetDemo();
+      if (confirm('确定重置所有本地数据吗？作答记录、班级修改和上传课件都会被删除，且无法撤销。')) resetDemo();
       break;
     case 'open-scan':
       openScan();
@@ -429,6 +429,61 @@ document.addEventListener('click', async event => {
       }
       break;
     }
+    case 'select-ai-map': {
+      const card = aiMindmapCard(id);
+      if (!card || (db.session.role === 'student' && card.reviewStatus !== 'reviewed')) break;
+      ui.activeAiMapId = id;
+      ui.aiMapEditId = null;
+      ui.editingAiNode = null;
+      ui.aiDrawerPoint = null;
+      render();
+      break;
+    }
+    case 'toggle-ai-map-node': {
+      ui.aiMapCollapsed = ui.aiMapCollapsed || {};
+      const isCollapsed = ui.aiMapCollapsed[id] !== false;
+      ui.aiMapCollapsed[id] = !isCollapsed;
+      render();
+      break;
+    }
+    case 'open-ai-point': {
+      const card = aiMindmapCard(target.dataset.map);
+      if (!card || (db.session.role === 'student' && card.reviewStatus !== 'reviewed')) break;
+      ui.aiDrawerPoint = { mapId: card.id, pointId: id };
+      render();
+      break;
+    }
+    case 'close-ai-point':
+      ui.aiDrawerPoint = null;
+      render();
+      break;
+    case 'toggle-ai-map-edit':
+      if (db.session.role !== 'teacher' || !aiMindmapCard(id)) break;
+      ui.activeAiMapId = id;
+      ui.aiMapEditId = ui.aiMapEditId === id ? null : id;
+      ui.editingAiNode = null;
+      render();
+      break;
+    case 'edit-ai-mm-node':
+      if (db.session.role !== 'teacher') break;
+      ui.editingAiNode = { mapId: target.dataset.map, type: target.dataset.type, id };
+      render();
+      break;
+    case 'add-ai-mm-node':
+      if (db.session.role !== 'teacher') break;
+      ui.editingAiNode = { mapId: target.dataset.map, type: target.dataset.type, parentId: target.dataset.parent };
+      render();
+      break;
+    case 'close-ai-mm-modal':
+      ui.editingAiNode = null;
+      render();
+      break;
+    case 'save-ai-mm-node':
+      saveAiMindmapNode();
+      break;
+    case 'review-ai-map':
+      reviewAiMindmap(id);
+      break;
     case 'edit-mm-node':
       ui.editingNode = { type: target.dataset.type, id: target.dataset.id };
       render();
@@ -536,7 +591,7 @@ document.addEventListener('click', async event => {
       submitExercise(id);
       break;
     case 'demo-generate':
-      runGeneration('机器学习基础（新）.pptx');
+      runGeneration('机器学习基础（新）.pptx', ui.genChapterId || db.mindMap[0]?.id);
       break;
     case 'studio-scroll':
       document.getElementById(target.dataset.target)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1208,6 +1263,14 @@ document.addEventListener('change', event => {
     render();
     return;
   }
+  if (event.target.id === 'ai-map-filter') {
+    ui.aiMapFilter = event.target.value || 'all';
+    ui.aiMapEditId = null;
+    ui.editingAiNode = null;
+    ui.aiDrawerPoint = null;
+    render();
+    return;
+  }
   if (event.target.id === 'mindmap-scope') {
     setMindmapScope(event.target.value);
     return;
@@ -1237,10 +1300,14 @@ document.addEventListener('change', event => {
     if (info) info.textContent = `已选择：${file.name} · ${(file.size / 1024 / 1024).toFixed(2)}MB；点击确认后将真实解析每页内容。`;
     return;
   }
+  if (event.target.id === 'ppt-chapter-select') {
+    ui.genChapterId = event.target.value;
+    return;
+  }
   if (event.target.id === 'ppt-input') {
     const file = event.target.files && event.target.files[0];
     if (!file) return;
-    runGeneration(file.name);
+    runGeneration(file.name, ui.genChapterId || db.mindMap[0]?.id);
   }
   if (event.target.id === 'exam-input') {
     const file = event.target.files && event.target.files[0];

@@ -158,6 +158,91 @@ function saveMindmapNode() {
   toast('已保存，学生端知识导图同步更新');
 }
 
+function saveAiMindmapNode() {
+  if (db.session.role !== 'teacher') return;
+  const form = document.getElementById('ai-mm-form');
+  const node = ui.editingAiNode;
+  const card = node ? aiMindmapCard(node.mapId) : null;
+  if (!form || !node || !card) return;
+  const read = name => {
+    const input = form.querySelector(`[name="${name}"]`);
+    return input ? input.value.trim() : '';
+  };
+  const title = read('title');
+  if (!title) {
+    toast('请填写标题');
+    return;
+  }
+
+  if (node.type === 'chapter') {
+    card.title = title;
+  } else if (node.type === 'section') {
+    if (node.id) {
+      const section = card.sections.find(item => item.id === node.id);
+      if (!section) return;
+      section.title = title;
+    } else {
+      card.sections.push({ id: `${card.id}-sec-${Date.now()}`, title, points: [] });
+    }
+  } else if (node.type === 'point') {
+    const formulas = read('formulas').split('\n').map(line => line.trim()).filter(Boolean);
+    const page = Number(read('page')) || 1;
+    const summary = read('summary');
+    const excerpt = read('excerpt');
+    if (node.id) {
+      const found = aiMindmapPoint(card, node.id);
+      if (!found) return;
+      const point = found.point;
+      point.title = title;
+      point.page = page;
+      if (formulas.length) point.formulas = formulas;
+      if (summary) point.summary = summary;
+      if (excerpt) point.excerpt = excerpt;
+    } else {
+      const section = card.sections.find(item => item.id === node.parentId);
+      if (!section) return;
+      section.points.push({
+        id: `${card.id}-point-${Date.now()}`,
+        title,
+        page,
+        formulas: formulas.length ? formulas : ['见课件原文'],
+        params: [],
+        summary: summary || '教师补充的知识点，请结合课件原文阅读。',
+        excerpt: excerpt || '教师补充内容，暂无课件原文摘录。',
+        example: ''
+      });
+    }
+  } else return;
+
+  const wasReviewed = card.reviewStatus === 'reviewed';
+  card.reviewStatus = 'pending';
+  card.reviewedBy = '';
+  card.reviewedAt = null;
+  ui.editingAiNode = null;
+  ui.aiDrawerPoint = null;
+  saveDb();
+  render();
+  toast(wasReviewed ? '修改已保存，该卡已转为待复核，学生端暂时隐藏' : '修改已保存，请完成教师复核');
+}
+
+function reviewAiMindmap(id) {
+  if (db.session.role !== 'teacher') return;
+  const card = aiMindmapCard(id);
+  if (!card) return;
+  if (card.reviewStatus === 'reviewed') {
+    toast('该章节导图已完成复核');
+    return;
+  }
+  card.reviewStatus = 'reviewed';
+  card.reviewedBy = currentTeacher().name;
+  card.reviewedAt = Date.now();
+  ui.aiMapEditId = null;
+  ui.editingAiNode = null;
+  saveDb();
+  render();
+  toast(`「${card.title}」已完成复核，学生端现在可以查看`);
+}
+
 function loginAs(role, teacherId) {
   db.session.role = role;
   if (role === 'teacher') {
@@ -198,6 +283,7 @@ function loginAs(role, teacherId) {
   ui.mmRangeTo = null;
   ui.mmEdit = false;
   ui.editingNode = null;
+  resetAiMindmapUi();
   saveDb();
   const fallback = role === 'teacher' ? '#/teacher/studio' : (studentClassIds().length ? '#/student/learn' : '#/student/join');
   location.hash = fallback;
@@ -352,6 +438,7 @@ function createCourse() {
     classIds: targetIds,
     courseware: { ...clone(template.courseware), fileName: `${name}课件.pptx` },
     mindMap: clone(template.mindMap),
+    aiMindMaps: [],
     points: clone(template.points),
     questions: clone(template.questions),
     assignments: clone(template.assignments).map(a => (
@@ -374,6 +461,7 @@ function createCourse() {
   ui.mmRangeTo = null;
   ui.mmEdit = false;
   ui.editingNode = null;
+  resetAiMindmapUi();
   ui.drawerPointId = null;
   ui.activeSubmissionId = null;
   ui.reviewDraft = null;
@@ -403,6 +491,7 @@ function switchCourse(id) {
   ui.mmRangeTo = null;
   ui.mmEdit = false;
   ui.editingNode = null;
+  resetAiMindmapUi();
   ui.drawerPointId = null;
   ui.activeSubmissionId = null;
   ui.reviewDraft = null;
@@ -450,6 +539,7 @@ function switchStudentCourse(courseId, silent) {
   ui.mmEdit = false;
   ui.mmScale = 1;
   ui.editingNode = null;
+  resetAiMindmapUi();
   ui.drawerPointId = null;
   ui.practiceItem = null;
   ui.prefillMessage = '';
@@ -1194,26 +1284,84 @@ const GEN_STEPS = [
   '生成课堂题目'
 ];
 
-function runGeneration(fileName) {
-  ui.gen = { step: 0, fileName };
+function buildAiMindmapCard(courseId, chapterId, fileName, cardId, createdAt) {
+  const course = db.courses[courseId];
+  const chapter = course?.mindMap.find(ch => ch.id === chapterId);
+  if (!course || !chapter) return null;
+  return {
+    id: cardId,
+    chapterId: chapter.id,
+    title: chapter.title,
+    fileName,
+    createdAt,
+    reviewStatus: 'pending',
+    reviewedBy: '',
+    reviewedAt: null,
+    sections: (chapter.sections || []).map((section, sectionIndex) => ({
+      id: `${cardId}-sec-${sectionIndex}`,
+      title: section.title,
+      points: (section.points || []).map((pointId, pointIndex) => {
+        const point = course.points.find(p => p.id === pointId);
+        if (!point) return null;
+        return {
+          id: `${cardId}-point-${sectionIndex}-${pointIndex}`,
+          title: point.title,
+          page: point.page,
+          formulas: clone(point.formulas || []),
+          params: clone(point.params || []),
+          summary: point.summary || '',
+          excerpt: point.excerpt || '',
+          example: point.example || ''
+        };
+      }).filter(Boolean)
+    }))
+  };
+}
+
+function runGeneration(fileName, chapterId) {
+  if (db.session.role !== 'teacher') return;
+  const courseId = db.courseId;
+  const createdAt = Date.now();
+  const generationId = `gen-${createdAt}`;
+  const cardId = `ai-map-${courseId}-${createdAt}`;
+  const selectedChapterId = chapterId || db.mindMap[0]?.id;
+  const card = buildAiMindmapCard(courseId, selectedChapterId, fileName, cardId, createdAt);
+  if (!card) {
+    toast('请选择要生成导图的章节');
+    return;
+  }
+  ui.gen = { id: generationId, step: 0, fileName, courseId, chapterId: selectedChapterId };
   render();
 
   GEN_STEPS.forEach((_, index) => {
     setTimeout(() => {
-      if (!ui.gen) return;
+      if (!ui.gen || ui.gen.id !== generationId) return;
       ui.gen.step = index + 1;
       render();
     }, 650 * (index + 1));
   });
 
   setTimeout(() => {
-    if (!ui.gen) return;
-    db.courseware.fileName = fileName;
-    db.courseware.uploadedAt = '11-29 09:12';
-    db.courseware.status = 'done';
+    if (!ui.gen || ui.gen.id !== generationId) return;
+    const course = db.courses[courseId];
+    if (!course) return;
+    if (!Array.isArray(course.aiMindMaps)) course.aiMindMaps = [];
+    course.aiMindMaps.push(card);
+    course.courseware.fileName = fileName;
+    const now = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    course.courseware.uploadedAt = `${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    course.courseware.status = 'done';
     ui.gen = null;
+    if (db.courseId === courseId) {
+      db.aiMindMaps = course.aiMindMaps;
+      ui.activeAiMapId = card.id;
+      ui.aiMapFilter = 'all';
+      ui.aiMapEditId = null;
+      ui.editingAiNode = null;
+    }
     saveDb();
-    toast('AI 已根据课件生成思维导图与题目', 4000);
+    toast(`AI 已生成「${card.title}」章节导图，请完成教师复核`, 4000);
     render();
   }, 650 * GEN_STEPS.length + 300);
 }
@@ -2173,7 +2321,6 @@ function aiHomeReply(text, page, pagePicked) {
       pointId: point.id,
       page: point.page,
       grounded: true,
-      skipLLM: true,
       source: {
         page: point.page,
         title: point.title,
@@ -2226,6 +2373,125 @@ function aiHomeReply(text, page, pagePicked) {
   };
 }
 
+/* ---------------- 大模型上下文构造：把课本原文 + 真题库喂给模型（RAG / few-shot） ---------------- */
+
+/** 截断字符串到 n 字（非字符串转字符串），末尾用省略号 */
+function truncateStr(value, n) {
+  if (typeof value !== 'string') return value == null ? '' : String(value);
+  const s = value.trim();
+  if (s.length <= n) return s;
+  return s.slice(0, Math.max(0, n - 1)) + '…';
+}
+
+/** 取某门课程的数据容器（跨课程自主练习 / 错题变式时使用） */
+function courseDataOf(courseId) {
+  return (db.courses && db.courses[courseId]) || null;
+}
+
+/**
+ * 构造「教材片段」上下文文本块，供出题 / 判分 / 答疑注入。
+ * 包含：章节/小节/页码/标题、内容摘要、核心公式、符号说明、教材原文、命中的教材例题。
+ * @param {string} courseId 课程 id
+ * @param {string[]} pointIds 知识点 id 列表（主知识点放最前）
+ */
+function buildKnowledgeContext(courseId, pointIds, opts) {
+  const o = opts || {};
+  const maxPoints = Math.max(1, Math.min(5, Number(o.maxPoints) || 3));
+  const maxExamples = Math.max(0, Math.min(4, Number(o.maxExamples) || 2));
+  const excerptLen = Math.max(80, Math.min(1200, Number(o.excerptLen) || 400));
+  const withExcerpt = o.withExcerpt !== false;
+
+  const data = courseDataOf(courseId);
+  const points = (data && Array.isArray(data.points)) ? data.points : [];
+  const mindMap = (data && Array.isArray(data.mindMap)) ? data.mindMap : db.mindMap;
+  const examples = (data && data.textbook && Array.isArray(data.textbook.examples)) ? data.textbook.examples : [];
+
+  const locate = point => {
+    for (const ch of mindMap) {
+      const sec = (ch.sections || []).find(s => s.id === point.sectionId);
+      if (sec) return { chapter: ch.title, section: sec.title };
+    }
+    return { chapter: '', section: '' };
+  };
+
+  const ids = Array.isArray(pointIds) ? pointIds.filter(Boolean) : [];
+  const seen = new Set();
+  const picked = [];
+  for (const id of ids) {
+    if (seen.has(id)) continue;
+    const p = points.find(x => x.id === id) || P(id);
+    if (p) { picked.push(p); seen.add(id); }
+    if (picked.length >= maxPoints) break;
+  }
+  if (!picked.length) return '';
+
+  const lines = [];
+  picked.forEach((point, idx) => {
+    const where = locate(point);
+    const place = [where.chapter, where.section].filter(Boolean).join(' / ');
+    lines.push(`${idx === 0 ? '【主知识点】' : '【相关知识点】'}第 ${point.page} 页「${point.title}」${place ? `（${place}）` : ''}`);
+    if (point.summary) lines.push(`内容摘要：${truncateStr(point.summary, excerptLen)}`);
+    if (Array.isArray(point.formulas) && point.formulas.length) {
+      lines.push(`核心公式：${point.formulas.slice(0, 6).map(f => truncateStr(f, 160)).join('；')}`);
+    }
+    if (Array.isArray(point.params) && point.params.length) {
+      lines.push(`符号说明：${point.params.slice(0, 8).map(p => `${p.sym}=${p.name}`).join('；')}`);
+    }
+    if (withExcerpt && point.excerpt) lines.push(`教材原文：${truncateStr(point.excerpt, excerptLen)}`);
+    if (maxExamples > 0) {
+      const exs = examples.filter(e => e.knowledgeId === point.id).slice(0, maxExamples);
+      exs.forEach((e, i) => {
+        lines.push(`教材例题${i + 1}${e.source ? `（${e.source}）` : ''}：${truncateStr(e.stem, 180)} → ${truncateStr(e.solution, 240)}`);
+      });
+    }
+  });
+  return lines.join('\n');
+}
+
+/**
+ * 从真题库抽取风格样本（few-shot），供 AI 出题模仿本课程的题干 / 解析写法。
+ * 优先：同知识点 + 同难度 → 同课程同难度 → 课程任意真题 → 课堂题库兜底。
+ * @returns {string} 样本块（无可用样本时返回空串）
+ */
+function sampleQuestionExemplars(courseId, pointId, difficulty, n) {
+  const want = Math.max(1, Math.min(5, Number(n) || 3));
+  const data = courseDataOf(courseId);
+  const examPool = (data && Array.isArray(data.examQuestions)) ? data.examQuestions.slice() : [];
+  const classPool = (data && Array.isArray(data.questions))
+    ? data.questions.slice()
+    : (Array.isArray(db.questions) ? db.questions.slice() : []);
+
+  const typeLabel = t => ({ single: '单选', judge: '判断', fill: '填空', short: '简答' })[t] || t || '题';
+  const fmt = q => {
+    const opts = Array.isArray(q.options) && q.options.length
+      ? '\n选项：' + q.options.map((o, i) => `${String.fromCharCode(65 + i)}.${o}`).join(' ')
+      : '';
+    let ans = '';
+    if (q.type === 'single' || q.type === 'judge') {
+      const idx = Number(q.answer);
+      ans = Number.isInteger(idx) && idx >= 0 ? `答案：${String.fromCharCode(65 + idx)}` : '';
+    } else if (q.answer != null && String(q.answer).trim() !== '') {
+      ans = `答案：${truncateStr(String(q.answer), 80)}`;
+    }
+    const ref = q.reference ? `\n解析：${truncateStr(String(q.reference), 260)}` : '';
+    return `[${typeLabel(q.type)}·${q.difficulty || ''}·${q.source || ''}] ${truncateStr(String(q.stem), 220)}${opts}${ans ? '\n' + ans : ''}${ref}`;
+  };
+
+  const chosen = [];
+  const pushUnique = list => {
+    for (const q of list) {
+      if (chosen.length >= want) break;
+      if (q && !chosen.includes(q)) chosen.push(q);
+    }
+  };
+  pushUnique(examPool.filter(q => (!pointId || q.knowledgeId === pointId) && (!difficulty || q.difficulty === difficulty)));
+  if (chosen.length < want) pushUnique(examPool.filter(q => !difficulty || q.difficulty === difficulty));
+  if (chosen.length < want) pushUnique(examPool);
+  if (chosen.length < want) pushUnique(classPool);
+  if (!chosen.length) return '';
+  return chosen.map(fmt).join('\n\n');
+}
+
 /* ---------------- 大模型提示词 ---------------- */
 
 /**
@@ -2246,6 +2512,10 @@ function buildTextbookMessages(history, point, page, relatedPoints) {
     const extrasBlock = extras.length
       ? [`【相关补充知识点】`, ...extras, `（仅在与学生问题相关时参考，主回答以上方主知识点为准）`]
       : [];
+    const tbExamples = (db.textbook && Array.isArray(db.textbook.examples) ? db.textbook.examples : []).filter(e => e.knowledgeId === point.id).slice(0, 2);
+    const exampleBlock = tbExamples.length
+      ? [``, `【教材例题（讲解参考，不要直接把例题答案抛给学生）】`, ...tbExamples.map((e, i) => `${i + 1}. ${e.title}：${truncateStr(e.stem, 140)} → ${truncateStr(e.solution, 200)}`)]
+      : [];
     messages.push({
       role: 'system',
       content: [
@@ -2263,11 +2533,13 @@ function buildTextbookMessages(history, point, page, relatedPoints) {
         point.excerpt ? `教材原文：${point.excerpt}` : '',
         ``,
         ...extrasBlock,
+        ...exampleBlock,
         `回答要求：`,
         `1. 用中文，先给结论再展开，分点清晰。`,
         `2. 只能依据上述教材片段（含相关补充）；如果学生的问题在这些内容中没有依据，直接说明“教材未覆盖该内容”，不要猜测或发挥。`,
         `3. 在回答中自然提及“第 ${point.page} 页「${point.title}」”，方便学生回到原文核对。`,
-        `4. 不要整段复述教材原文，页面会单独展示原文卡片。`
+        `4. 不要整段复述教材原文，页面会单独展示原文卡片。`,
+        `5. 学生要求练习、出题或考考他时，必须现场依据教材片段原创一道题，先给题干与必要选项，不要直接透露答案；不要照抄题库原题。`
       ].filter(Boolean).join('\n')
     });
   } else {
@@ -2294,6 +2566,7 @@ function buildTutorMessages(history, q) {
   if (q && point) {
     const where = sectionTitleOfPoint(point);
     const opts = q.options ? q.options.map((o, i) => `${String.fromCharCode(65 + i)}. ${o}`).join('\n') : '';
+    const tbExamples = (db.textbook && Array.isArray(db.textbook.examples) ? db.textbook.examples : []).filter(e => e.knowledgeId === point.id).slice(0, 2);
     messages.push({
       role: 'system',
       content: [
@@ -2309,6 +2582,7 @@ function buildTutorMessages(history, q) {
         point.summary ? `摘要：${point.summary}` : '',
         point.formulas && point.formulas.length ? `公式：${point.formulas.join('；')}` : '',
         point.excerpt ? `教材原文：${point.excerpt}` : '',
+        ...(tbExamples.length ? [``, `【教材例题（解题示范，不要直接把例题答案抛给学生）】`, ...tbExamples.map((e, i) => `${i + 1}. ${e.title}：${truncateStr(e.stem, 140)} → ${truncateStr(e.solution, 200)}`)] : []),
         ``,
         `回答要求：`,
         `1. 用中文，像老师一样引导思路，不要直接给出最终答案（除非学生明确表示已提交、想看解析）。`,
@@ -2377,6 +2651,17 @@ function setAiChapter(chapterId) {
   setAiSection(group.sections[0].section.id);
 }
 
+function describeLlmFailure(res) {
+  const reason = String(res && res.reason || 'unknown');
+  if (reason === 'not-configured') return '未配置可用的大模型，请从右上角「模型」完成配置';
+  if (reason === 'timeout') return '模型请求超时（40 秒），请稍后重试';
+  if (reason === 'network') return '无法连接模型服务，请检查网络、接口地址或 CORS 设置';
+  if (reason === 'empty') return '模型返回了空内容';
+  const http = reason.match(/^http-(\d+)$/);
+  if (http) return `模型接口返回 HTTP ${http[1]}，请检查 Key、额度与模型名称`;
+  return '模型调用失败，请检查模型配置';
+}
+
 async function askAiHome(text) {
   const question = String(text || '').trim();
   if (!question) {
@@ -2384,7 +2669,7 @@ async function askAiHome(text) {
     return false;
   }
   const page = aiCurrentPage();
-  const reply = aiHomeReply(question, page, !!ui.aiPagePicked); // 复用现有匹配逻辑：拿到知识点/页码/原文/兜底回答
+  const reply = aiHomeReply(question, page, !!ui.aiPagePicked); // 复用检索结果提供教材上下文；本地答案仅在无模型或失败时使用
 
   ui.aiHomeChat.push({ role: 'user', text: question });
   const pendingMsg = {
@@ -2396,10 +2681,10 @@ async function askAiHome(text) {
   render();
   scrollChatBottom();
 
-  /* 默认用本地回答兜底；配置了大模型且非固定出题意图时，调用真实模型 */
   let answerText = reply.answer;
   let usedLLM = false;
-  if (llmReady() && !reply.skipLLM) {
+  let fallbackReason = '未配置可用的大模型，请从右上角「模型」完成配置';
+  if (llmReady()) {
     const point = reply.pointId ? P(reply.pointId) : null;
     const relatedPoints = (reply.relatedPointIds || []).map(P).filter(Boolean);
     const messages = buildTextbookMessages(ui.aiHomeChat, point, page, relatedPoints);
@@ -2407,12 +2692,17 @@ async function askAiHome(text) {
     if (res.ok && res.text.trim()) {
       answerText = res.text.trim();
       usedLLM = true;
+      fallbackReason = '';
+    } else {
+      fallbackReason = describeLlmFailure(res);
     }
   }
 
   pendingMsg.text = answerText;
   pendingMsg.pending = false;
   pendingMsg.usedLLM = usedLLM;
+  pendingMsg.model = usedLLM ? llmConfig.model : '';
+  pendingMsg.fallbackReason = fallbackReason;
 
   db.aiQuestions.unshift({
     id: `aiq-${Date.now()}`,
@@ -2422,6 +2712,7 @@ async function askAiHome(text) {
     studentName: '李同学',
     question,
     answer: answerText,
+    answerSource: usedLLM ? 'llm' : 'local',
     knowledgeId: reply.pointId,
     createdAt: '今天 10:5' + (new Date().getMinutes() % 10),
     reviewed: false
@@ -2747,10 +3038,12 @@ async function compareStepsWithReference(q, latex, text) {
   const kwText = Array.isArray(q.keywords) && q.keywords.length ? `关键词：${q.keywords.join('、')}` : '';
   const studentSteps = ((latex && latex.steps) || [])
     .map((s, i) => `${i + 1}. ${s.latex}${s.note ? `（${s.note}）` : ''}`).join('\n') || '（无）';
+  const textbookRef = buildKnowledgeContext(db.courseId, q.knowledgeId ? [q.knowledgeId] : [], { maxPoints: 1, maxExamples: 0, excerptLen: 320 });
   const systemPrompt = `你是严谨的数学/物理阅卷助教，擅长逐步比对解题过程。
 【满分】${q.score} 分
 【题目】${q.stem}
 【标准答案/要点】${refText}${kwText ? '\n' + kwText : ''}
+${textbookRef ? `【关联教材要点】\n${textbookRef}` : ''}
 【学生手写步骤（已识别为 LaTeX）】
 ${studentSteps}
 【学生文字补充】${String(text || '').trim() || '（空）'}
@@ -2823,11 +3116,13 @@ async function gradeShortAnswerLLM(q, text, images) {
 
   const refText = q.reference || '';
   const kwText = Array.isArray(q.keywords) && q.keywords.length ? `关键词：${q.keywords.join('、')}` : '';
+  const knowledgeRef = buildKnowledgeContext(db.courseId, point ? [point.id] : [], { maxPoints: 1, maxExamples: 0, excerptLen: 360 }) || citePoint(point);
   const systemPrompt = `你是严谨的课程助教。请对学生的主观题作答评分并给出简短评语。
 【满分】${q.score} 分
 【题目】${q.stem}
 【标准答案/要点】${refText}${kwText ? '\n' + kwText : ''}
-【关联教材】${citePoint(point)}
+【关联教材】
+${knowledgeRef}
 【任务】先阅读学生作答（若提供了图片，请先识别图片中的手写内容，再结合文本框内容综合判断），再依据标准答案要点给分。
 【输出】只返回严格 JSON，不要任何多余文字：{"score":0到${q.score}的整数,"comment":"不超过120字的评语","steps":["分步解析要点"]}`;
 
@@ -2951,13 +3246,43 @@ async function generateAiQuestions(courseId, pointId, difficulty, count, focusPo
   const n = Math.max(1, Math.min(5, Number(count) || 3));
   const courseData = db.courses[courseId] || null;
   const course = courseData && courseData.course;
+  const courseName = (course && course.name) ? course.name : '';
   const focusIds = Array.isArray(focusPointIds) ? focusPointIds.filter(Boolean) : [];
   const focusPointId = pointId || (focusIds.length ? focusIds[Math.floor(Math.random() * focusIds.length)] : '');
   const point = focusPointId ? (((courseData && courseData.points) || []).find(p => p.id === focusPointId) || P(focusPointId)) : null;
   const diff = difficulty || '基础';
-  const system = `你是高校「${course && course.name ? course.name : ''}」课程的命题专家。请严格只输出一个 JSON 数组，不要输出任何解释、代码块标记或多余文字。数组每个元素结构如下：
-{"type":"single 或 short","stem":"题干文本","options":["选项A","选项B","选项C","选项D"],"answer":单选填正确选项的索引整数(从0开始)，简答填标准答案要点字符串,"score":单选5或简答10,"keywords":["得分关键词1","得分关键词2"],"reference":"简答题的标准答案与要点，单选填空字符串"}`;
-  const user = `请生成 ${n} 道${diff}难度的练习题${point ? `，围绕知识点「${point.title}」（课件第 ${point.page} 页）` : '，覆盖本课程核心知识点'}。单选与简答均可，题干要清晰可判分。只返回 JSON 数组。`;
+
+  /* 培训材料①：目标知识点（+ 最多 2 个相关）的课本原文 / 公式 / 教材例题 */
+  const contextIds = [];
+  if (focusPointId) contextIds.push(focusPointId);
+  focusIds.forEach(id => { if (!contextIds.includes(id)) contextIds.push(id); });
+  const knowledgeBlock = buildKnowledgeContext(courseId, contextIds, { maxPoints: 3, maxExamples: 2, excerptLen: 380 });
+
+  /* 培训材料②：真题库里同知识点 / 同难度的真实题目（带解析）作为风格样本 */
+  const exemplarBlock = sampleQuestionExemplars(courseId, focusPointId, diff, 3);
+
+  const system = [
+    `你是高校「${courseName}」课程的命题专家，正在为学生生成练习题。`,
+    '',
+    '【教材依据】以下是本课程该知识点对应的教材片段（原文 / 公式 / 例题），你必须以此为主要命题依据：',
+    knowledgeBlock || '（未取到该知识点的教材片段，请仅依据课程名与知识点标题命题，不要编造教材未涉及的内容）',
+    '',
+    exemplarBlock
+      ? `【本课程真题风格样本】请模仿这些题目的题干表述、公式记号（数学/物理公式用 LaTeX，如 e^{x}、\\frac{}{}、\\sqrt{}、\\int、\\lim_{x\\to 0}）、难度分层与解析写法。以上仅为风格参考，禁止在输出中复述或照抄这些题干：\n${exemplarBlock}`
+      : '',
+    '',
+    '【命题要求】',
+    '1. 以上述教材片段为主要依据；可以出同类常规考法，但不得与教材中的定义、公式、结论冲突，且应落在对应知识点范围内。',
+    `2. 难度对标所选档位（${diff}）：基础题直接考定义/公式的简单应用，提高题需要多步变形或综合。`,
+    '3. 单选题 4 个选项且只有 1 个正确；简答题给出标准答案要点（reference）与得分关键词（keywords），便于后续判分。',
+    '4. 公式一律用 LaTeX 写法（如 \\frac{}{}、\\sqrt{}、\\int、\\lim、e^{x}），不要用纯文本歧义写法。',
+    '5. 题干清晰、可判分，不要出现开放性无标准答案的设问。',
+    '【输出】严格只输出一个 JSON 数组，不要任何解释、代码块标记或多余文字。每个元素结构：',
+    '{"type":"single 或 short","stem":"题干文本","options":["选项A","选项B","选项C","选项D"],"answer":单选填正确选项索引整数(从0开始)，简答填空字符串或留空,"score":单选5或简答10,"keywords":["得分关键词"],"reference":"简答题标准答案与要点，单选填空字符串"}'
+  ].filter(Boolean).join('\n');
+
+  const around = point ? `围绕知识点「${point.title}」（教材第 ${point.page} 页）` : '覆盖本课程核心知识点';
+  const user = `请生成 ${n} 道${diff}难度的练习题，${around}。单选与简答均可（建议混合），严格按系统要求只返回 JSON 数组。`;
   let res;
   try {
     res = await callLLM({ messages: [{ role: 'system', content: system }, { role: 'user', content: user }], temperature: 0.7, maxTokens: 1500 });
@@ -3485,11 +3810,8 @@ function closeTutor() {
 function askHint(level, qid) {
   qid = qid || ui.tutorQuestionId;
   if (!qid) return;
-  const q = Q(qid);
-  const chats = ui.aiChats[qid] || (ui.aiChats[qid] = []);
-  chats.push({ role: 'me', text: ['给我一点提示', '再提示一步', '查看完整解析'][level] });
-  chats.push({ role: 'ai', text: mockAi.hint(q, level) });
-  render();
+  const text = ['给我一点提示', '再提示一步', '查看完整解析'][level];
+  askTutor(text, qid);
 }
 
 async function askTutor(text, qid) {
@@ -3504,20 +3826,25 @@ async function askTutor(text, qid) {
   render();
   scrollChatBottom();
 
-  /* 默认用本地模板回答兜底；配置了大模型时调用真实模型 */
   let answer = mockAi.reply(q, text);
   let usedLLM = false;
+  let fallbackReason = '未配置可用的大模型，请从右上角「模型」完成配置';
   if (llmReady()) {
     const messages = buildTutorMessages(chats, q);
     const res = await callLLM({ messages, temperature: 0.6, maxTokens: 700 });
     if (res.ok && res.text.trim()) {
       answer = res.text.trim();
       usedLLM = true;
+      fallbackReason = '';
+    } else {
+      fallbackReason = describeLlmFailure(res);
     }
   }
   pending.text = answer;
   pending.pending = false;
   pending.usedLLM = usedLLM;
+  pending.model = usedLLM ? llmConfig.model : '';
+  pending.fallbackReason = fallbackReason;
   render();
   scrollChatBottom();
 }
