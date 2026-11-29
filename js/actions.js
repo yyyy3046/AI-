@@ -1607,7 +1607,7 @@ async function examBuilderAiGenerate() {
   eb.generating = true; render();
   const res = await generateAiQuestions(db.courseId, eb.pointFilter || '', eb.aiDiff, 3);
   eb.generating = false;
-  if (!res.ok || !res.questions.length) { toast('AI 出题失败，请重试或检查模型配置'); render(); return; }
+  if (!res.ok || !res.questions.length) { toast('AI 出题失败：AI 服务暂不可用，请稍后再试'); render(); return; }
   res.questions.forEach(q => {
     eb.pendingOcr.push({ ...q, reviewSource: 'AI生成' });
   });
@@ -3476,7 +3476,7 @@ async function buildPracticeAi() {
   render();
   const res = await generateAiQuestions(courseId, ui.practicePoint || '', ui.practiceDifficulty || '', ui.practiceCount || 5, focusPointIds);
   ui.practiceGenLoading = false;
-  if (!res.ok) { toast('AI 出题失败，请稍后重试或检查模型配置'); render(); return; }
+  if (!res.ok) { toast('AI 出题失败：AI 服务暂不可用，请稍后再试'); render(); return; }
   if (!res.questions.length) { toast('AI 未返回有效题目，请重试'); render(); return; }
   startPracticePaper(res.questions, courseId);
 }
@@ -3499,7 +3499,7 @@ async function buildPracticeMixed() {
   const res = await generateAiQuestions(courseId, pointId, difficulty, total - examQuestions.length, focusPointIds);
   ui.practiceGenLoading = false;
   if (!res.ok || !res.questions.length) {
-    toast('AI 出题失败，混合组卷未开始，请检查模型配置后重试');
+    toast('AI 出题失败，混合组卷未开始：AI 服务暂不可用，请稍后再试');
     render();
     return;
   }
