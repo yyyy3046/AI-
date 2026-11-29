@@ -2523,7 +2523,7 @@ button.practice-item:hover { border-color: #B9C8FF; }
 }
 
 /* 弹窗内：带连接线的思维导图树 */
-.aimm-tree { --tree-line: #BED2F2; }
+.aimm-tree { --tree-line: #A6C1EB; }
 .aimm-tree-root {
   display: flex; align-items: center; gap: 10px;
   padding: 14px 16px; border-radius: 14px;
@@ -2575,7 +2575,7 @@ button.practice-item:hover { border-color: #B9C8FF; }
 }
 .aimm-tree-leaves::before {
   content: ""; position: absolute; left: 0; top: -10px; bottom: 16px; width: 2px;
-  background: linear-gradient(var(--tree-line), #DCE8FB); border-radius: 2px;
+  background: linear-gradient(var(--tree-line), #C9DCF7); border-radius: 2px;
 }
 .aimm-tree-leaf {
   position: relative; display: flex; flex-direction: column; gap: 5px; align-items: stretch;
