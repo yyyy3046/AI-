@@ -1296,6 +1296,40 @@ function buildAiMindmapCard(courseId, chapterId, fileName, cardId, createdAt) {
   const course = db.courses[courseId];
   const chapter = course?.mindMap.find(ch => ch.id === chapterId);
   if (!course || !chapter) return null;
+  /* 课件导图按讲次组织：把教材小节按 3 节一组归并，并标注该讲在课件中的页码范围 */
+  const rawSections = (chapter.sections || []).map((section, sectionIndex) => ({
+    id: `${cardId}-sec-${sectionIndex}`,
+    title: section.title,
+    points: (section.points || []).map((pointId, pointIndex) => {
+      const point = course.points.find(p => p.id === pointId);
+      if (!point) return null;
+      return {
+        id: `${cardId}-point-${sectionIndex}-${pointIndex}`,
+        title: point.title,
+        page: point.page,
+        formulas: clone(point.formulas || []),
+        params: clone(point.params || []),
+        summary: point.summary || '',
+        excerpt: point.excerpt || '',
+        example: point.example || ''
+      };
+    }).filter(Boolean)
+  })).filter(section => section.points.length);
+  const sections = [];
+  for (let i = 0; i < rawSections.length; i += 3) {
+    const group = rawSections.slice(i, i + 3);
+    const pages = group
+      .flatMap(section => section.points.map(point => Number(point.page) || 0))
+      .filter(page => page > 0);
+    const minPage = pages.length ? Math.min(...pages) : 0;
+    const maxPage = pages.length ? Math.max(...pages) : 0;
+    sections.push({
+      id: `${cardId}-lec-${sections.length + 1}`,
+      title: `第 ${sections.length + 1} 讲`,
+      meta: minPage ? `P${minPage}–P${maxPage}` : '',
+      points: group.flatMap(section => section.points)
+    });
+  }
   return {
     id: cardId,
     chapterId: chapter.id,
@@ -1305,24 +1339,7 @@ function buildAiMindmapCard(courseId, chapterId, fileName, cardId, createdAt) {
     reviewStatus: 'pending',
     reviewedBy: '',
     reviewedAt: null,
-    sections: (chapter.sections || []).map((section, sectionIndex) => ({
-      id: `${cardId}-sec-${sectionIndex}`,
-      title: section.title,
-      points: (section.points || []).map((pointId, pointIndex) => {
-        const point = course.points.find(p => p.id === pointId);
-        if (!point) return null;
-        return {
-          id: `${cardId}-point-${sectionIndex}-${pointIndex}`,
-          title: point.title,
-          page: point.page,
-          formulas: clone(point.formulas || []),
-          params: clone(point.params || []),
-          summary: point.summary || '',
-          excerpt: point.excerpt || '',
-          example: point.example || ''
-        };
-      }).filter(Boolean)
-    }))
+    sections
   };
 }
 
@@ -1386,6 +1403,19 @@ function ensureSeedAiMindMaps() {
     const course = db.courses && db.courses[courseId];
     if (!course) return;
     if (!Array.isArray(course.aiMindMaps)) course.aiMindMaps = [];
+    /* 旧版示例卡片按教材小节组织，升级为课件讲次（含页码范围）结构 */
+    course.aiMindMaps.forEach((card, index) => {
+      if (!card || !String(card.id).includes('-seed-')) return;
+      if ((card.sections || []).some(section => section.meta)) return;
+      const rebuilt = buildAiMindmapCard(courseId, card.chapterId, card.fileName, card.id, card.createdAt);
+      if (!rebuilt) return;
+      rebuilt.reviewStatus = card.reviewStatus;
+      rebuilt.reviewedBy = card.reviewedBy;
+      rebuilt.reviewedAt = card.reviewedAt;
+      course.aiMindMaps[index] = rebuilt;
+      changed = true;
+    });
+    if (changed && db.courseId === courseId) db.aiMindMaps = course.aiMindMaps;
     if (course.aiMindMaps.length > 0) return;
     const chapters = (course.mindMap || []).slice(0, 2);
     if (!chapters.length) return;

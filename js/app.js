@@ -452,9 +452,16 @@ document.addEventListener('click', async event => {
     case 'export-ai-map-pdf':
       exportAiMindmapPdf(id);
       break;
+    case 'toggle-ai-chapter': {
+      ui.aiChapterOpen = ui.aiChapterOpen || {};
+      ui.aiChapterOpen[id] = ui.aiChapterOpen[id] !== true;
+      render();
+      break;
+    }
     case 'toggle-ai-tree-node': {
       ui.aiTreeCollapsed = ui.aiTreeCollapsed || {};
-      ui.aiTreeCollapsed[id] = ui.aiTreeCollapsed[id] !== true;
+      const isCollapsed = ui.aiTreeCollapsed[id] !== false;
+      ui.aiTreeCollapsed[id] = !isCollapsed;
       render();
       break;
     }

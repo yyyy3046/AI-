@@ -695,24 +695,32 @@ function aiMindmapChapters(cards) {
   const visibleCards = filter === 'all' ? cards : cards.filter(card => card.chapterId === filter);
   const blocks = visibleCards.map(card => {
     const reviewed = card.reviewStatus === 'reviewed';
-    return `<section class="aimm-chapter-block">
+    const open = (ui.aiChapterOpen || {})[card.id] === true;
+    const sections = card.sections || [];
+    const preview = sections.slice(0, 3).map(section => `<span class="aimm-preview-chip">${esc(section.title)}${section.meta ? ` · ${esc(section.meta)}` : ''}</span>`).join('');
+    return `<section class="aimm-chapter-block ${open ? 'is-open' : ''}">
       <div class="aimm-chapter-head">
         <div class="aimm-chapter-head-main">
           <span class="aimm-chapter-icon">AI</span>
           <div>
-            <div class="aimm-chapter-source">${esc(card.fileName)}</div>
-            <div class="sub">${(card.sections || []).length} 个小节 · ${aiMindmapPointCount(card)} 个知识点 · 点击小节结点展开或收起</div>
+            <div class="aimm-chapter-source">${esc(card.title)}</div>
+            <div class="sub">${sections.length} 讲 · ${aiMindmapPointCount(card)} 个知识点</div>
           </div>
         </div>
-        <span class="badge ${reviewed ? 'success' : 'warning'}">${reviewed ? '已复核' : '待复核'}</span>
+        <div class="aimm-chapter-actions">
+          <span class="badge ${reviewed ? 'success' : 'warning'}">${reviewed ? '已复核' : '待复核'}</span>
+          <button type="button" class="btn btn-sm aimm-chapter-toggle" data-act="toggle-ai-chapter" data-id="${esc(card.id)}" aria-expanded="${open}">${open ? '收起' : '展开导图'}</button>
+        </div>
       </div>
-      <div class="aimm-canvas-hint">左右滑动查看完整导图</div>
-      <div class="aimm-canvas-scroll">${aiMindmapCanvas(card)}</div>
+      ${open
+        ? `<div class="aimm-canvas-hint">左右滑动查看完整导图 · 点击小节结点展开知识点</div>
+           <div class="aimm-canvas-scroll">${aiMindmapCanvas(card)}</div>`
+        : `<div class="aimm-chapter-preview"><span class="aimm-preview-label">讲次</span>${preview}${sections.length > 3 ? `<span class="aimm-preview-more">+${sections.length - 3}</span>` : ''}</div>`}
     </section>`;
   }).join('');
   return `<section class="aimm-panel aimm-panel-compact">
     <div class="aimm-compact-head">
-      <div><h2>PPT 章节思维导图</h2><div class="sub">每个章节独立展示，点击小节可收起或展开</div></div>
+      <div><h2>PPT 章节思维导图</h2><div class="sub">仅含课件实际讲解的章节 · 按讲次与课件页码组织</div></div>
       <span class="badge ai">${cards.length} 章</span>
     </div>
     <div class="aimm-chapter-filter">
@@ -783,10 +791,10 @@ function aiMindmapCardView(card) {
 
 /* 横向思维导图：章节在左，小节与知识点逐层向右延伸（可逐节展开/收起） */
 function aiMindmapCanvas(card) {
-  const rowH = 94;
-  const padTop = 30;
-  const colX = [0, 220, 472];
-  const colW = [180, 190, 260];
+  const rowH = 76;
+  const padTop = 24;
+  const colX = [0, 186, 396];
+  const colW = [148, 164, 218];
   const collapsed = ui.aiTreeCollapsed || {};
   const nodes = [];
   const links = [];
@@ -799,12 +807,12 @@ function aiMindmapCanvas(card) {
       id: section.id,
       type: 'section',
       title: section.title,
-      meta: `${(section.points || []).length} 个知识点`,
+      meta: section.meta ? `${section.meta} · ${(section.points || []).length} 个知识点` : `${(section.points || []).length} 个知识点`,
       x: colX[1],
       w: colW[1],
       children: []
     };
-    if (collapsed[section.id] !== true && section.points?.length) {
+    if (collapsed[section.id] === false && section.points?.length) {
       node.children = section.points.map(point => ({
         id: point.id,
         type: 'point',

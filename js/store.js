@@ -76,6 +76,8 @@ const ui = {
   accountModalOpen: false,
   /* 学生端 PPT 导图树：小节收起状态，默认展开 */
   aiTreeCollapsed: {},
+  /* 学生端章节块是否展开导图：默认收起，点一下才出现 */
+  aiChapterOpen: {},
   /* 学生管理确认弹窗：{ kind: 'remove' | 'reset', studentId, classId } */
   studentAction: null,
   llmPending: false,

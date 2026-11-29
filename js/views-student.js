@@ -94,7 +94,7 @@ function learnView() {
       </div>
     </div>
     ${tab === 'map'
-      ? `<div class="card-body" style="padding:0">${aiMindmapPanel()}<div class="aimm-legacy"><div class="aimm-legacy-head"><h3>原有思维导图</h3></div>${mindmapView()}</div></div>`
+      ? `<div class="card-body" style="padding:0">${aiMindmapPanel()}<div class="aimm-legacy"><div class="aimm-legacy-head"><div><h3>${esc((db.course && db.course.name) || '本课程')} · 全书知识框架</h3><div class="sub">教材完整 ${db.mindMap.length} 章 · 与上方课件导图分开维护</div></div><span class="badge">全书</span></div>${mindmapView()}</div></div>`
       : tab === 'visual'
         ? physicsVisualizationsView()
         : tab === 'check'
