@@ -1378,4 +1378,6 @@ if (restoredRole) {
   saveDb();
   history.replaceState(null, '', '#/login');
 }
+/* 首次进入补 2 张章节导图示例卡片，保证卡片罗列不为空 */
+ensureSeedAiMindMaps();
 render();

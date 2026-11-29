@@ -1366,6 +1366,40 @@ function runGeneration(fileName, chapterId) {
   }, 650 * GEN_STEPS.length + 300);
 }
 
+/**
+ * 首次进入时若某门课还没有任何章节导图卡片，则根据已上传课件自动补 2 张示例卡片，
+ * 保证“PPT 章节思维导图”的卡片罗列不为空。标记为已复核，师生两端均可见。
+ * 已有卡片（无论用户生成还是删除后为空之外的情况）不覆盖。
+ */
+function ensureSeedAiMindMaps() {
+  let changed = false;
+  const now = Date.now();
+  (SUBJECT_ORDER || []).forEach(courseId => {
+    const course = db.courses && db.courses[courseId];
+    if (!course) return;
+    if (!Array.isArray(course.aiMindMaps)) course.aiMindMaps = [];
+    if (course.aiMindMaps.length > 0) return;
+    const chapters = (course.mindMap || []).slice(0, 2);
+    if (!chapters.length) return;
+    const reviewer = (TEACHERS.find(t => t.courseId === courseId) || {}).name || '教师';
+    chapters.forEach((chapter, i) => {
+      const cardId = `ai-map-${courseId}-seed-${i}`;
+      const card = buildAiMindmapCard(courseId, chapter.id, course.courseware.fileName, cardId, now - i * 60000);
+      if (!card) return;
+      card.reviewStatus = 'reviewed';
+      card.reviewedBy = reviewer;
+      card.reviewedAt = now;
+      course.aiMindMaps.push(card);
+    });
+    if (course.aiMindMaps.length && db.courseId === courseId) {
+      db.aiMindMaps = course.aiMindMaps;
+    }
+    changed = true;
+  });
+  if (changed) saveDb();
+  return changed;
+}
+
 /* ---------------- 题目编辑与发布 ---------------- */
 
 function openQuestionEditor(qid) {
