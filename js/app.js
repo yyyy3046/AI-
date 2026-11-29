@@ -1282,23 +1282,21 @@ window.addEventListener('storage', event => {
   render();
 });
 
-/* 登录态持久化：刷新/重开页面后保留登录，仅主动「退出登录」才清除会话；
-   扫码带 ?join= 时仍走登录页，保证扫码入班流程不变。 */
+/* 登录态持久化：无论是否带 join 参数都先恢复有效会话，仅主动「退出登录」才清除；
+   未登录的扫码用户仍通过 pendingJoin 在登录后自动入班。 */
 const joinQuery = new URLSearchParams(location.search).get('join');
 if (joinQuery) ui.pendingJoin = joinQuery.trim();
 
 let restoredRole = null;
-if (!joinQuery) {
-  const s = db.session || {};
-  if (s.role === 'teacher' && s.teacherId && TEACHERS.some(t => t.id === s.teacherId)) {
-    restoredRole = 'teacher';
-    const teacher = TEACHERS.find(t => t.id === s.teacherId);
-    const owned = coursesOfTeacher(teacher.id);
-    const target = owned.some(c => c.id === db.courseId) ? db.courseId : teacher.courseId;
-    if (db.courseId !== target) useCourse(db, target);
-  } else if (s.role === 'student' && s.userId) {
-    restoredRole = 'student';
-  }
+const s = db.session || {};
+if (s.role === 'teacher' && s.teacherId && TEACHERS.some(t => t.id === s.teacherId)) {
+  restoredRole = 'teacher';
+  const teacher = TEACHERS.find(t => t.id === s.teacherId);
+  const owned = coursesOfTeacher(teacher.id);
+  const target = owned.some(c => c.id === db.courseId) ? db.courseId : teacher.courseId;
+  if (db.courseId !== target) useCourse(db, target);
+} else if (s.role === 'student' && s.userId) {
+  restoredRole = 'student';
 }
 
 if (restoredRole) {

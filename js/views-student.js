@@ -658,13 +658,21 @@ function practiceSelfView() {
     { id: 'ai', icon: 'AI', title: 'AI 出新题', desc: '围绕薄弱知识点变化考法，现场生成练习。', tag: ready ? '模型已就绪' : '需配置模型' },
     { id: 'mixed', icon: '混', title: '真题 + AI 混合', desc: '两类题穿插组卷，既熟悉考法又强化迁移。', tag: ready ? '各约一半' : '需配置模型' }
   ];
-  const sourceCards = sourceOptions.map(item => `
-    <button type="button" class="practice-source-option ${source === item.id ? 'active' : ''}" data-act="practice-source" data-id="${item.id}" aria-pressed="${source === item.id}">
-      <span class="practice-source-icon">${item.icon}</span>
-      <b>${item.title}</b>
-      <small>${item.desc}</small>
-      <span class="practice-source-tag ${!ready && item.id !== 'exam' ? 'warn' : ''}">${item.tag}</span>
-    </button>`).join('');
+  const sourceCards = sourceOptions.map(item => {
+    const needsModel = !ready && item.id !== 'exam';
+    return `
+    <div class="practice-source-option ${source === item.id ? 'active' : ''}">
+      <button type="button" class="practice-source-select" data-act="practice-source" data-id="${item.id}" aria-pressed="${source === item.id}">
+        <span class="practice-source-icon">${item.icon}</span>
+        <b>${item.title}</b>
+        <small>${item.desc}</small>
+      </button>
+      <div class="practice-source-footer">
+        <span class="practice-source-tag ${needsModel ? 'warn' : ''}">${item.tag}</span>
+        ${needsModel ? `<button type="button" class="btn btn-sm practice-source-config" data-act="open-llm-settings" aria-label="配置模型后使用${item.title}">去配置模型</button>` : ''}
+      </div>
+    </div>`;
+  }).join('');
   const sourceTitle = sourceOptions.find(item => item.id === source).title;
   const startLabel = ui.practiceGenLoading && source !== 'exam'
     ? 'AI 正在出题…'
