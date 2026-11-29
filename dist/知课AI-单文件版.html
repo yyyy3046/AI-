@@ -648,8 +648,8 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .aimm-map-hint { padding: 0 16px 10px; font-size: 11px; color: var(--text-3); }
 .aimm-map-scroll {
   display: flex; align-items: flex-start; overflow: auto; max-height: 600px;
-  padding: 8px 18px 22px; overscroll-behavior: contain; scrollbar-gutter: stable;
-  background: linear-gradient(180deg, #FBFCFF 0%, var(--surface) 72px); border-top: 1px solid var(--border);
+  padding: 4px 12px 10px; overscroll-behavior: contain;
+  background: var(--surface); border-top: 1px solid var(--border);
 }
 .aimm-editor { border-top: 1px solid var(--border); background: var(--surface); }
 .aimm-legacy { border-top: 10px solid var(--bg); }
@@ -659,33 +659,32 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 }
 .aimm-legacy-head h3 { font-size: 15px; }
 
-/* 卡片式章节导图详情：小节卡片 + 知识点卡片网格，替代完整思维导图树 */
+/* 卡片式章节导图详情：小节卡片 + 知识点卡片网格（紧凑朴素版，去装饰、减空白） */
 .aimm-map-scroll.aimm-cardview-scroll { display: block; }
-.aimm-cardview { display: flex; flex-direction: column; gap: 12px; padding: 6px 2px 10px; }
-.aimm-sec-card { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); overflow: hidden; }
+.aimm-cardview { display: flex; flex-direction: column; gap: 8px; padding: 2px 0 4px; }
+.aimm-sec-card { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); overflow: hidden; }
 .aimm-sec-head {
-  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  padding: 12px 14px; background: #FAFBFE; border: none; cursor: pointer;
-  font-family: inherit; text-align: left; color: var(--text); transition: background .15s;
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 12px; background: #FAFBFE; border: none; cursor: pointer;
+  font-family: inherit; text-align: left; color: var(--text);
 }
 .aimm-sec-head:hover { background: #F2F5FC; }
-.aimm-sec-title { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 700; color: #35405A; }
-.aimm-sec-toggle { display: inline-block; width: 14px; color: var(--brand); font-weight: 700; }
+.aimm-sec-title { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #35405A; }
+.aimm-sec-toggle { display: inline-block; width: 12px; color: var(--brand); font-weight: 700; }
 .aimm-sec-count { font-size: 11px; color: var(--text-3); flex-shrink: 0; }
-.aimm-point-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; padding: 12px 14px; border-top: 1px solid var(--border); background: #fff; }
+.aimm-point-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; padding: 8px 10px; align-items: start; border-top: 1px solid var(--border); background: #fff; }
 .aimm-point-card {
-  display: flex; flex-direction: column; gap: 7px; min-width: 0; padding: 12px;
-  border: 1px solid var(--border); border-radius: 10px; background: #fff; cursor: pointer;
+  display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 8px 10px;
+  border: 1px solid var(--border); border-radius: 6px; background: #fff; cursor: pointer;
   font-family: inherit; text-align: left; color: var(--text);
-  transition: border-color .15s, box-shadow .15s, transform .15s;
 }
-.aimm-point-card:hover { border-color: var(--brand); box-shadow: 0 6px 16px rgba(23,32,51,.08); transform: translateY(-2px); }
-.aimm-point-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-.aimm-point-title { font-size: 13px; font-weight: 650; line-height: 1.45; }
-.aimm-point-page { font-size: 10.5px; color: var(--text-3); background: var(--bg); border-radius: 6px; padding: 2px 6px; flex-shrink: 0; white-space: nowrap; }
-.aimm-point-formula { display: block; font-size: 12px; color: var(--brand-dark); background: var(--brand-soft); border-radius: 6px; padding: 5px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.aimm-point-more { margin-top: auto; font-size: 11px; color: var(--brand); font-weight: 650; }
-.aimm-sec-empty, .aimm-cardview-empty { padding: 14px; font-size: 12px; color: var(--text-3); text-align: center; }
+.aimm-point-card:hover { border-color: var(--brand); }
+.aimm-point-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+.aimm-point-title { font-size: 12.5px; font-weight: 600; line-height: 1.4; }
+.aimm-point-page { font-size: 10px; color: var(--text-3); padding: 1px 0; flex-shrink: 0; white-space: nowrap; }
+.aimm-point-formula { display: block; font-size: 12px; color: var(--brand-dark); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aimm-point-more { margin-top: 2px; font-size: 11px; color: var(--brand); font-weight: 500; }
+.aimm-sec-empty, .aimm-cardview-empty { padding: 10px; font-size: 12px; color: var(--text-3); text-align: center; }
 
 @media (max-width: 700px) {
   .aimm-panel-head, .aimm-detail-head { flex-direction: column; }
