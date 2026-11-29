@@ -15,7 +15,7 @@ async function doLogin(username, password) {
 
   const teacher = TEACHERS.find(t => t.username === user);
   if (teacher) {
-    if (passHash !== teacher.passHash) {
+    if (passHash !== accountPassHash(teacher)) {
       showLoginError('密码错误，请重新输入');
       return;
     }
@@ -26,7 +26,7 @@ async function doLogin(username, password) {
 
   const student = STUDENTS.find(s => s.username === user);
   if (student) {
-    if (passHash !== student.passHash) {
+    if (passHash !== accountPassHash(student)) {
       showLoginError('密码错误，请重新输入');
       return;
     }
@@ -2896,7 +2896,7 @@ function setFillAnswer(qid, value) {
 
 /* ---------------- 照片作答 ---------------- */
 
-/** 压缩图片为 dataURL：最长边 1000px、JPEG 0.72，避免撑爆本地存储 */
+/** 压缩图片为 JPEG dataURL：最长边 1000px、质量 0.72；随后写入 IndexedDB，答案只保留引用 key */
 function compressImageFile(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -2966,7 +2966,12 @@ async function handleAnswerFiles(fileList, kind, qid) {
   if (ref.images.length >= MAX_ANSWER_IMAGES) { toast(`每题最多上传 ${MAX_ANSWER_IMAGES} 张图片`); return; }
   for (const f of files) {
     if (ref.images.length >= MAX_ANSWER_IMAGES) { toast(`每题最多上传 ${MAX_ANSWER_IMAGES} 张图片`); break; }
-    try { ref.images.push(await compressImageFile(f)); }
+    try {
+      const dataUrl = await compressImageFile(f);
+      /* 图片 Blob 存 IndexedDB，答案里只保留引用 key，避免 dataURL 写入本地键值存储 */
+      try { ref.images.push(await answerImagePut(dataUrl)); }
+      catch (error) { ref.images.push(dataUrl); toast('图片库不可用，本次图片仅临时保存'); }
+    }
     catch (e) { toast('图片读取失败，请重试'); }
   }
   if (kind === 'draft') { persistQuizDraftNow(); startNextQuizQuestion(qid); }
@@ -2980,9 +2985,46 @@ function removeAnswerImage(kind, qid, idx) {
   }
   const ref = answerStateRef(kind, qid);
   if (!ref || !Array.isArray(ref.images)) return;
+  /* 只移除答案引用；图片记录可能已被提交记录共用，不在此删除 IndexedDB 内容 */
   ref.images.splice(Number(idx), 1);
   if (kind === 'draft') persistQuizDraftNow();
   render();
+}
+
+/** 把历史 dataURL 作答图片迁移到 IndexedDB，答案改存引用 key，释放本地键值存储空间 */
+async function migrateAnswerImagesToIdb() {
+  if (db.answerImagesMigrated || typeof answerImagePut !== 'function') return;
+  const seen = new WeakSet();
+  let changed = false;
+  const walk = async (node) => {
+    if (!node || typeof node !== 'object' || seen.has(node)) return;
+    seen.add(node);
+    if (Array.isArray(node)) {
+      for (const item of node) await walk(item);
+      return;
+    }
+    if (Array.isArray(node.images)) {
+      for (let i = 0; i < node.images.length; i++) {
+        const src = node.images[i];
+        if (typeof src !== 'string' || src.indexOf('data:image') !== 0) continue;
+        try {
+          node.images[i] = await answerImagePut(src);
+          changed = true;
+        } catch (error) {
+          console.warn('迁移作答图片失败', error);
+        }
+      }
+    }
+    for (const key of Object.keys(node)) await walk(node[key]);
+  };
+  try {
+    await walk(db);
+  } catch (error) {
+    console.warn('迁移作答图片失败', error);
+  }
+  db.answerImagesMigrated = 1;
+  saveDb();
+  if (changed) render();
 }
 
 function openPreviewImage(src) { ui.previewImage = src || null; render(); }
@@ -3935,6 +3977,107 @@ function openLlmSettings() {
 function closeLlmSettings() {
   ui.llmSettingsOpen = false;
   render();
+}
+
+/* ---------------- 账号设置与数据备份 ---------------- */
+
+function openAccountSettings() {
+  ui.accountModalOpen = true;
+  render();
+}
+
+function closeAccountSettings() {
+  ui.accountModalOpen = false;
+  render();
+}
+
+/** 修改当前登录账号的密码：校验旧密码后写入 SHA-256 覆盖值 */
+async function savePasswordChange(form) {
+  if (!form) return;
+  const account = currentAccount();
+  const oldPass = String(form.oldPassword.value || '');
+  const newPass = String(form.newPassword.value || '');
+  const confirmPass = String(form.confirmPassword.value || '');
+  if (!oldPass || !newPass || !confirmPass) { toast('请完整填写当前密码、新密码和确认密码'); return; }
+  if (newPass.length < 6) { toast('新密码至少 6 位'); return; }
+  if (newPass !== confirmPass) { toast('两次输入的新密码不一致'); return; }
+  if (newPass === oldPass) { toast('新密码不能与当前密码相同'); return; }
+  const oldHash = await hashPassword(oldPass);
+  if (oldHash !== accountPassHash(account)) { toast('当前密码不正确'); return; }
+  setAccountPassHash(account.id, await hashPassword(newPass));
+  saveDb();
+  form.reset();
+  toast('密码已更新，下次登录请使用新密码');
+}
+
+/** 导出整库备份（课程、班级、作答、错题、提问、课件索引） */
+function exportBackup() {
+  const pad = n => String(n).padStart(2, '0');
+  const d = new Date();
+  const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
+  const payload = { app: 'zhike-ai', exportedAt: d.toISOString(), data: db };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `知课AI-整库备份-${stamp}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast('已导出整库备份');
+}
+
+/** 从备份文件恢复：校验版本后覆盖本地数据并刷新 */
+function importBackup(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(String(reader.result || ''));
+      const data = parsed && parsed.data ? parsed.data : parsed;
+      if (!data || data.version !== 5 || !data.courses) throw new Error('不是知课 AI 的整库备份');
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      toast('备份已恢复，正在刷新…');
+      setTimeout(() => location.reload(), 600);
+    } catch (err) {
+      toast(`备份文件无效：${err.message || '无法解析'}`);
+    }
+  };
+  reader.readAsText(file);
+}
+
+/** 打开学生管理确认弹窗（移出班级 / 重置密码） */
+function askStudentAction(kind, studentId) {
+  const cls = currentClass();
+  if (!cls) { toast('请先选择班级'); return; }
+  ui.studentAction = { kind, studentId, classId: cls.id };
+  render();
+}
+
+function closeStudentAction() {
+  ui.studentAction = null;
+  render();
+}
+
+function confirmStudentAction() {
+  const act = ui.studentAction;
+  ui.studentAction = null;
+  if (!act) return;
+  const student = STUDENTS.find(s => s.id === act.studentId);
+  if (!student) { render(); return; }
+  if (act.kind === 'remove') {
+    if (db.studentClasses && db.studentClasses[student.id] === act.classId) delete db.studentClasses[student.id];
+    if (db.session.role === 'student' && db.session.userId === student.id && db.studentClassId === act.classId) db.studentClassId = null;
+    saveDb();
+    render();
+    toast(`已将${student.name}移出班级，学习记录仍保留`);
+    return;
+  }
+  setAccountPassHash(student.id, student.passHash);
+  saveDb();
+  render();
+  toast(`已将${student.name}的密码重置为初始密码`);
 }
 
 function applyLlmPreset(key) {

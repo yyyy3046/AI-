@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -2490,6 +2490,23 @@ button.practice-item:hover { border-color: #B9C8FF; }
   .sc-note { grid-column: 2 / -1; }
   .sc-head .sc-expect, .sc-head .sc-note { display: none; }
   .latex-note { white-space: normal; }
+}
+
+/* ============ 账号与数据管理 ============ */
+.account-modal { width: 520px; }
+.account-summary { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+.account-section-title { font-size: 13px; font-weight: 600; margin: 0 0 10px; }
+.backup-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 0; border-bottom: 1px dashed var(--border);
+}
+.backup-row:last-of-type { border-bottom: none; padding-bottom: 0; }
+.backup-row > div { min-width: 0; }
+.backup-row b { font-size: 12.5px; }
+.roster-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+@media (max-width: 560px) {
+  .backup-row { flex-direction: column; align-items: flex-start; }
+  .backup-row .btn { width: 100%; text-align: center; }
 }
 
 </style>
@@ -7189,6 +7206,24 @@ function currentStudentId() {
   return currentStudent().id;
 }
 
+/** 当前登录账号（教师或学生） */
+function currentAccount() {
+  return db.session.role === 'teacher' ? currentTeacher() : currentStudent();
+}
+
+/** 账号当前生效的口令哈希：本地改过密码后优先使用新哈希 */
+function accountPassHash(account) {
+  if (!account) return '';
+  const overrides = db.accountPassHashes || {};
+  return Object.prototype.hasOwnProperty.call(overrides, account.id) ? overrides[account.id] : account.passHash;
+}
+
+function setAccountPassHash(accountId, hash) {
+  if (!db.accountPassHashes || typeof db.accountPassHashes !== 'object') db.accountPassHashes = {};
+  if (hash) db.accountPassHashes[accountId] = hash;
+  else delete db.accountPassHashes[accountId];
+}
+
 function currentTeacher() {
   return TEACHERS.find(t => t.id === db.session.teacherId) || TEACHERS[0];
 }
@@ -7416,6 +7451,8 @@ function buildSeed() {  const seed = {
     studentClasses: {
       s2: 'c-ai-2401', s3: 'c-ai-2401', s4: 'c-ai-2401', s5: 'c-ai-2401', s6: 'c-ai-2401'
     },
+    /* 本地修改过的账号口令哈希：{ 账号id: SHA-256 }，未修改时使用账号默认哈希 */
+    accountPassHashes: {},
     redoRecords: [],
     reviewList: [],
     submissions: [],
@@ -7617,6 +7654,185 @@ function buildSeed() {  const seed = {
 
   globalThis.deckStoreClear = async function deckStoreClear() {
     await deckStoreOperate('清空课件', 'readwrite', store => store.clear());
+  };
+})();
+
+</script>
+<script>
+/* ===== js/image-store.js ===== */
+/* 作答图片 IndexedDB 持久化：图片 Blob 存 IndexedDB，答案里只保留引用 key。
+   与 deck-store.js 采用同一策略，避免 dataURL 写入本地键值存储撑爆容量。 */
+(() => {
+  'use strict';
+
+  const DB_NAME = 'zhike-ai-answer-images';
+  const STORE_NAME = 'images';
+  const PREFIX = 'idb-img:';
+  const PLACEHOLDER = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  /* key → objectURL，避免同一图片重复解码 */
+  const urlCache = new Map();
+
+  function storeError(action, error) {
+    const detail = error && error.message ? `：${error.message}` : '';
+    return new Error(`${action}失败${detail}`);
+  }
+
+  function openStore() {
+    return new Promise((resolve, reject) => {
+      let request;
+      try {
+        if (!globalThis.indexedDB) {
+          reject(new Error('当前浏览器不支持 IndexedDB，无法保存作答图片'));
+          return;
+        }
+        request = globalThis.indexedDB.open(DB_NAME, 1);
+      } catch (error) {
+        reject(storeError('打开作答图片库', error));
+        return;
+      }
+
+      let settled = false;
+      request.onupgradeneeded = () => {
+        try {
+          const db = request.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) {
+            db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+          }
+        } catch (error) {
+          settled = true;
+          reject(storeError('初始化作答图片库', error));
+        }
+      };
+      request.onsuccess = () => {
+        if (settled) {
+          request.result.close();
+          return;
+        }
+        settled = true;
+        resolve(request.result);
+      };
+      request.onerror = () => {
+        if (settled) return;
+        settled = true;
+        reject(storeError('打开作答图片库', request.error));
+      };
+      request.onblocked = () => {
+        if (settled) return;
+        settled = true;
+        reject(new Error('作答图片库正被其他页面占用，请关闭相关页面后重试'));
+      };
+    });
+  }
+
+  async function operate(action, mode, operation) {
+    let db;
+    try {
+      db = await openStore();
+    } catch (error) {
+      if (error && error.message && /作答图片|IndexedDB/.test(error.message)) throw error;
+      throw storeError(action, error);
+    }
+
+    return new Promise((resolve, reject) => {
+      let result;
+      let settled = false;
+      const finish = (error) => {
+        if (settled) return;
+        settled = true;
+        db.close();
+        if (error) reject(error);
+        else resolve(result);
+      };
+
+      try {
+        const transaction = db.transaction(STORE_NAME, mode);
+        const request = operation(transaction.objectStore(STORE_NAME));
+        request.onsuccess = () => { result = request.result; };
+        request.onerror = () => finish(storeError(action, request.error));
+        transaction.oncomplete = () => finish();
+        transaction.onerror = () => finish(storeError(action, transaction.error));
+        transaction.onabort = () => finish(storeError(action, transaction.error));
+      } catch (error) {
+        finish(storeError(action, error));
+      }
+    });
+  }
+
+  function dataUrlToBlob(dataUrl) {
+    const match = /^data:([^;,]*)(;base64)?,([\s\S]*)$/.exec(dataUrl);
+    if (!match) return null;
+    const type = match[1] || 'image/jpeg';
+    const raw = match[2] ? atob(match[3]) : decodeURIComponent(match[3]);
+    const bytes = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+    return new Blob([bytes], { type });
+  }
+
+  /** 判断答案图片字段是否为 IndexedDB 引用 key */
+  globalThis.answerImageKey = function answerImageKey(value) {
+    return typeof value === 'string' && value.indexOf(PREFIX) === 0 ? value : null;
+  };
+
+  /** 同步取渲染用 src：引用 key 命中缓存则返回 objectURL，否则返回占位图等待 hydrate */
+  globalThis.answerImageSrc = function answerImageSrc(value) {
+    const key = answerImageKey(value);
+    if (!key) return value || PLACEHOLDER;
+    return urlCache.get(key) || PLACEHOLDER;
+  };
+
+  /** 保存图片（dataURL 或 Blob），返回引用 key */
+  globalThis.answerImagePut = async function answerImagePut(source) {
+    const blob = typeof source === 'string' ? dataUrlToBlob(source) : source;
+    if (!blob) throw new Error('保存作答图片失败：图片数据格式不正确');
+    const key = `${PREFIX}${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    await operate('保存作答图片', 'readwrite', store => store.put({
+      id: key,
+      blob,
+      type: blob.type || 'image/jpeg',
+      createdAt: Date.now()
+    }));
+    urlCache.set(key, URL.createObjectURL(blob));
+    return key;
+  };
+
+  /** 读取引用 key 对应的 objectURL */
+  globalThis.answerImageUrl = async function answerImageUrl(key) {
+    if (!key) return '';
+    if (urlCache.has(key)) return urlCache.get(key);
+    const record = await operate('读取作答图片', 'readonly', store => store.get(key));
+    if (!record || !record.blob) return '';
+    const url = URL.createObjectURL(record.blob);
+    urlCache.set(key, url);
+    return url;
+  };
+
+  globalThis.answerImageClear = async function answerImageClear() {
+    urlCache.forEach(url => URL.revokeObjectURL(url));
+    urlCache.clear();
+    await operate('清空作答图片', 'readwrite', store => store.clear());
+  };
+
+  /** 渲染后把 [data-answer-image] 占位图替换为 IndexedDB 中的真实图片 */
+  globalThis.hydrateAnswerImages = async function hydrateAnswerImages(rootNode) {
+    const scope = rootNode || document;
+    const nodes = Array.from(scope.querySelectorAll('[data-answer-image]'));
+    for (const node of nodes) {
+      if (node.dataset.answerImageReady === '1') continue;
+      const key = node.getAttribute('data-answer-image');
+      try {
+        const url = await answerImageUrl(key);
+        if (url) {
+          node.src = url;
+          node.dataset.answerImageReady = '1';
+        } else {
+          node.alt = '图片已失效';
+          node.classList.add('ans-img-missing');
+        }
+      } catch (error) {
+        node.alt = '图片读取失败';
+        node.classList.add('ans-img-missing');
+      }
+    }
   };
 })();
 
@@ -8294,6 +8510,9 @@ const ui = {
   exTargets: null,
   reviewPointId: null,
   llmSettingsOpen: false,
+  accountModalOpen: false,
+  /* 学生管理确认弹窗：{ kind: 'remove' | 'reset', studentId, classId } */
+  studentAction: null,
   llmPending: false,
   resetConfirmOpen: false,
   /* 发布/修改任务时间弹窗：新建 { qid, mode }，编辑 { assignmentId } */
@@ -8326,6 +8545,7 @@ function loadDb() {
         /* 多学生账号：旧数据没有入班映射时补一个空表，并把原有班级归给 s1 */
         if (!parsed.studentClasses || typeof parsed.studentClasses !== 'object') parsed.studentClasses = {};
         if (!parsed.studentClasses.s1 && parsed.studentClassId) parsed.studentClasses.s1 = parsed.studentClassId;
+        if (!parsed.accountPassHashes || typeof parsed.accountPassHashes !== 'object') parsed.accountPassHashes = {};
         /* 旧版本预置的模拟提交不参与任何真实学习流程，仅保留学生本人实际产生的记录。 */
         const storedSubmissions = Array.isArray(parsed.submissions) ? parsed.submissions : [];
         parsed.submissions = storedSubmissions.filter(s =>
@@ -8403,6 +8623,7 @@ function saveDb() {
 
 function resetDb() {
   if (typeof deckStoreClear === 'function') deckStoreClear().catch(err => console.warn('清理本地上传课件失败', err));
+  if (typeof answerImageClear === 'function') answerImageClear().catch(err => console.warn('清理本地作答图片失败', err));
   if (typeof releaseSlideDeckAssets === 'function') releaseSlideDeckAssets();
   if (typeof slideDeckLoadToken !== 'undefined') ++slideDeckLoadToken;
   db = buildSeed();
@@ -9409,7 +9630,7 @@ async function doLogin(username, password) {
 
   const teacher = TEACHERS.find(t => t.username === user);
   if (teacher) {
-    if (passHash !== teacher.passHash) {
+    if (passHash !== accountPassHash(teacher)) {
       showLoginError('密码错误，请重新输入');
       return;
     }
@@ -9420,7 +9641,7 @@ async function doLogin(username, password) {
 
   const student = STUDENTS.find(s => s.username === user);
   if (student) {
-    if (passHash !== student.passHash) {
+    if (passHash !== accountPassHash(student)) {
       showLoginError('密码错误，请重新输入');
       return;
     }
@@ -12290,7 +12511,7 @@ function setFillAnswer(qid, value) {
 
 /* ---------------- 照片作答 ---------------- */
 
-/** 压缩图片为 dataURL：最长边 1000px、JPEG 0.72，避免撑爆本地存储 */
+/** 压缩图片为 JPEG dataURL：最长边 1000px、质量 0.72；随后写入 IndexedDB，答案只保留引用 key */
 function compressImageFile(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -12360,7 +12581,12 @@ async function handleAnswerFiles(fileList, kind, qid) {
   if (ref.images.length >= MAX_ANSWER_IMAGES) { toast(`每题最多上传 ${MAX_ANSWER_IMAGES} 张图片`); return; }
   for (const f of files) {
     if (ref.images.length >= MAX_ANSWER_IMAGES) { toast(`每题最多上传 ${MAX_ANSWER_IMAGES} 张图片`); break; }
-    try { ref.images.push(await compressImageFile(f)); }
+    try {
+      const dataUrl = await compressImageFile(f);
+      /* 图片 Blob 存 IndexedDB，答案里只保留引用 key，避免 dataURL 写入本地键值存储 */
+      try { ref.images.push(await answerImagePut(dataUrl)); }
+      catch (error) { ref.images.push(dataUrl); toast('图片库不可用，本次图片仅临时保存'); }
+    }
     catch (e) { toast('图片读取失败，请重试'); }
   }
   if (kind === 'draft') { persistQuizDraftNow(); startNextQuizQuestion(qid); }
@@ -12374,9 +12600,46 @@ function removeAnswerImage(kind, qid, idx) {
   }
   const ref = answerStateRef(kind, qid);
   if (!ref || !Array.isArray(ref.images)) return;
+  /* 只移除答案引用；图片记录可能已被提交记录共用，不在此删除 IndexedDB 内容 */
   ref.images.splice(Number(idx), 1);
   if (kind === 'draft') persistQuizDraftNow();
   render();
+}
+
+/** 把历史 dataURL 作答图片迁移到 IndexedDB，答案改存引用 key，释放本地键值存储空间 */
+async function migrateAnswerImagesToIdb() {
+  if (db.answerImagesMigrated || typeof answerImagePut !== 'function') return;
+  const seen = new WeakSet();
+  let changed = false;
+  const walk = async (node) => {
+    if (!node || typeof node !== 'object' || seen.has(node)) return;
+    seen.add(node);
+    if (Array.isArray(node)) {
+      for (const item of node) await walk(item);
+      return;
+    }
+    if (Array.isArray(node.images)) {
+      for (let i = 0; i < node.images.length; i++) {
+        const src = node.images[i];
+        if (typeof src !== 'string' || src.indexOf('data:image') !== 0) continue;
+        try {
+          node.images[i] = await answerImagePut(src);
+          changed = true;
+        } catch (error) {
+          console.warn('迁移作答图片失败', error);
+        }
+      }
+    }
+    for (const key of Object.keys(node)) await walk(node[key]);
+  };
+  try {
+    await walk(db);
+  } catch (error) {
+    console.warn('迁移作答图片失败', error);
+  }
+  db.answerImagesMigrated = 1;
+  saveDb();
+  if (changed) render();
 }
 
 function openPreviewImage(src) { ui.previewImage = src || null; render(); }
@@ -13331,6 +13594,107 @@ function closeLlmSettings() {
   render();
 }
 
+/* ---------------- 账号设置与数据备份 ---------------- */
+
+function openAccountSettings() {
+  ui.accountModalOpen = true;
+  render();
+}
+
+function closeAccountSettings() {
+  ui.accountModalOpen = false;
+  render();
+}
+
+/** 修改当前登录账号的密码：校验旧密码后写入 SHA-256 覆盖值 */
+async function savePasswordChange(form) {
+  if (!form) return;
+  const account = currentAccount();
+  const oldPass = String(form.oldPassword.value || '');
+  const newPass = String(form.newPassword.value || '');
+  const confirmPass = String(form.confirmPassword.value || '');
+  if (!oldPass || !newPass || !confirmPass) { toast('请完整填写当前密码、新密码和确认密码'); return; }
+  if (newPass.length < 6) { toast('新密码至少 6 位'); return; }
+  if (newPass !== confirmPass) { toast('两次输入的新密码不一致'); return; }
+  if (newPass === oldPass) { toast('新密码不能与当前密码相同'); return; }
+  const oldHash = await hashPassword(oldPass);
+  if (oldHash !== accountPassHash(account)) { toast('当前密码不正确'); return; }
+  setAccountPassHash(account.id, await hashPassword(newPass));
+  saveDb();
+  form.reset();
+  toast('密码已更新，下次登录请使用新密码');
+}
+
+/** 导出整库备份（课程、班级、作答、错题、提问、课件索引） */
+function exportBackup() {
+  const pad = n => String(n).padStart(2, '0');
+  const d = new Date();
+  const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
+  const payload = { app: 'zhike-ai', exportedAt: d.toISOString(), data: db };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `知课AI-整库备份-${stamp}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast('已导出整库备份');
+}
+
+/** 从备份文件恢复：校验版本后覆盖本地数据并刷新 */
+function importBackup(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(String(reader.result || ''));
+      const data = parsed && parsed.data ? parsed.data : parsed;
+      if (!data || data.version !== 5 || !data.courses) throw new Error('不是知课 AI 的整库备份');
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      toast('备份已恢复，正在刷新…');
+      setTimeout(() => location.reload(), 600);
+    } catch (err) {
+      toast(`备份文件无效：${err.message || '无法解析'}`);
+    }
+  };
+  reader.readAsText(file);
+}
+
+/** 打开学生管理确认弹窗（移出班级 / 重置密码） */
+function askStudentAction(kind, studentId) {
+  const cls = currentClass();
+  if (!cls) { toast('请先选择班级'); return; }
+  ui.studentAction = { kind, studentId, classId: cls.id };
+  render();
+}
+
+function closeStudentAction() {
+  ui.studentAction = null;
+  render();
+}
+
+function confirmStudentAction() {
+  const act = ui.studentAction;
+  ui.studentAction = null;
+  if (!act) return;
+  const student = STUDENTS.find(s => s.id === act.studentId);
+  if (!student) { render(); return; }
+  if (act.kind === 'remove') {
+    if (db.studentClasses && db.studentClasses[student.id] === act.classId) delete db.studentClasses[student.id];
+    if (db.session.role === 'student' && db.session.userId === student.id && db.studentClassId === act.classId) db.studentClassId = null;
+    saveDb();
+    render();
+    toast(`已将${student.name}移出班级，学习记录仍保留`);
+    return;
+  }
+  setAccountPassHash(student.id, student.passHash);
+  saveDb();
+  render();
+  toast(`已将${student.name}的密码重置为初始密码`);
+}
+
 function applyLlmPreset(key) {
   const p = LLM_PRESETS[key];
   if (!p) return;
@@ -13694,6 +14058,93 @@ function slideDeckModal() {
   </div>`;
 }
 
+function accountSettingsModal() {
+  if (!ui.accountModalOpen) return '';
+  const account = currentAccount();
+  const isTeacher = db.session.role === 'teacher';
+  return `
+  <div class="backdrop" data-act="close-account-settings"></div>
+  <div class="modal account-modal">
+    <div class="drawer-head">
+      <div>
+        <h3>账号与数据</h3>
+        <div class="sub">修改登录密码、导出整库备份 · 数据仅保存在本机浏览器</div>
+      </div>
+      <button class="close-btn" data-act="close-account-settings">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="account-summary">
+        <span class="role-chip ${isTeacher ? '' : 'student'}"><i>${isTeacher ? '师' : '学'}</i>${esc(account.name)}</span>
+        <span class="badge outline">账号 ${esc(account.username)}</span>
+        <span class="badge">${isTeacher ? '教师端' : '学生端'}</span>
+      </div>
+
+      <form id="password-form">
+        <h4 class="account-section-title">修改密码</h4>
+        <div class="field">
+          <label for="pw-old">当前密码</label>
+          <input class="input" id="pw-old" name="oldPassword" type="password" autocomplete="current-password" placeholder="请输入当前密码">
+        </div>
+        <div class="field">
+          <label for="pw-new">新密码</label>
+          <input class="input" id="pw-new" name="newPassword" type="password" autocomplete="new-password" placeholder="至少 6 位">
+        </div>
+        <div class="field">
+          <label for="pw-confirm">确认新密码</label>
+          <input class="input" id="pw-confirm" name="confirmPassword" type="password" autocomplete="new-password" placeholder="再次输入新密码">
+        </div>
+        <button class="btn btn-primary" type="submit">保存新密码</button>
+        <div class="form-hint">修改后立即生效；忘记密码只能重置本地数据，请牢记新密码。</div>
+      </form>
+
+      <div class="divider"></div>
+      <h4 class="account-section-title">数据备份</h4>
+      <div class="backup-row">
+        <div>
+          <b>导出整库备份</b>
+          <div class="form-hint" style="margin:2px 0 0">包含课程、班级、作答记录、错题、提问与课件索引，保存为 JSON 文件</div>
+        </div>
+        <button class="btn" data-act="export-backup">导出 JSON</button>
+      </div>
+      <div class="backup-row">
+        <div>
+          <b>从备份恢复</b>
+          <div class="form-hint" style="margin:2px 0 0">导入后会覆盖当前浏览器中的全部数据</div>
+        </div>
+        <label class="btn" style="margin:0">选择文件<input type="file" id="backup-input" accept="application/json,.json" hidden></label>
+      </div>
+      ${isTeacher ? '<div class="form-hint">学生管理：在「班级管理」页可查看本班学生、重置学生密码或将学生移出班级。</div>' : ''}
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-act="close-account-settings">关闭</button>
+    </div>
+  </div>`;
+}
+
+function studentActionModal() {
+  const act = ui.studentAction;
+  if (!act) return '';
+  const student = STUDENTS.find(s => s.id === act.studentId);
+  const cls = (db.classes || []).find(c => c.id === act.classId);
+  if (!student) return '';
+  const isRemove = act.kind === 'remove';
+  return `
+  <div class="modal-mask">
+    <div class="modal" role="alertdialog" aria-modal="true" style="max-width:440px">
+      <div class="card-head"><h2>${isRemove ? `将${esc(student.name)}移出班级？` : `重置${esc(student.name)}的密码？`}</h2></div>
+      <div class="card-body">
+        <p style="margin:0;line-height:1.7">${isRemove
+          ? `移出「${esc(cls ? cls.name : '当前班级')}」后，该学生将看不到本班课程；已有作答、错题与提问记录会保留，重新输入班级号即可再次加入。`
+          : '密码将重置为演示初始密码 123456，学生下次登录时生效。'}</p>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" data-act="close-student-action">取消</button>
+        <button class="btn btn-primary" data-act="confirm-student-action">${isRemove ? '确认移出' : '确认重置'}</button>
+      </div>
+    </div>
+  </div>`;
+}
+
 function resetConfirmModal() {
   if (!ui.resetConfirmOpen) return '';
   return `
@@ -13775,6 +14226,7 @@ function shellView(pageKey, content) {
           <span class="role-chip ${isTeacher ? '' : 'student'}">
             <i>${isTeacher ? '师' : '学'}</i>${isTeacher ? esc(currentTeacher().name) : esc(currentStudent().name)}
           </span>
+          <button class="btn btn-sm btn-ghost" data-act="open-account-settings" title="修改密码、导出整库备份">账号</button>
           <button class="btn btn-sm btn-ghost llm-entry" data-act="open-llm-settings" title="配置 AI 大模型">
             <span class="llm-dot ${llmReady() ? 'on' : ''}"></span>模型
           </button>
@@ -13806,6 +14258,8 @@ function shellView(pageKey, content) {
     ${publishModal()}
     ${examBuilderModal()}
     ${llmSettingsModal()}
+    ${accountSettingsModal()}
+    ${studentActionModal()}
     ${resetConfirmModal()}
     ${mindmapModal()}
     ${aiMindmapModal()}
@@ -13813,6 +14267,13 @@ function shellView(pageKey, content) {
     ${slideDeckModal()}
     ${deckReleaseModal()}
   </div>`;
+}
+
+/* 作答图片属性：dataURL 直接内联，IndexedDB 引用 key 先占位，渲染后由 hydrateAnswerImages 填充 */
+function answerImageAttrs(src) {
+  const key = answerImageKey(src);
+  const url = answerImageSrc(src);
+  return `src="${esc(url)}"${key ? ` data-answer-image="${esc(key)}"` : ''} data-src="${esc(src)}"`;
 }
 
 /* 作答内容展示（学生/教师共用）：兼容 string 与 {text, images}，图片可点击放大预览 */
@@ -13824,7 +14285,7 @@ function answerDisplayHtml(value, emptyText) {
   const imgsHtml = u.images.length
     ? `<div class="ans-imgs">${u.images.map((src, i) => `
         <span class="ans-thumb-wrap">
-          <img class="ans-thumb" src="${src}" alt="作答图片" data-act="preview-image" data-src="${src}">
+          <img class="ans-thumb" ${answerImageAttrs(src)} alt="作答图片" data-act="preview-image">
           <span class="ans-thumb-idx">${i + 1}</span>
         </span>`).join('')}</div>`
     : '';
@@ -13837,7 +14298,7 @@ function previewImageModal() {
   return `<div class="preview-overlay" data-act="close-preview">
     <div class="preview-body" onclick="event.stopPropagation()">
       <button class="preview-close" data-act="close-preview">×</button>
-      <img src="${ui.previewImage}" alt="预览">
+      <img ${answerImageAttrs(ui.previewImage)} alt="预览">
     </div>
   </div>`;
 }
@@ -16082,7 +16543,7 @@ function reviewView() {
         <div class="q-meta"><span>单选题 · ${objQ.score} 分</span><span>·</span><span>得分 ${objScore}</span></div>
         <div class="review-card">
           <div class="review-head"><b>客观题自动判分</b><span class="badge ${objScore === objQ.score ? 'success' : 'danger'}">${objScore === objQ.score ? '回答正确' : '回答错误'}</span></div>
-          <div class="review-text">学生答案：${esc(objQ.options[Number(answerText(active.answers[objQ.id]))] || '未作答')}<br>正确答案：${esc(objQ.options[objQ.answer])}${answerImages(active.answers[objQ.id]).length ? `<br>附 ${answerImages(active.answers[objQ.id]).length} 张解题过程照片：<div class="ans-imgs" style="margin-top:6px">${answerImages(active.answers[objQ.id]).map((src, i) => `<span class="ans-thumb-wrap"><img class="ans-thumb" src="${src}" alt="作答图片" data-act="preview-image" data-src="${src}"><span class="ans-thumb-idx">${i + 1}</span></span>`).join('')}</div>` : ''}</div>
+          <div class="review-text">学生答案：${esc(objQ.options[Number(answerText(active.answers[objQ.id]))] || '未作答')}<br>正确答案：${esc(objQ.options[objQ.answer])}${answerImages(active.answers[objQ.id]).length ? `<br>附 ${answerImages(active.answers[objQ.id]).length} 张解题过程照片：<div class="ans-imgs" style="margin-top:6px">${answerImages(active.answers[objQ.id]).map((src, i) => `<span class="ans-thumb-wrap"><img class="ans-thumb" ${answerImageAttrs(src)} alt="作答图片" data-act="preview-image"><span class="ans-thumb-idx">${i + 1}</span></span>`).join('')}</div>` : ''}</div>
         </div>` : ''}
 
         ${shortQ ? `
@@ -17175,6 +17636,8 @@ function textbookView() {
 function classesView() {
   const classes = classesOfCourse();
   const joinBase = `${location.origin}${location.pathname}?join=`;
+  const activeClass = currentClass();
+  const roster = classRoster(teacherClassId());
 
   return `
   <div class="notice">
@@ -17246,6 +17709,35 @@ function classesView() {
         </div>
       </div>`;
     }).join('')}
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <div class="card-head">
+      <div><h2>本班学生</h2><div class="sub">只显示真实加入当前班级的学生账号，可分别登录、数据各自独立</div></div>
+      <span class="badge">${roster.length} 人</span>
+    </div>
+    <div class="card-body">
+      ${roster.length ? `<div class="answer-table-wrap"><table class="table">
+        <thead><tr><th>姓名</th><th>登录账号</th><th class="num">提交</th><th class="num">提问</th><th>操作</th></tr></thead>
+        <tbody>${roster.map(sid => {
+          const stu = STUDENTS.find(s => s.id === sid);
+          if (!stu) return '';
+          const subs = db.submissions.filter(s => s.studentId === sid).length;
+          const asks = (db.aiQuestions || []).filter(q => q.studentId === sid).length
+            + db.messages.filter(m => m.authorId === sid).length;
+          return `<tr>
+            <td>${esc(stu.name)}</td>
+            <td><code>${esc(stu.username)}</code></td>
+            <td class="num">${subs}</td>
+            <td class="num">${asks}</td>
+            <td><div class="roster-actions">
+              <button class="btn btn-sm btn-ghost" data-act="reset-student-pass" data-id="${esc(sid)}">重置密码</button>
+              <button class="btn btn-sm btn-ghost" data-act="remove-student" data-id="${esc(sid)}">移出班级</button>
+            </div></td>
+          </tr>`;
+        }).join('')}</tbody>
+      </table></div>` : `<div class="empty">还没有学生加入。把班级号${activeClass ? ` <b>${esc(activeClass.code)}</b> ` : ''}或二维码发给学生即可。</div>`}
+    </div>
   </div>`;
 }
 
@@ -18870,7 +19362,7 @@ function answerImageBarHtml(kind, qid, value, hint) {
   const u = unwrapAnswer(value);
   const thumbs = u.images.map((src, i) => `
     <span class="ans-thumb-wrap">
-      <img class="ans-thumb" src="${src}" alt="作答图片" data-act="preview-image" data-src="${src}">
+      <img class="ans-thumb" ${answerImageAttrs(src)} alt="作答图片" data-act="preview-image">
       <button class="ans-thumb-del" data-act="remove-answer-image" data-kind="${kind}" data-id="${qid}" data-idx="${i}" title="删除">×</button>
     </span>`).join('');
   const canAdd = u.images.length < MAX_ANSWER_IMAGES;
@@ -18891,7 +19383,7 @@ function singleAnswerLineHtml(value, answer) {
   const ok = idx === answer;
   const letter = idx >= 0 ? String.fromCharCode(65 + idx) : '未选';
   const imgs = u.images.length
-    ? `<div class="ans-imgs" style="margin-top:8px">${u.images.map((src, i) => `<span class="ans-thumb-wrap"><img class="ans-thumb" src="${src}" alt="作答图片" data-act="preview-image" data-src="${src}"><span class="ans-thumb-idx">${i + 1}</span></span>`).join('')}</div>`
+    ? `<div class="ans-imgs" style="margin-top:8px">${u.images.map((src, i) => `<span class="ans-thumb-wrap"><img class="ans-thumb" ${answerImageAttrs(src)} alt="作答图片" data-act="preview-image"><span class="ans-thumb-idx">${i + 1}</span></span>`).join('')}</div>`
     : '';
   return `你的答案：<b>${ok ? '✓' : '✗'} ${letter}</b>${u.images.length ? `（附 ${u.images.length} 张照片）` : ''}${imgs}`;
 }
@@ -19941,6 +20433,7 @@ function render() {
   }
 
   root.innerHTML = shellView(pageKey, content);
+  hydrateAnswerImages(root);
   scheduleDeckReleaseAutoRefresh(page);
 
   if (ui.gen) {
@@ -20793,6 +21286,29 @@ document.addEventListener('click', async event => {
       testLlmVisionConnection();
       break;
 
+    /* 账号与数据管理 */
+    case 'open-account-settings':
+      openAccountSettings();
+      break;
+    case 'close-account-settings':
+      closeAccountSettings();
+      break;
+    case 'export-backup':
+      exportBackup();
+      break;
+    case 'remove-student':
+      askStudentAction('remove', id);
+      break;
+    case 'reset-student-pass':
+      askStudentAction('reset', id);
+      break;
+    case 'close-student-action':
+      closeStudentAction();
+      break;
+    case 'confirm-student-action':
+      confirmStudentAction();
+      break;
+
     case 'start-assignment':
       startAssignment(id);
       break;
@@ -21063,6 +21579,10 @@ document.addEventListener('change', event => {
     setAiHomeQuestion(event.target.value);
     return;
   }
+  if (event.target.id === 'backup-input') {
+    importBackup(event.target.files && event.target.files[0]);
+    return;
+  }
   if (event.target.id === 'dr-file') {
     const file = event.target.files && event.target.files[0];
     if (!file) return;
@@ -21099,6 +21619,11 @@ document.addEventListener('change', event => {
 
 /* 登录表单提交 */
 document.addEventListener('submit', event => {
+  if (event.target.id === 'password-form') {
+    event.preventDefault();
+    savePasswordChange(event.target);
+    return;
+  }
   if (event.target.id === 'join-form') {
     event.preventDefault();
     submitJoinForm();
@@ -21152,6 +21677,8 @@ if (restoredRole) {
 }
 /* 首次进入补 2 张章节导图示例卡片，保证卡片罗列不为空 */
 ensureSeedAiMindMaps();
+/* 历史 dataURL 作答图片迁入 IndexedDB，完成后自动重绘 */
+migrateAnswerImagesToIdb();
 render();
 
 </script>

@@ -1398,7 +1398,7 @@ function answerImageBarHtml(kind, qid, value, hint) {
   const u = unwrapAnswer(value);
   const thumbs = u.images.map((src, i) => `
     <span class="ans-thumb-wrap">
-      <img class="ans-thumb" src="${src}" alt="作答图片" data-act="preview-image" data-src="${src}">
+      <img class="ans-thumb" ${answerImageAttrs(src)} alt="作答图片" data-act="preview-image">
       <button class="ans-thumb-del" data-act="remove-answer-image" data-kind="${kind}" data-id="${qid}" data-idx="${i}" title="删除">×</button>
     </span>`).join('');
   const canAdd = u.images.length < MAX_ANSWER_IMAGES;
@@ -1419,7 +1419,7 @@ function singleAnswerLineHtml(value, answer) {
   const ok = idx === answer;
   const letter = idx >= 0 ? String.fromCharCode(65 + idx) : '未选';
   const imgs = u.images.length
-    ? `<div class="ans-imgs" style="margin-top:8px">${u.images.map((src, i) => `<span class="ans-thumb-wrap"><img class="ans-thumb" src="${src}" alt="作答图片" data-act="preview-image" data-src="${src}"><span class="ans-thumb-idx">${i + 1}</span></span>`).join('')}</div>`
+    ? `<div class="ans-imgs" style="margin-top:8px">${u.images.map((src, i) => `<span class="ans-thumb-wrap"><img class="ans-thumb" ${answerImageAttrs(src)} alt="作答图片" data-act="preview-image"><span class="ans-thumb-idx">${i + 1}</span></span>`).join('')}</div>`
     : '';
   return `你的答案：<b>${ok ? '✓' : '✗'} ${letter}</b>${u.images.length ? `（附 ${u.images.length} 张照片）` : ''}${imgs}`;
 }

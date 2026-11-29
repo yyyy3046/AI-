@@ -181,6 +181,7 @@ function render() {
   }
 
   root.innerHTML = shellView(pageKey, content);
+  hydrateAnswerImages(root);
   scheduleDeckReleaseAutoRefresh(page);
 
   if (ui.gen) {
@@ -1033,6 +1034,29 @@ document.addEventListener('click', async event => {
       testLlmVisionConnection();
       break;
 
+    /* 账号与数据管理 */
+    case 'open-account-settings':
+      openAccountSettings();
+      break;
+    case 'close-account-settings':
+      closeAccountSettings();
+      break;
+    case 'export-backup':
+      exportBackup();
+      break;
+    case 'remove-student':
+      askStudentAction('remove', id);
+      break;
+    case 'reset-student-pass':
+      askStudentAction('reset', id);
+      break;
+    case 'close-student-action':
+      closeStudentAction();
+      break;
+    case 'confirm-student-action':
+      confirmStudentAction();
+      break;
+
     case 'start-assignment':
       startAssignment(id);
       break;
@@ -1303,6 +1327,10 @@ document.addEventListener('change', event => {
     setAiHomeQuestion(event.target.value);
     return;
   }
+  if (event.target.id === 'backup-input') {
+    importBackup(event.target.files && event.target.files[0]);
+    return;
+  }
   if (event.target.id === 'dr-file') {
     const file = event.target.files && event.target.files[0];
     if (!file) return;
@@ -1339,6 +1367,11 @@ document.addEventListener('change', event => {
 
 /* 登录表单提交 */
 document.addEventListener('submit', event => {
+  if (event.target.id === 'password-form') {
+    event.preventDefault();
+    savePasswordChange(event.target);
+    return;
+  }
   if (event.target.id === 'join-form') {
     event.preventDefault();
     submitJoinForm();
@@ -1392,4 +1425,6 @@ if (restoredRole) {
 }
 /* 首次进入补 2 张章节导图示例卡片，保证卡片罗列不为空 */
 ensureSeedAiMindMaps();
+/* 历史 dataURL 作答图片迁入 IndexedDB，完成后自动重绘 */
+migrateAnswerImagesToIdb();
 render();

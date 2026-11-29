@@ -357,7 +357,7 @@ function reviewView() {
         <div class="q-meta"><span>单选题 · ${objQ.score} 分</span><span>·</span><span>得分 ${objScore}</span></div>
         <div class="review-card">
           <div class="review-head"><b>客观题自动判分</b><span class="badge ${objScore === objQ.score ? 'success' : 'danger'}">${objScore === objQ.score ? '回答正确' : '回答错误'}</span></div>
-          <div class="review-text">学生答案：${esc(objQ.options[Number(answerText(active.answers[objQ.id]))] || '未作答')}<br>正确答案：${esc(objQ.options[objQ.answer])}${answerImages(active.answers[objQ.id]).length ? `<br>附 ${answerImages(active.answers[objQ.id]).length} 张解题过程照片：<div class="ans-imgs" style="margin-top:6px">${answerImages(active.answers[objQ.id]).map((src, i) => `<span class="ans-thumb-wrap"><img class="ans-thumb" src="${src}" alt="作答图片" data-act="preview-image" data-src="${src}"><span class="ans-thumb-idx">${i + 1}</span></span>`).join('')}</div>` : ''}</div>
+          <div class="review-text">学生答案：${esc(objQ.options[Number(answerText(active.answers[objQ.id]))] || '未作答')}<br>正确答案：${esc(objQ.options[objQ.answer])}${answerImages(active.answers[objQ.id]).length ? `<br>附 ${answerImages(active.answers[objQ.id]).length} 张解题过程照片：<div class="ans-imgs" style="margin-top:6px">${answerImages(active.answers[objQ.id]).map((src, i) => `<span class="ans-thumb-wrap"><img class="ans-thumb" ${answerImageAttrs(src)} alt="作答图片" data-act="preview-image"><span class="ans-thumb-idx">${i + 1}</span></span>`).join('')}</div>` : ''}</div>
         </div>` : ''}
 
         ${shortQ ? `
@@ -1450,6 +1450,8 @@ function textbookView() {
 function classesView() {
   const classes = classesOfCourse();
   const joinBase = `${location.origin}${location.pathname}?join=`;
+  const activeClass = currentClass();
+  const roster = classRoster(teacherClassId());
 
   return `
   <div class="notice">
@@ -1521,6 +1523,35 @@ function classesView() {
         </div>
       </div>`;
     }).join('')}
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <div class="card-head">
+      <div><h2>本班学生</h2><div class="sub">只显示真实加入当前班级的学生账号，可分别登录、数据各自独立</div></div>
+      <span class="badge">${roster.length} 人</span>
+    </div>
+    <div class="card-body">
+      ${roster.length ? `<div class="answer-table-wrap"><table class="table">
+        <thead><tr><th>姓名</th><th>登录账号</th><th class="num">提交</th><th class="num">提问</th><th>操作</th></tr></thead>
+        <tbody>${roster.map(sid => {
+          const stu = STUDENTS.find(s => s.id === sid);
+          if (!stu) return '';
+          const subs = db.submissions.filter(s => s.studentId === sid).length;
+          const asks = (db.aiQuestions || []).filter(q => q.studentId === sid).length
+            + db.messages.filter(m => m.authorId === sid).length;
+          return `<tr>
+            <td>${esc(stu.name)}</td>
+            <td><code>${esc(stu.username)}</code></td>
+            <td class="num">${subs}</td>
+            <td class="num">${asks}</td>
+            <td><div class="roster-actions">
+              <button class="btn btn-sm btn-ghost" data-act="reset-student-pass" data-id="${esc(sid)}">重置密码</button>
+              <button class="btn btn-sm btn-ghost" data-act="remove-student" data-id="${esc(sid)}">移出班级</button>
+            </div></td>
+          </tr>`;
+        }).join('')}</tbody>
+      </table></div>` : `<div class="empty">还没有学生加入。把班级号${activeClass ? ` <b>${esc(activeClass.code)}</b> ` : ''}或二维码发给学生即可。</div>`}
+    </div>
   </div>`;
 }
 

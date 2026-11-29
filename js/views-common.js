@@ -283,6 +283,93 @@ function slideDeckModal() {
   </div>`;
 }
 
+function accountSettingsModal() {
+  if (!ui.accountModalOpen) return '';
+  const account = currentAccount();
+  const isTeacher = db.session.role === 'teacher';
+  return `
+  <div class="backdrop" data-act="close-account-settings"></div>
+  <div class="modal account-modal">
+    <div class="drawer-head">
+      <div>
+        <h3>账号与数据</h3>
+        <div class="sub">修改登录密码、导出整库备份 · 数据仅保存在本机浏览器</div>
+      </div>
+      <button class="close-btn" data-act="close-account-settings">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="account-summary">
+        <span class="role-chip ${isTeacher ? '' : 'student'}"><i>${isTeacher ? '师' : '学'}</i>${esc(account.name)}</span>
+        <span class="badge outline">账号 ${esc(account.username)}</span>
+        <span class="badge">${isTeacher ? '教师端' : '学生端'}</span>
+      </div>
+
+      <form id="password-form">
+        <h4 class="account-section-title">修改密码</h4>
+        <div class="field">
+          <label for="pw-old">当前密码</label>
+          <input class="input" id="pw-old" name="oldPassword" type="password" autocomplete="current-password" placeholder="请输入当前密码">
+        </div>
+        <div class="field">
+          <label for="pw-new">新密码</label>
+          <input class="input" id="pw-new" name="newPassword" type="password" autocomplete="new-password" placeholder="至少 6 位">
+        </div>
+        <div class="field">
+          <label for="pw-confirm">确认新密码</label>
+          <input class="input" id="pw-confirm" name="confirmPassword" type="password" autocomplete="new-password" placeholder="再次输入新密码">
+        </div>
+        <button class="btn btn-primary" type="submit">保存新密码</button>
+        <div class="form-hint">修改后立即生效；忘记密码只能重置本地数据，请牢记新密码。</div>
+      </form>
+
+      <div class="divider"></div>
+      <h4 class="account-section-title">数据备份</h4>
+      <div class="backup-row">
+        <div>
+          <b>导出整库备份</b>
+          <div class="form-hint" style="margin:2px 0 0">包含课程、班级、作答记录、错题、提问与课件索引，保存为 JSON 文件</div>
+        </div>
+        <button class="btn" data-act="export-backup">导出 JSON</button>
+      </div>
+      <div class="backup-row">
+        <div>
+          <b>从备份恢复</b>
+          <div class="form-hint" style="margin:2px 0 0">导入后会覆盖当前浏览器中的全部数据</div>
+        </div>
+        <label class="btn" style="margin:0">选择文件<input type="file" id="backup-input" accept="application/json,.json" hidden></label>
+      </div>
+      ${isTeacher ? '<div class="form-hint">学生管理：在「班级管理」页可查看本班学生、重置学生密码或将学生移出班级。</div>' : ''}
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-act="close-account-settings">关闭</button>
+    </div>
+  </div>`;
+}
+
+function studentActionModal() {
+  const act = ui.studentAction;
+  if (!act) return '';
+  const student = STUDENTS.find(s => s.id === act.studentId);
+  const cls = (db.classes || []).find(c => c.id === act.classId);
+  if (!student) return '';
+  const isRemove = act.kind === 'remove';
+  return `
+  <div class="modal-mask">
+    <div class="modal" role="alertdialog" aria-modal="true" style="max-width:440px">
+      <div class="card-head"><h2>${isRemove ? `将${esc(student.name)}移出班级？` : `重置${esc(student.name)}的密码？`}</h2></div>
+      <div class="card-body">
+        <p style="margin:0;line-height:1.7">${isRemove
+          ? `移出「${esc(cls ? cls.name : '当前班级')}」后，该学生将看不到本班课程；已有作答、错题与提问记录会保留，重新输入班级号即可再次加入。`
+          : '密码将重置为演示初始密码 123456，学生下次登录时生效。'}</p>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" data-act="close-student-action">取消</button>
+        <button class="btn btn-primary" data-act="confirm-student-action">${isRemove ? '确认移出' : '确认重置'}</button>
+      </div>
+    </div>
+  </div>`;
+}
+
 function resetConfirmModal() {
   if (!ui.resetConfirmOpen) return '';
   return `
@@ -364,6 +451,7 @@ function shellView(pageKey, content) {
           <span class="role-chip ${isTeacher ? '' : 'student'}">
             <i>${isTeacher ? '师' : '学'}</i>${isTeacher ? esc(currentTeacher().name) : esc(currentStudent().name)}
           </span>
+          <button class="btn btn-sm btn-ghost" data-act="open-account-settings" title="修改密码、导出整库备份">账号</button>
           <button class="btn btn-sm btn-ghost llm-entry" data-act="open-llm-settings" title="配置 AI 大模型">
             <span class="llm-dot ${llmReady() ? 'on' : ''}"></span>模型
           </button>
@@ -395,6 +483,8 @@ function shellView(pageKey, content) {
     ${publishModal()}
     ${examBuilderModal()}
     ${llmSettingsModal()}
+    ${accountSettingsModal()}
+    ${studentActionModal()}
     ${resetConfirmModal()}
     ${mindmapModal()}
     ${aiMindmapModal()}
@@ -402,6 +492,13 @@ function shellView(pageKey, content) {
     ${slideDeckModal()}
     ${deckReleaseModal()}
   </div>`;
+}
+
+/* 作答图片属性：dataURL 直接内联，IndexedDB 引用 key 先占位，渲染后由 hydrateAnswerImages 填充 */
+function answerImageAttrs(src) {
+  const key = answerImageKey(src);
+  const url = answerImageSrc(src);
+  return `src="${esc(url)}"${key ? ` data-answer-image="${esc(key)}"` : ''} data-src="${esc(src)}"`;
 }
 
 /* 作答内容展示（学生/教师共用）：兼容 string 与 {text, images}，图片可点击放大预览 */
@@ -413,7 +510,7 @@ function answerDisplayHtml(value, emptyText) {
   const imgsHtml = u.images.length
     ? `<div class="ans-imgs">${u.images.map((src, i) => `
         <span class="ans-thumb-wrap">
-          <img class="ans-thumb" src="${src}" alt="作答图片" data-act="preview-image" data-src="${src}">
+          <img class="ans-thumb" ${answerImageAttrs(src)} alt="作答图片" data-act="preview-image">
           <span class="ans-thumb-idx">${i + 1}</span>
         </span>`).join('')}</div>`
     : '';
@@ -426,7 +523,7 @@ function previewImageModal() {
   return `<div class="preview-overlay" data-act="close-preview">
     <div class="preview-body" onclick="event.stopPropagation()">
       <button class="preview-close" data-act="close-preview">×</button>
-      <img src="${ui.previewImage}" alt="预览">
+      <img ${answerImageAttrs(ui.previewImage)} alt="预览">
     </div>
   </div>`;
 }

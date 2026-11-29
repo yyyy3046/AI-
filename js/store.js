@@ -73,6 +73,9 @@ const ui = {
   exTargets: null,
   reviewPointId: null,
   llmSettingsOpen: false,
+  accountModalOpen: false,
+  /* 学生管理确认弹窗：{ kind: 'remove' | 'reset', studentId, classId } */
+  studentAction: null,
   llmPending: false,
   resetConfirmOpen: false,
   /* 发布/修改任务时间弹窗：新建 { qid, mode }，编辑 { assignmentId } */
@@ -105,6 +108,7 @@ function loadDb() {
         /* 多学生账号：旧数据没有入班映射时补一个空表，并把原有班级归给 s1 */
         if (!parsed.studentClasses || typeof parsed.studentClasses !== 'object') parsed.studentClasses = {};
         if (!parsed.studentClasses.s1 && parsed.studentClassId) parsed.studentClasses.s1 = parsed.studentClassId;
+        if (!parsed.accountPassHashes || typeof parsed.accountPassHashes !== 'object') parsed.accountPassHashes = {};
         /* 旧版本预置的模拟提交不参与任何真实学习流程，仅保留学生本人实际产生的记录。 */
         const storedSubmissions = Array.isArray(parsed.submissions) ? parsed.submissions : [];
         parsed.submissions = storedSubmissions.filter(s =>
@@ -182,6 +186,7 @@ function saveDb() {
 
 function resetDb() {
   if (typeof deckStoreClear === 'function') deckStoreClear().catch(err => console.warn('清理本地上传课件失败', err));
+  if (typeof answerImageClear === 'function') answerImageClear().catch(err => console.warn('清理本地作答图片失败', err));
   if (typeof releaseSlideDeckAssets === 'function') releaseSlideDeckAssets();
   if (typeof slideDeckLoadToken !== 'undefined') ++slideDeckLoadToken;
   db = buildSeed();

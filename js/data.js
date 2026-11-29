@@ -22,6 +22,24 @@ function currentStudentId() {
   return currentStudent().id;
 }
 
+/** 当前登录账号（教师或学生） */
+function currentAccount() {
+  return db.session.role === 'teacher' ? currentTeacher() : currentStudent();
+}
+
+/** 账号当前生效的口令哈希：本地改过密码后优先使用新哈希 */
+function accountPassHash(account) {
+  if (!account) return '';
+  const overrides = db.accountPassHashes || {};
+  return Object.prototype.hasOwnProperty.call(overrides, account.id) ? overrides[account.id] : account.passHash;
+}
+
+function setAccountPassHash(accountId, hash) {
+  if (!db.accountPassHashes || typeof db.accountPassHashes !== 'object') db.accountPassHashes = {};
+  if (hash) db.accountPassHashes[accountId] = hash;
+  else delete db.accountPassHashes[accountId];
+}
+
 function currentTeacher() {
   return TEACHERS.find(t => t.id === db.session.teacherId) || TEACHERS[0];
 }
@@ -249,6 +267,8 @@ function buildSeed() {  const seed = {
     studentClasses: {
       s2: 'c-ai-2401', s3: 'c-ai-2401', s4: 'c-ai-2401', s5: 'c-ai-2401', s6: 'c-ai-2401'
     },
+    /* 本地修改过的账号口令哈希：{ 账号id: SHA-256 }，未修改时使用账号默认哈希 */
+    accountPassHashes: {},
     redoRecords: [],
     reviewList: [],
     submissions: [],
