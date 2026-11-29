@@ -328,7 +328,16 @@ document.addEventListener('click', async event => {
       switchClass(id);
       break;
     case 'reset-demo':
-      if (confirm('确定重置所有本地数据吗？作答记录、班级修改和上传课件都会被删除，且无法撤销。')) resetDemo();
+      ui.resetConfirmOpen = true;
+      render();
+      break;
+    case 'close-reset-confirm':
+      ui.resetConfirmOpen = false;
+      render();
+      break;
+    case 'confirm-reset':
+      ui.resetConfirmOpen = false;
+      resetDemo();
       break;
     case 'open-scan':
       openScan();

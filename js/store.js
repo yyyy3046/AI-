@@ -74,6 +74,7 @@ const ui = {
   reviewPointId: null,
   llmSettingsOpen: false,
   llmPending: false,
+  resetConfirmOpen: false,
   /* 发布/修改任务时间弹窗：新建 { qid, mode }，编辑 { assignmentId } */
   publishDraft: null,
   /* 教材习题下发的截止时间（时间戳），null 表示用默认 3 天 */

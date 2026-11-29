@@ -281,6 +281,23 @@ function slideDeckModal() {
   </div>`;
 }
 
+function resetConfirmModal() {
+  if (!ui.resetConfirmOpen) return '';
+  return `
+  <div class="modal-mask">
+    <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="reset-confirm-title" aria-describedby="reset-confirm-desc" style="max-width:440px">
+      <div class="card-head"><h2 id="reset-confirm-title">确认重置所有数据？</h2></div>
+      <div class="card-body">
+        <p id="reset-confirm-desc" style="margin:0;line-height:1.7">作答记录、班级修改和上传课件都会被删除，且无法撤销。若只想退出当前账号，请使用「退出登录」。</p>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" data-act="close-reset-confirm">取消</button>
+        <button class="btn btn-primary" data-act="confirm-reset">确认重置</button>
+      </div>
+    </div>
+  </div>`;
+}
+
 function shellView(pageKey, content) {
   const isTeacher = db.session.role === 'teacher';
   const nav = isTeacher ? NAV_TEACHER : NAV_STUDENT;
@@ -376,6 +393,7 @@ function shellView(pageKey, content) {
     ${publishModal()}
     ${examBuilderModal()}
     ${llmSettingsModal()}
+    ${resetConfirmModal()}
     ${mindmapModal()}
     ${aiMindmapModal()}
     ${tutorDrawer()}
