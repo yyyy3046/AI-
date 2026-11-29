@@ -2,13 +2,20 @@
  * 业务动作：登录、课件生成、发布、作答、批改、问答
  * ============================================================ */
 
-function doLogin(username, password) {
+async function doLogin(username, password) {
   const user = String(username || '').trim().toLowerCase();
-  const pass = String(password || '');
-  const teacher = TEACHERS.find(t => t.username === user);
+  /* 口令不落地明文：对输入实时计算 SHA-256，与 accounts.js 中的 passHash 比对 */
+  let passHash;
+  try {
+    passHash = await hashPassword(password);
+  } catch (e) {
+    showLoginError('当前环境不支持本地校验，请用现代浏览器通过 localhost 或文件方式打开');
+    return;
+  }
 
+  const teacher = TEACHERS.find(t => t.username === user);
   if (teacher) {
-    if (pass !== teacher.password) {
+    if (passHash !== teacher.passHash) {
       showLoginError('密码错误，请重新输入');
       return;
     }
@@ -19,7 +26,7 @@ function doLogin(username, password) {
 
   const student = STUDENTS.find(s => s.username === user);
   if (student) {
-    if (pass !== student.password) {
+    if (passHash !== student.passHash) {
       showLoginError('密码错误，请重新输入');
       return;
     }

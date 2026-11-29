@@ -69,7 +69,7 @@ function loginView() {
           <div class="login-accounts">
             <span><b>学生</b> student / wangyi / suqing</span>
             <span><b>教师</b> gaoshu / wuli</span>
-            <span>密码均为 123456 · 不同学生登录后数据各自独立</span>
+            <span>演示口令不随源码公开，请向主办方索取 · 学生数据各自独立</span>
           </div>
         </div>
         <p class="login-foot">登录后只显示本人课程与班级的数据<br>AI 内容均标注课件来源页码，可回溯课本原文</p>

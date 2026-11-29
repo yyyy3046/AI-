@@ -10,24 +10,8 @@ const SEED_VERSION = '2026-11-29-physics-visualizations-v2';
 const SUBJECT_ORDER = ['math', 'physics'];
 const SUBJECTS = window.SUBJECTS;
 
-/* 教师账号；每门课配一位主讲 + 一位助教，共同答疑 */
-const TEACHERS = [
-  { id: 't-math', name: '张老师', username: 'gaoshu', password: '123456', courseId: 'math', courseName: '高等数学' },
-  { id: 't-math2', name: '陈老师', username: 'gaoshu2', password: '123456', courseId: 'math', courseName: '高等数学' },
-  { id: 't-physics', name: '刘老师', username: 'wuli', password: '123456', courseId: 'physics', courseName: '大学物理' },
-  { id: 't-physics2', name: '赵老师', username: 'wuli2', password: '123456', courseId: 'physics', courseName: '大学物理' }
-];
-
-/* 学生账号：同一班级多名学生可分别登录，答题、错题、提问按账号隔离 */
-const STUDENTS = [
-  { id: 's1', name: '李同学', username: 'student', password: '123456' },
-  { id: 's2', name: '王一', username: 'wangyi', password: '123456' },
-  { id: 's3', name: '苏晴', username: 'suqing', password: '123456' },
-  { id: 's4', name: '邓超', username: 'dengchao', password: '123456' },
-  { id: 's5', name: '赵敏', username: 'zhaomin', password: '123456' },
-  { id: 's6', name: '周航', username: 'zhouhang', password: '123456' }
-];
-const STUDENT_ACCOUNT = STUDENTS[0];
+/* 账号（教师/学生）已迁移至独立文件 js/accounts.js：口令以 SHA-256 哈希存储，不写明文。
+   本文件仅保留课程数据与基于账号的派生逻辑。 */
 
 /** 当前登录的学生账号 */
 function currentStudent() {

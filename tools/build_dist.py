@@ -14,6 +14,7 @@ SRC = ROOT / "index.html"
 DST = ROOT / "dist" / "知课AI-单文件版.html"
 
 JS_FILES = [
+    "js/accounts.js",
     "js/data-math.js",
     "js/data-physics.js",
     "js/data.js",
