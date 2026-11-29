@@ -74,6 +74,10 @@ const ui = {
   reviewPointId: null,
   llmSettingsOpen: false,
   accountModalOpen: false,
+  /* 学生端 PPT 导图弹窗：当前打开的章节导图 id */
+  aiMapModalId: null,
+  /* 弹窗树形导图的小节收起状态：默认展开 */
+  aiTreeCollapsed: {},
   /* 学生管理确认弹窗：{ kind: 'remove' | 'reset', studentId, classId } */
   studentAction: null,
   llmPending: false,

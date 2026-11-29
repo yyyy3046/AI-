@@ -442,6 +442,11 @@ document.addEventListener('click', async event => {
     case 'select-ai-map': {
       const card = aiMindmapCard(id);
       if (!card || (db.session.role === 'student' && card.reviewStatus !== 'reviewed')) break;
+      if (db.session.role === 'student') {
+        ui.aiMapModalId = id;
+        render();
+        break;
+      }
       ui.activeAiMapId = id;
       ui.aiMapEditId = null;
       ui.editingAiNode = null;
@@ -449,9 +454,19 @@ document.addEventListener('click', async event => {
       render();
       break;
     }
+    case 'close-ai-map-modal':
+      ui.aiMapModalId = null;
+      render();
+      break;
     case 'export-ai-map-pdf':
       exportAiMindmapPdf(id);
       break;
+    case 'toggle-ai-tree-node': {
+      ui.aiTreeCollapsed = ui.aiTreeCollapsed || {};
+      ui.aiTreeCollapsed[id] = ui.aiTreeCollapsed[id] !== true;
+      render();
+      break;
+    }
     case 'toggle-ai-map-node': {
       ui.aiMapCollapsed = ui.aiMapCollapsed || {};
       const isCollapsed = ui.aiMapCollapsed[id] !== false;

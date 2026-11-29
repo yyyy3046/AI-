@@ -2487,6 +2487,127 @@ button.practice-item:hover { border-color: #B9C8FF; }
   .latex-note { white-space: normal; }
 }
 
+.ai-map-modal { width: 760px; max-width: calc(100vw - 24px); max-height: 88vh; display: flex; flex-direction: column; }
+.ai-map-modal .modal-body { overflow: auto; padding-top: 14px; }
+
+/* 学生端：一排小卡片 + 弹窗查看 */
+.aimm-panel-compact { padding: 14px 16px 2px; }
+.aimm-compact-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.aimm-compact-head h2 { font-size: 15px; }
+.aimm-mini-row {
+  display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 12px;
+  scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch;
+}
+.aimm-mini-card {
+  flex: 0 0 172px; scroll-snap-align: start;
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 10px 12px; text-align: left; font-family: inherit; color: var(--text); cursor: pointer;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
+  box-shadow: var(--shadow-sm); transition: border-color .16s, box-shadow .16s;
+}
+.aimm-mini-card:hover { border-color: #AFC0F8; box-shadow: 0 8px 18px rgba(23, 32, 51, .1); }
+.aimm-mini-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.aimm-mini-icon {
+  display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px;
+  background: var(--ai-soft); color: var(--ai); font-size: 9px; font-weight: 800;
+}
+.aimm-mini-state { font-size: 10px; color: var(--text-3); }
+.aimm-mini-state.ok { color: var(--success); }
+.aimm-mini-title {
+  font-size: 12.5px; font-weight: 700; line-height: 1.5;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.aimm-mini-meta { font-size: 10.5px; color: var(--text-3); }
+@media (max-width: 640px) {
+  .aimm-mini-card { flex-basis: 150px; }
+}
+
+/* 弹窗内：带连接线的思维导图树 */
+.aimm-tree { --tree-line: #BED2F2; }
+.aimm-tree-root {
+  display: flex; align-items: center; gap: 10px;
+  padding: 14px 16px; border-radius: 14px;
+  background: linear-gradient(118deg, #1E2A44 0%, #315EFB 68%, #7C3AED 100%);
+  color: #fff; box-shadow: 0 12px 26px rgba(49, 94, 251, .22);
+}
+.aimm-tree-root-icon {
+  flex: 0 0 auto; display: inline-grid; place-items: center;
+  width: 34px; height: 34px; border-radius: 10px;
+  background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .3);
+  font-size: 11px; font-weight: 800; letter-spacing: .4px;
+}
+.aimm-tree-root-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.aimm-tree-root-title { font-size: 15px; font-weight: 700; line-height: 1.4; }
+.aimm-tree-root-meta { font-size: 11px; color: rgba(255, 255, 255, .72); }
+
+.aimm-tree-branches { position: relative; margin: 0 0 0 33px; padding: 15px 0 0 18px; }
+.aimm-tree-branches::before {
+  content: ""; position: absolute; left: 0; top: -6px; bottom: 24px; width: 2px;
+  background: linear-gradient(var(--tree-line), #E8EFFB); border-radius: 2px;
+}
+.aimm-tree-branch { position: relative; margin-bottom: 12px; }
+.aimm-tree-branch:last-child { margin-bottom: 0; }
+.aimm-tree-branch::before {
+  content: ""; position: absolute; left: -18px; top: 22px; width: 18px; height: 2px;
+  background: var(--tree-line);
+}
+.aimm-tree-branch::after {
+  content: ""; position: absolute; left: -22px; top: 18px; width: 10px; height: 10px;
+  border-radius: 50%; background: #fff; border: 2px solid var(--brand);
+  box-shadow: 0 0 0 3px var(--brand-soft);
+}
+.aimm-tree-section {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 12px; border-radius: 11px; border: 1px solid #DCE5F5; background: #fff;
+  text-align: left; font-family: inherit; color: var(--text); cursor: pointer;
+  box-shadow: 0 2px 6px rgba(23, 32, 51, .04);
+  transition: border-color .16s, box-shadow .16s, transform .16s;
+}
+.aimm-tree-section:hover { border-color: #AFC0F8; box-shadow: 0 8px 18px rgba(23, 32, 51, .08); transform: translateY(-1px); }
+.aimm-tree-section-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.aimm-tree-section-title { font-size: 12.5px; font-weight: 700; line-height: 1.45; }
+.aimm-tree-section-meta { font-size: 10.5px; color: var(--text-3); }
+.aimm-tree-chevron { flex: 0 0 auto; color: var(--brand); font-size: 11px; }
+
+.aimm-tree-leaves {
+  position: relative; margin: 8px 0 2px 10px; padding-left: 16px;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.aimm-tree-leaves::before {
+  content: ""; position: absolute; left: 0; top: -10px; bottom: 16px; width: 2px;
+  background: linear-gradient(var(--tree-line), #DCE8FB); border-radius: 2px;
+}
+.aimm-tree-leaf {
+  position: relative; display: flex; flex-direction: column; gap: 5px; align-items: stretch;
+  padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2);
+  text-align: left; font-family: inherit; color: var(--text); cursor: pointer;
+  transition: border-color .16s, background .16s, box-shadow .16s;
+}
+.aimm-tree-leaf::before {
+  content: ""; position: absolute; left: -16px; top: 20px; width: 16px; height: 2px;
+  background: var(--tree-line);
+}
+.aimm-tree-leaf:hover { border-color: #AFC0F8; background: #fff; box-shadow: 0 6px 14px rgba(23, 32, 51, .07); }
+.aimm-tree-leaf-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.aimm-tree-leaf-title { font-size: 12px; font-weight: 650; line-height: 1.5; }
+.aimm-tree-page {
+  flex: 0 0 auto; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border);
+  background: #fff; font-size: 10px; color: var(--text-3);
+}
+.aimm-tree-formula {
+  align-self: flex-start; max-width: 100%; padding: 3px 8px; border-radius: 6px;
+  background: var(--ai-soft); color: var(--ai); font-size: 11px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.aimm-tree-leaf-more { font-size: 10.5px; font-weight: 600; color: var(--brand); }
+.aimm-tree-empty { padding: 4px 0; font-size: 11px; color: var(--text-3); }
+@media (max-width: 640px) {
+  .aimm-tree-root { padding: 12px 14px; }
+  .aimm-tree-root-title { font-size: 14px; }
+  .aimm-tree-branches { margin-left: 26px; }
+  .aimm-tree-leaf-title { font-size: 11.5px; }
+}
+
 /* ============ 账号与数据管理 ============ */
 .account-modal { width: 520px; }
 .account-summary { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
