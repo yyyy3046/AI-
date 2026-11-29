@@ -108,6 +108,7 @@ function studioView() {
       <div class="card-body">
         ${db.assignments.map(a => {
           const modeLabel = a.mode === 'quiz' ? '课堂问答' : a.mode === 'exam' ? '章节小测' : '课后作业';
+          const modeShortLabel = a.mode === 'quiz' ? '课堂' : a.mode === 'exam' ? '小测' : '作业';
           const badgeCls = a.mode === 'quiz' ? 'brand' : a.mode === 'exam' ? 'warning' : 'ai';
           let timeHtml = '';
           let danger = false;
@@ -128,12 +129,12 @@ function studioView() {
           }
           return `
           <div class="studio-task ${danger ? 'is-danger' : ''}">
-            <span class="badge ${badgeCls}">${modeLabel}</span>
+            <span class="badge ${badgeCls}"><span class="studio-task-mode-full">${modeLabel}</span><span class="studio-task-mode-short">${modeShortLabel}</span></span>
             <b class="studio-task-title">${esc(a.title)}</b>
             <div class="studio-task-info">
               <span class="studio-task-meta">${a.questionIds.length} 题</span>
               ${timeHtml}
-              ${a.mode !== 'exam' ? `<button class="btn btn-sm btn-ghost studio-task-edit" data-act="edit-schedule" data-id="${a.id}">改期</button>` : ''}
+              ${a.mode !== 'exam' ? `<button class="btn btn-sm btn-ghost studio-task-edit" data-act="edit-schedule" data-id="${a.id}" aria-label="修改任务时间" title="修改任务时间"><span class="studio-task-edit-label">改期</span><span class="studio-task-edit-more" aria-hidden="true">⋮</span></button>` : ''}
             </div>
           </div>`;
         }).join('') || '<div class="empty">暂无任务</div>'}
