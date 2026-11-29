@@ -297,34 +297,42 @@ function teacherPptModal(activePage) {
 }
 
 function reviewView() {
-  /* 覆盖当前课程的全部作业，避免只有第一份作业能被复核；纯客观题作业已自动判分，无需人工复核 */
+  /* 覆盖当前课程的全部作业提交：纯客观题作业已自动判分，保留只读详情供教师查看作答 */
   const submissions = db.submissions.filter(s => {
     if (s.classId !== teacherClassId()) return false;
     const assignment = A(s.assignmentId);
-    if (!assignment || assignment.mode !== 'homework') return false;
-    return assignment.questionIds.some(qid => { const q = Q(qid); return q && q.type === 'short'; });
+    return !!assignment && assignment.mode === 'homework';
   });
   const active = ui.activeSubmissionId ? submissionOf(ui.activeSubmissionId) : null;
 
   const filter = ui.reviewFilter || 'pending';
-  const pendingCount = submissions.filter(s => s.status !== 'reviewed').length;
-  const reviewedCount = submissions.length - pendingCount;
+  const needsReview = s => !!reviewShortQuestion(s);
+  const isReviewed = s => s.status === 'reviewed';
+  const pendingCount = submissions.filter(s => needsReview(s) && !isReviewed(s)).length;
+  const reviewedCount = submissions.filter(s => needsReview(s) && isReviewed(s)).length;
+  const autoCount = submissions.filter(s => !needsReview(s)).length;
 
   const visible = submissions
-    .filter(s => filter === 'all' ? true : filter === 'pending' ? s.status !== 'reviewed' : s.status === 'reviewed')
+    .filter(s => filter === 'all' ? true
+      : filter === 'pending' ? (needsReview(s) && !isReviewed(s))
+      : filter === 'auto' ? !needsReview(s)
+      : (needsReview(s) && isReviewed(s)))
     .sort((a, b) => {
-      const p = (a.status !== 'reviewed' ? 0 : 1) - (b.status !== 'reviewed' ? 0 : 1);
+      const p = (needsReview(a) && !isReviewed(a) ? 0 : 1) - (needsReview(b) && !isReviewed(b) ? 0 : 1);
       return p !== 0 ? p : (a.submittedAt < b.submittedAt ? 1 : -1);
     });
 
   const listHtml = visible.map(s => {
-    const reviewed = s.status === 'reviewed';
+    const reviewed = isReviewed(s);
+    const statusBadge = !needsReview(s)
+      ? '<span class="badge">自动判分</span>'
+      : `<span class="badge ${reviewed ? 'success' : 'ai'}">${reviewed ? '已复核' : 'AI 初评'}</span>`;
     return `
     <div class="msg clickable ${active && active.id === s.id ? 'active' : ''}" data-act="open-review" data-id="${s.id}">
       <div class="msg-head">
         <span class="avatar">${esc(s.studentName.slice(0, 1))}</span>
         <span class="msg-author">${esc(s.studentName)}</span>
-        <span class="badge ${reviewed ? 'success' : 'ai'}">${reviewed ? '已复核' : 'AI 初评'}</span>
+        ${statusBadge}
         <span class="msg-time">${esc(s.submittedAt)}</span>
       </div>
       <div class="msg-body">得分 ${s.total} / ${s.max}</div>
@@ -336,36 +344,33 @@ function reviewView() {
     detailHtml = `<div class="empty"><b>选择一名学生的提交</b>查看答案、AI 评分依据并进行复核</div>`;
   } else {
     const activeHomework = active.assignmentId ? A(active.assignmentId) : null;
+    const questions = activeHomework ? activeHomework.questionIds.map(id => Q(id)).filter(Boolean) : [];
     const shortQ = reviewShortQuestion(active);
     const shortId = shortQ ? shortQ.id : null;
     const generated = shortId ? active.aiReviews?.[shortId] : null;
-    const objId = activeHomework ? activeHomework.questionIds.find(id => Q(id) && Q(id).type === 'single') : null;
-    const objQ = objId ? Q(objId) : null;
-    const objScore = objId ? active.scores[objId] : 0;
+    const readOnly = !shortQ;
 
-    detailHtml = `
-      <div class="card-head">
-        <div>
-          <h2>${esc(active.studentName)} · ${esc((activeHomework && activeHomework.title) || '课后作业')}</h2>
-          <div class="sub">提交于 ${esc(active.submittedAt)} · 总分 ${active.total} / ${active.max}</div>
-        </div>
-        <span class="badge ${active.status === 'reviewed' ? 'success' : 'ai'}">${active.status === 'reviewed' ? '教师已复核' : '待复核'}</span>
-      </div>
-      <div class="card-body">
-        ${objQ ? `
-        <div class="q-stem">客观题 · ${esc(objQ.stem)}</div>
-        <div class="q-meta"><span>单选题 · ${objQ.score} 分</span><span>·</span><span>得分 ${objScore}</span></div>
-        <div class="review-card">
-          <div class="review-head"><b>客观题自动判分</b><span class="badge ${objScore === objQ.score ? 'success' : 'danger'}">${objScore === objQ.score ? '回答正确' : '回答错误'}</span></div>
-          <div class="review-text">学生答案：${esc(objQ.options[Number(answerText(active.answers[objQ.id]))] || '未作答')}<br>正确答案：${esc(objQ.options[objQ.answer])}${answerImages(active.answers[objQ.id]).length ? `<br>附 ${answerImages(active.answers[objQ.id]).length} 张解题过程照片：<div class="ans-imgs" style="margin-top:6px">${answerImages(active.answers[objQ.id]).map((src, i) => `<span class="ans-thumb-wrap"><img class="ans-thumb" ${answerImageAttrs(src)} alt="作答图片" data-act="preview-image"><span class="ans-thumb-idx">${i + 1}</span></span>`).join('')}</div>` : ''}</div>
-        </div>` : ''}
-
-        ${shortQ ? `
-        <div class="q-stem" style="margin-top:18px">简答题 · ${esc(shortQ.stem)}</div>
-        <div class="q-meta"><span>简答题 · ${shortQ.score} 分</span><span>·</span><span>AI 建议 ${generated ? generated.score : 0} 分</span></div>
+    const questionHtml = (q, index) => {
+      if (q.type === 'short') {
+        /* 同一作业存在多道大题时，仅第一道进入复核流程，其余按只读展示 */
+        if (q.id !== shortId) {
+          return `
+          <div style="margin-top:18px">
+            <div class="q-stem">${index + 1}. ${esc(q.stem)}</div>
+            <div class="q-meta"><span>${questionTypeLabel(q)} · ${q.score} 分</span><span>·</span><span>得分 ${active.scores[q.id] || 0}</span></div>
+            <div class="review-card" style="background:var(--surface-2)">
+              <div class="review-head"><b>学生作答</b></div>
+              <div class="review-text">${answerDisplayHtml(active.answers[q.id])}</div>
+            </div>
+          </div>`;
+        }
+        return `
+        <div style="margin-top:18px">
+        <div class="q-stem">大题 · ${esc(q.stem)}</div>
+        <div class="q-meta"><span>${questionTypeLabel(q)} · ${q.score} 分</span><span>·</span><span>AI 建议 ${generated ? generated.score : 0} 分</span></div>
         <div class="review-card" style="background:var(--surface-2)">
           <div class="review-head"><b>学生作答</b></div>
-          <div class="review-text">${answerDisplayHtml(active.answers[shortQ.id])}</div>
+          <div class="review-text">${answerDisplayHtml(active.answers[q.id])}</div>
         </div>
         ${generated ? `
         <div class="review-card ai">
@@ -382,8 +387,8 @@ function reviewView() {
         <div class="divider"></div>
         <div class="grid-2" style="gap:12px">
           <div class="field" style="margin-bottom:0">
-            <label>教师最终得分（满分 ${shortQ.score}）</label>
-            <input class="input" type="number" id="review-score" min="0" max="${shortQ.score}" value="${ui.reviewDraft ? ui.reviewDraft.score : (generated ? generated.score : 0)}">
+            <label>教师最终得分（满分 ${q.score}）</label>
+            <input class="input" type="number" id="review-score" min="0" max="${q.score}" value="${ui.reviewDraft ? ui.reviewDraft.score : (generated ? generated.score : 0)}">
           </div>
           <div class="field" style="margin-bottom:0">
             <label>复核状态</label>
@@ -397,7 +402,7 @@ function reviewView() {
         <div class="quick-row">
           <span class="quick-label">快捷评分</span>
           <button class="chip-btn" data-act="quick-score" data-score="ai">采纳 AI（${generated ? generated.score : 0}）</button>
-          <button class="chip-btn" data-act="quick-score" data-score="max">满分（${shortQ.score}）</button>
+          <button class="chip-btn" data-act="quick-score" data-score="max">满分（${q.score}）</button>
           <button class="chip-btn" data-act="quick-score" data-score="zero">0 分</button>
         </div>
         <div class="quick-row">
@@ -409,7 +414,54 @@ function reviewView() {
         <div class="q-actions">
           <button class="btn btn-primary" data-act="save-review">完成复核 · 自动下一位</button>
           ${pendingCount > 1 ? `<span class="quick-hint">还有 ${pendingCount - 1} 份待复核，保存后自动切换</span>` : ''}
-        </div>` : ''}
+        </div>
+        </div>`;
+      }
+
+      /* 客观题 / 填空题：只读展示学生答案与标准答案 */
+      const value = active.answers[q.id];
+      const got = active.scores[q.id] || 0;
+      const full = q.score || 0;
+      const correct = full > 0 && got >= full;
+      let answerHtml;
+      if (q.type === 'single' || q.type === 'judge') {
+        const options = q.type === 'judge' ? JUDGE_OPTIONS : (q.options || []);
+        const raw = answerText(value).trim();
+        const picked = raw === '' ? null : Number(raw);
+        const studentLabel = picked !== null && options[picked] !== undefined ? options[picked] : '未作答';
+        const correctLabel = options[Number(q.answer)] || '';
+        const imgs = answerImages(value);
+        const imgHtml = imgs.length
+          ? `<br>附 ${imgs.length} 张解题过程照片：<div class="ans-imgs" style="margin-top:6px">${imgs.map((src, i) => `<span class="ans-thumb-wrap"><img class="ans-thumb" ${answerImageAttrs(src)} alt="作答图片" data-act="preview-image"><span class="ans-thumb-idx">${i + 1}</span></span>`).join('')}</div>`
+          : '';
+        answerHtml = `学生答案：<b>${esc(studentLabel)}</b><br>正确答案：${esc(correctLabel)}${imgHtml}`;
+      } else {
+        answerHtml = `${answerDisplayHtml(value)}<div class="muted" style="margin-top:6px">标准答案：${esc(q.answer || '')}</div>`;
+      }
+      return `
+      <div style="margin-top:18px">
+        <div class="q-stem">${index + 1}. ${esc(q.stem)}</div>
+        <div class="q-meta"><span>${questionTypeLabel(q)} · ${full} 分</span><span>·</span><span>得分 ${got}</span></div>
+        <div class="review-card">
+          <div class="review-head"><b>客观题自动判分</b><span class="badge ${correct ? 'success' : 'danger'}">${correct ? '回答正确' : '回答错误'}</span></div>
+          <div class="review-text">${answerHtml}</div>
+        </div>
+      </div>`;
+    };
+
+    detailHtml = `
+      <div class="card-head">
+        <div>
+          <h2>${esc(active.studentName)} · ${esc((activeHomework && activeHomework.title) || '课后作业')}</h2>
+          <div class="sub">提交于 ${esc(active.submittedAt)} · 总分 ${active.total} / ${active.max}</div>
+        </div>
+        ${readOnly
+          ? '<span class="badge">自动判分 · 只读</span>'
+          : `<span class="badge ${active.status === 'reviewed' ? 'success' : 'ai'}">${active.status === 'reviewed' ? '教师已复核' : '待复核'}</span>`}
+      </div>
+      <div class="card-body">
+        ${readOnly ? '<div class="privacy-note">本作业全部为客观题，提交后已自动判分，以下为只读详情。</div>' : ''}
+        ${questions.map(questionHtml).join('') || '<div class="empty">该作业暂无可展示的题目</div>'}
 
         ${active.teacherReview ? `
         <div class="review-card teacher" style="margin-top:14px">
@@ -419,18 +471,28 @@ function reviewView() {
       </div>`;
   }
 
-  const filterName = filter === 'pending' ? '待复核' : filter === 'reviewed' ? '已复核' : '全部';
+  const filterName = filter === 'pending' ? '待复核' : filter === 'reviewed' ? '已复核' : filter === 'auto' ? '自动判分' : '全部';
+  const emptyHtml = filter === 'pending'
+    ? (autoCount
+      ? `<div class="empty"><b>暂无待复核记录</b>纯客观题作业已自动判分，<button class="chip-btn" data-act="review-filter" data-tab="auto">查看自动判分 ${autoCount} 份</button></div>`
+      : '<div class="empty"><b>已全部复核完成</b>可切换到「已复核」或「全部」查看</div>')
+    : filter === 'auto'
+      ? '<div class="empty"><b>暂无自动判分记录</b>纯客观题作业提交后会出现在这里</div>'
+      : filter === 'reviewed'
+        ? '<div class="empty"><b>暂无已复核记录</b>完成复核后会出现在这里</div>'
+        : '<div class="empty"><b>暂无记录</b>学生提交作业后会出现在这里</div>';
 
   return `
   <div class="notice">
     <span>🤖</span>
-    <div><b>AI 只给建议，教师保留最终决定权。</b>支持批量采纳与快捷评分，复核后立即同步学生端并计入班级平均分。</div>
+    <div><b>AI 只给建议，教师保留最终决定权。</b>纯客观题作业提交后自动判分，可在「自动判分」中查看只读详情；含大题的提交复核后立即同步学生端并计入班级平均分。</div>
   </div>
 
   <div class="review-top">
     <div class="tabs">
       <button class="tab ${filter === 'pending' ? 'active' : ''}" data-act="review-filter" data-tab="pending">待复核 ${pendingCount}</button>
       <button class="tab ${filter === 'reviewed' ? 'active' : ''}" data-act="review-filter" data-tab="reviewed">已复核 ${reviewedCount}</button>
+      <button class="tab ${filter === 'auto' ? 'active' : ''}" data-act="review-filter" data-tab="auto">自动判分 ${autoCount}</button>
       <button class="tab ${filter === 'all' ? 'active' : ''}" data-act="review-filter" data-tab="all">全部 ${submissions.length}</button>
     </div>
     ${pendingCount ? `<button class="btn btn-sm btn-primary" data-act="batch-adopt-reviews">一键采纳 AI 并复核 ${pendingCount} 份</button>` : ''}
@@ -440,7 +502,7 @@ function reviewView() {
     <div class="card">
       <div class="card-head"><h2>${filterName}作业</h2><span class="badge">${visible.length} 份</span></div>
       <div class="card-body">
-        ${listHtml ? `<div class="msg-list">${listHtml}</div>` : `<div class="empty"><b>${filter === 'pending' ? '已全部复核完成' : '暂无记录'}</b>${filter === 'pending' ? '可切换到「已复核」或「全部」查看' : '学生提交作业后会出现在这里'}</div>`}
+        ${listHtml ? `<div class="msg-list">${listHtml}</div>` : emptyHtml}
       </div>
     </div>
     <div class="card">${detailHtml}</div>
@@ -922,12 +984,13 @@ function analyticsView() {
     </div>` : '';
 
   const recentHtml = data.recent.map(s => `
-    <tr>
+    <tr class="clickable" data-act="open-review" data-id="${esc(s.id)}" title="查看该学生的作答详情">
       <td>${esc(s.studentName)}</td>
       <td>${esc(A(s.assignmentId)?.title || '')}</td>
       <td class="num">${s.total} / ${s.max}</td>
       <td>${s.status === 'reviewed' ? '<span class="badge success">已复核</span>' : s.status === 'ai_reviewed' ? '<span class="badge ai">AI 初评</span>' : '<span class="badge">自动判分</span>'}</td>
       <td class="num">${esc(s.submittedAt)}</td>
+      <td class="num">查看 ›</td>
     </tr>`).join('');
 
   return `
@@ -1024,7 +1087,7 @@ function analyticsView() {
     <div class="card-head"><h2>最近提交</h2><span class="badge">${data.recent.length} 条</span></div>
     <div class="card-body" style="padding:0 18px">
       <table class="table">
-        <thead><tr><th>学生</th><th>任务</th><th>得分</th><th>状态</th><th>提交时间</th></tr></thead>
+        <thead><tr><th>学生</th><th>任务</th><th>得分</th><th>状态</th><th>提交时间</th><th></th></tr></thead>
         <tbody>${recentHtml}</tbody>
       </table>
     </div>

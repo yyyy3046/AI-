@@ -1455,6 +1455,8 @@ button.tree-node:active { transform: translateY(-50%); box-shadow: var(--shadow-
 .table td { padding: 10px; border-bottom: 1px solid var(--border); }
 .table tr:last-child td { border-bottom: none; }
 .table .num { font-variant-numeric: tabular-nums; }
+.table tr.clickable { cursor: pointer; }
+.table tr.clickable:hover td { background: var(--surface-2); }
 .answer-table-wrap { margin-top: 12px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .answer-table-wrap .table { min-width: 560px; }
 .answer-table-wrap .table th,

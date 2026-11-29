@@ -2897,13 +2897,12 @@ function setFillAnswer(qid, value) {
 /* ---------------- 照片作答 ---------------- */
 
 /** 压缩图片为 JPEG dataURL：最长边 1000px、质量 0.72；随后写入 IndexedDB，答案只保留引用 key */
-function compressImageFile(file) {
+function compressImageFile(file, max = 1000, quality = 0.72) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
       const img = new Image();
       img.onload = () => {
-        const max = 1000;
         let width = img.width, height = img.height;
         if (width > max || height > max) {
           if (width >= height) { height = Math.round(height * max / width); width = max; }
@@ -2913,7 +2912,7 @@ function compressImageFile(file) {
         canvas.width = width; canvas.height = height;
         const ctx = canvas.getContext('2d');
         ctx.drawImage(img, 0, 0, width, height);
-        try { resolve(canvas.toDataURL('image/jpeg', 0.72)); }
+        try { resolve(canvas.toDataURL('image/jpeg', quality)); }
         catch (e) { reject(e); }
       };
       img.onerror = reject;
@@ -2953,6 +2952,9 @@ function answerStateRef(kind, qid) {
   return null;
 }
 
+/* 回退到本地键值存储时允许的单张图片 dataURL 体积上限（约 1MB）；超限先重压，仍超则拒绝，避免撑爆 localStorage */
+const MAX_FALLBACK_DATAURL = 1024 * 1024;
+
 async function handleAnswerFiles(fileList, kind, qid) {
   if (kind === 'draft') {
     const a = ui.draftAssignmentId ? A(ui.draftAssignmentId) : null;
@@ -2967,10 +2969,18 @@ async function handleAnswerFiles(fileList, kind, qid) {
   for (const f of files) {
     if (ref.images.length >= MAX_ANSWER_IMAGES) { toast(`每题最多上传 ${MAX_ANSWER_IMAGES} 张图片`); break; }
     try {
-      const dataUrl = await compressImageFile(f);
+      let dataUrl = await compressImageFile(f);
       /* 图片 Blob 存 IndexedDB，答案里只保留引用 key，避免 dataURL 写入本地键值存储 */
       try { ref.images.push(await answerImagePut(dataUrl)); }
-      catch (error) { ref.images.push(dataUrl); toast('图片库不可用，本次图片仅临时保存'); }
+      catch (error) {
+        /* 图片库不可用时回退本地键值存储，但限制单图体积：超限先重压，仍超硬上限则拒绝，避免撑爆 localStorage */
+        if (dataUrl.length > MAX_FALLBACK_DATAURL) {
+          try { dataUrl = await compressImageFile(f, 640, 0.5); } catch (e2) { /* 重压失败则沿用原 dataUrl 再按下限判断 */ }
+        }
+        if (dataUrl.length > MAX_FALLBACK_DATAURL) { toast('图片过大且当前无法入库，请重试或更换浏览器'); continue; }
+        ref.images.push(dataUrl);
+        toast('图片库不可用，本次图片仅临时保存');
+      }
     }
     catch (e) { toast('图片读取失败，请重试'); }
   }
@@ -2993,7 +3003,9 @@ function removeAnswerImage(kind, qid, idx) {
 
 /** 把历史 dataURL 作答图片迁移到 IndexedDB，答案改存引用 key，释放本地键值存储空间 */
 async function migrateAnswerImagesToIdb() {
-  if (db.answerImagesMigrated || typeof answerImagePut !== 'function') return;
+  /* 幂等可重复：每次启动扫描残留 dataURL（含 IndexedDB 失败回退的图），迁入 IndexedDB 后改存引用 key。
+     walk 只命中 data:image 前缀，已是 idb key 的自动跳过；仅在有变更时才保存与重绘。 */
+  if (typeof answerImagePut !== 'function') return;
   const seen = new WeakSet();
   let changed = false;
   const walk = async (node) => {
@@ -3022,9 +3034,7 @@ async function migrateAnswerImagesToIdb() {
   } catch (error) {
     console.warn('迁移作答图片失败', error);
   }
-  db.answerImagesMigrated = 1;
-  saveDb();
-  if (changed) render();
+  if (changed) { saveDb(); render(); }
 }
 
 function openPreviewImage(src) { ui.previewImage = src || null; render(); }
@@ -3675,10 +3685,18 @@ function prepareReviewDraft(sub) {
 
 function openReview(subId) {
   const sub = submissionOf(subId);
-  if (!sub) return;
+  if (!sub) { toast('未找到该提交记录'); return; }
   ui.activeSubmissionId = subId;
+  const target = '#/teacher/review';
+  const onReviewPage = location.hash === target;
+  /* 从学情看板跳入时切到对应分区，保证该记录出现在左侧列表 */
+  if (!onReviewPage) {
+    const shortQ = reviewShortQuestion(sub);
+    ui.reviewFilter = shortQ ? (sub.status === 'reviewed' ? 'reviewed' : 'pending') : 'auto';
+  }
   prepareReviewDraft(sub);
-  render();
+  if (onReviewPage) render();
+  else location.hash = target;
 }
 
 function quickScore(kind) {
@@ -3712,7 +3730,8 @@ function quickComment(text) {
 
 function batchAdoptReviews() {
   const homeworkIds = new Set((db.assignments || []).filter(a => a.mode === 'homework').map(a => a.id));
-  const pending = db.submissions.filter(s => homeworkIds.has(s.assignmentId) && s.classId === teacherClassId() && s.status !== 'reviewed');
+  /* 纯客观题已自动判分，不进入人工复核 */
+  const pending = db.submissions.filter(s => homeworkIds.has(s.assignmentId) && s.classId === teacherClassId() && s.status !== 'reviewed' && !!reviewShortQuestion(s));
   if (!pending.length) {
     toast('没有待复核的提交');
     return;
