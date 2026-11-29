@@ -8819,7 +8819,20 @@ function aiMindmapCard(id) {
 
 function availableAiMindMaps() {
   const cards = db.aiMindMaps || [];
-  return db.session.role === 'student' ? cards.filter(card => card.reviewStatus === 'reviewed') : cards;
+  const visible = db.session.role === 'student' ? cards.filter(card => card.reviewStatus === 'reviewed') : cards;
+  /* 同一章节只展示一张导图卡片：优先已复核，其次创建时间最新，避免历史重复卡片堆叠 */
+  const byChapter = new Map();
+  visible.forEach(card => {
+    if (!card) return;
+    const key = card.chapterId || card.id;
+    const prev = byChapter.get(key);
+    if (!prev) { byChapter.set(key, card); return; }
+    const score = c => (c.reviewStatus === 'reviewed' ? 1 : 0);
+    if (score(card) > score(prev) || (score(card) === score(prev) && (card.createdAt || 0) > (prev.createdAt || 0))) {
+      byChapter.set(key, card);
+    }
+  });
+  return Array.from(byChapter.values());
 }
 
 function aiMindmapPoint(card, pointId) {
@@ -11067,6 +11080,8 @@ function runGeneration(fileName, chapterId) {
     const course = db.courses[courseId];
     if (!course) return;
     if (!Array.isArray(course.aiMindMaps)) course.aiMindMaps = [];
+    /* 同一章节只保留最新一张导图卡片：生成时先移除该章节旧卡片再追加，避免重复堆叠 */
+    course.aiMindMaps = course.aiMindMaps.filter(c => c && c.chapterId !== card.chapterId);
     course.aiMindMaps.push(card);
     course.courseware.fileName = fileName;
     const now = new Date();
@@ -20611,8 +20626,45 @@ function parseHash() {
   return raw.split('/').filter(Boolean);
 }
 
+/* 路由切换时关闭所有覆盖层，避免弹窗、抽屉和遮罩残留到新页面并叠加 */
+function closeRouteOverlays() {
+  ui.previewImage = null;
+  ui.editQuestionId = null;
+  ui.editingNode = null;
+  ui.editingAiNode = null;
+  ui.aiDrawerPoint = null;
+  ui.aiMapEditId = null;
+  ui.drawerPointId = null;
+  ui.mmEdit = false;
+  ui.courseModalOpen = false;
+  ui.accountModalOpen = false;
+  ui.llmSettingsOpen = false;
+  ui.scanOpen = false;
+  ui.studentAction = null;
+  ui.resetConfirmOpen = false;
+  ui.publishDraft = null;
+  ui.deckReleaseDraft = null;
+  ui.examBuilder = null;
+  ui.pptPreviewPage = null;
+  ui.vizActiveId = null;
+  ui.tutorQuestionId = null;
+  if (ui.slideDeck) {
+    if (typeof releaseSlideDeckAssets === 'function') {
+      ++slideDeckLoadToken;
+      releaseSlideDeckAssets();
+    }
+    ui.slideDeck = null;
+  }
+}
+
+let routeOverlayKey = null;
+
 function render() {
   const parts = parseHash();
+  /* 仅当角色/页面变化时清理覆盖层；同页内的刷新与参数切换保留弹窗 */
+  const routeOverlayNext = `${parts[0] || 'login'}/${parts[1] || ''}`;
+  if (routeOverlayKey !== null && routeOverlayNext !== routeOverlayKey) closeRouteOverlays();
+  routeOverlayKey = routeOverlayNext;
   if (deckReleaseTimer) {
     clearTimeout(deckReleaseTimer);
     deckReleaseTimer = null;

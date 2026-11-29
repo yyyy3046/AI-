@@ -1371,6 +1371,8 @@ function runGeneration(fileName, chapterId) {
     const course = db.courses[courseId];
     if (!course) return;
     if (!Array.isArray(course.aiMindMaps)) course.aiMindMaps = [];
+    /* 同一章节只保留最新一张导图卡片：生成时先移除该章节旧卡片再追加，避免重复堆叠 */
+    course.aiMindMaps = course.aiMindMaps.filter(c => c && c.chapterId !== card.chapterId);
     course.aiMindMaps.push(card);
     course.courseware.fileName = fileName;
     const now = new Date();
