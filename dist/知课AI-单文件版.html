@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -656,6 +656,34 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .aimm-legacy-head { padding: 18px 20px 14px; border-bottom: 1px solid var(--border); }
 .aimm-legacy-head h3 { font-size: 15px; }
 
+/* 卡片式章节导图详情：小节卡片 + 知识点卡片网格，替代完整思维导图树 */
+.aimm-map-scroll.aimm-cardview-scroll { display: block; }
+.aimm-cardview { display: flex; flex-direction: column; gap: 12px; padding: 6px 2px 10px; }
+.aimm-sec-card { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); overflow: hidden; }
+.aimm-sec-head {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 12px 14px; background: #FAFBFE; border: none; cursor: pointer;
+  font-family: inherit; text-align: left; color: var(--text); transition: background .15s;
+}
+.aimm-sec-head:hover { background: #F2F5FC; }
+.aimm-sec-title { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 700; color: #35405A; }
+.aimm-sec-toggle { display: inline-block; width: 14px; color: var(--brand); font-weight: 700; }
+.aimm-sec-count { font-size: 11px; color: var(--text-3); flex-shrink: 0; }
+.aimm-point-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; padding: 12px 14px; border-top: 1px solid var(--border); background: #fff; }
+.aimm-point-card {
+  display: flex; flex-direction: column; gap: 7px; min-width: 0; padding: 12px;
+  border: 1px solid var(--border); border-radius: 10px; background: #fff; cursor: pointer;
+  font-family: inherit; text-align: left; color: var(--text);
+  transition: border-color .15s, box-shadow .15s, transform .15s;
+}
+.aimm-point-card:hover { border-color: var(--brand); box-shadow: 0 6px 16px rgba(23,32,51,.08); transform: translateY(-2px); }
+.aimm-point-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.aimm-point-title { font-size: 13px; font-weight: 650; line-height: 1.45; }
+.aimm-point-page { font-size: 10.5px; color: var(--text-3); background: var(--bg); border-radius: 6px; padding: 2px 6px; flex-shrink: 0; white-space: nowrap; }
+.aimm-point-formula { display: block; font-size: 12px; color: var(--brand-dark); background: var(--brand-soft); border-radius: 6px; padding: 5px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aimm-point-more { margin-top: auto; font-size: 11px; color: var(--brand); font-weight: 650; }
+.aimm-sec-empty, .aimm-cardview-empty { padding: 14px; font-size: 12px; color: var(--text-3); text-align: center; }
+
 @media (max-width: 700px) {
   .aimm-panel-head, .aimm-detail-head { flex-direction: column; }
   .aimm-filterbar { align-items: stretch; }
@@ -666,6 +694,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   .aimm-detail { margin: 0 14px 14px; }
   .aimm-detail-actions { width: 100%; }
   .aimm-detail-actions .btn { flex: 1; }
+  .aimm-point-grid { grid-template-columns: 1fr; padding: 10px; }
 }
 
 /* ============ 思维导图（节点连线图） ============ */
@@ -7118,26 +7147,6 @@ function currentTeacher() {
   return TEACHERS.find(t => t.id === db.session.teacherId) || TEACHERS[0];
 }
 
-const PEER_ROWS = [
-  ['p01', '王一', [10, 10, 10, 16]],
-  ['p02', '陈晨', [10, 0, 10, 14]],
-  ['p03', '刘洋', [10, 10, 0, 18]],
-  ['p04', '赵敏', [0, 10, 10, 12]],
-  ['p05', '孙悦', [10, 10, 10, 20]],
-  ['p06', '周杰', [10, 0, 10, 16]],
-  ['p07', '吴倩', [10, 10, 0, 14]],
-  ['p08', '郑浩', [0, 0, 10, 12]],
-  ['p09', '冯雪', [10, 10, 10, 18]],
-  ['p10', '蒋涛', [10, 0, 10, 16]],
-  ['p11', '韩雨', [10, 10, 10, 20]],
-  ['p12', '曹阳', [0, 10, 0, 14]],
-  ['p13', '沈佳', [10, 10, 10, 16]],
-  ['p14', '谢婷', [10, 0, 10, 18]],
-  ['p15', '卢俊', [10, 10, 10, 12]],
-  ['p16', '邓超', [0, 10, 10, 16]],
-  ['p17', '苏晴', [10, 10, 0, 18]]
-];
-
 function clone(value) {
   return JSON.parse(JSON.stringify(value));
 }
@@ -7415,83 +7424,10 @@ function buildSeed() {  const seed = {
   SUBJECT_ORDER.forEach(id => {
     const source = SUBJECTS[id];
     const subject = seed.courses[id];
-    const questions = subject.questions;
-    const [q1, q2, q3, q4] = questions;
-
-    PEER_ROWS.forEach(([pid, name, scores], i) => {
-      const time = `11-28 ${19 + Math.floor(i / 6)}:${String(10 + (i % 6) * 7).padStart(2, '0')}`;
-
-      seed.submissions.push({
-        isDemo: true,
-        id: `${id}-sub-a1-${pid}`, courseId: id, classId: DEFAULT_CLASS, assignmentId: subject.assignments[0].id,
-        studentId: pid, studentName: name,
-        answers: { [q1.id]: scores[0] === q1.score ? q1.answer : (q1.answer + 1) % q1.options.length,
-                   [q2.id]: scores[1] === q2.score ? q2.answer : (q2.answer + 1) % q2.options.length },
-        scores: { [q1.id]: scores[0], [q2.id]: scores[1] },
-        total: scores[0] + scores[1], max: 20,
-        status: 'auto', submittedAt: time
-      });
-
-      const level = scores[3] >= 16 ? 'high' : scores[3] >= 10 ? 'mid' : 'low';
-      const shortText = (source.shortAnswers && source.shortAnswers[level]) || '（答案略）';
-      seed.submissions.push({
-        isDemo: true,
-        id: `${id}-sub-a2-${pid}`, courseId: id, classId: DEFAULT_CLASS, assignmentId: subject.assignments[1].id,
-        studentId: pid, studentName: name,
-        answers: { [q3.id]: scores[2] === q3.score ? q3.answer : (q3.answer + 1) % q3.options.length,
-                   [q4.id]: shortText },
-        scores: { [q3.id]: scores[2], [q4.id]: scores[3] },
-        total: scores[2] + scores[3], max: 30,
-        aiReviews: {
-          [q4.id]: {
-            score: scores[3],
-            comment: level === 'high'
-              ? '答案要点完整，术语使用准确，若能再补充一个具体情境会更有说服力。'
-              : level === 'mid'
-                ? '主要要点已经覆盖，但缺少对适用条件或理论意义的说明，建议对照课件补充。'
-                : '只给出结论，缺少公式与推导过程，建议回到课件对应页码重新梳理。'
-          }
-        },
-        status: 'ai_reviewed', submittedAt: time
-      });
-    });
 
     (source.seedMessages || []).forEach(msg => {
       seed.messages.push({ ...clone(msg), courseId: id, classId: DEFAULT_CLASS });
     });
-
-    /* 李同学本人有一份已批改的课后作业，含错题，便于展示错题本与重做 */
-    const homework = subject.assignments[1];
-    const wrongQ = questions[2];
-    const shortQ = questions[3];
-    if (homework && wrongQ && shortQ) {
-      const shortScore = Math.round(shortQ.score * 0.6);
-      const shortText = (source.shortAnswers && source.shortAnswers.mid) || '公式基本写对，但缺少适用条件说明。';
-      seed.submissions.push({
-        isDemo: true,
-        id: `${id}-sub-own-a2`,
-        courseId: id,
-        classId: DEFAULT_CLASS,
-        assignmentId: homework.id,
-        studentId: 's1',
-        studentName: '李同学',
-        answers: {
-          [wrongQ.id]: (wrongQ.answer + 1) % wrongQ.options.length,
-          [shortQ.id]: shortText
-        },
-        scores: { [wrongQ.id]: 0, [shortQ.id]: shortScore },
-        total: shortScore,
-        max: wrongQ.score + shortQ.score,
-        aiReviews: {
-          [shortQ.id]: {
-            score: shortScore,
-            comment: '要点基本覆盖，但表述停留在结论层面，缺少适用条件与推导过程，建议对照课件原文重新组织。'
-          }
-        },
-        status: 'ai_reviewed',
-        submittedAt: '11-28 20:10'
-      });
-    }
 
     const aiSeeds = [
       { name: '王一', point: subject.points[0], q: `「${subject.points[0].title}」到底怎么理解？书上这一段没看懂。` },
@@ -8336,6 +8272,14 @@ function loadDb() {
         if (!parsed.quizStart || typeof parsed.quizStart !== 'object') parsed.quizStart = {};
         if (!parsed.quizDrafts || typeof parsed.quizDrafts !== 'object') parsed.quizDrafts = {};
         if (!parsed.selfCheck || typeof parsed.selfCheck !== 'object') parsed.selfCheck = {};
+        /* 旧版本预置的模拟提交不参与任何真实学习流程，仅保留学生本人实际产生的记录。 */
+        const storedSubmissions = Array.isArray(parsed.submissions) ? parsed.submissions : [];
+        parsed.submissions = storedSubmissions.filter(s =>
+          s && s.isDemo !== true && !/^(?:math|physics)-sub-/.test(String(s.id || ''))
+        );
+        if (parsed.submissions.length !== storedSubmissions.length) {
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed)); } catch (e) { /* ignore */ }
+        }
         /* 学生端不再出现「课后习题」字样，旧数据统一改为中性名称 */
         Object.entries(parsed.courses).forEach(([courseId, data]) => {
           (data.distributed || []).forEach(d => {
@@ -10740,6 +10684,40 @@ function runGeneration(fileName, chapterId) {
     toast(`AI 已生成「${card.title}」章节导图，请完成教师复核`, 4000);
     render();
   }, 650 * GEN_STEPS.length + 300);
+}
+
+/**
+ * 首次进入时若某门课还没有任何章节导图卡片，则根据已上传课件自动补 2 张示例卡片，
+ * 保证“PPT 章节思维导图”的卡片罗列不为空。标记为已复核，师生两端均可见。
+ * 已有卡片（无论用户生成还是删除后为空之外的情况）不覆盖。
+ */
+function ensureSeedAiMindMaps() {
+  let changed = false;
+  const now = Date.now();
+  (SUBJECT_ORDER || []).forEach(courseId => {
+    const course = db.courses && db.courses[courseId];
+    if (!course) return;
+    if (!Array.isArray(course.aiMindMaps)) course.aiMindMaps = [];
+    if (course.aiMindMaps.length > 0) return;
+    const chapters = (course.mindMap || []).slice(0, 2);
+    if (!chapters.length) return;
+    const reviewer = (TEACHERS.find(t => t.courseId === courseId) || {}).name || '教师';
+    chapters.forEach((chapter, i) => {
+      const cardId = `ai-map-${courseId}-seed-${i}`;
+      const card = buildAiMindmapCard(courseId, chapter.id, course.courseware.fileName, cardId, now - i * 60000);
+      if (!card) return;
+      card.reviewStatus = 'reviewed';
+      card.reviewedBy = reviewer;
+      card.reviewedAt = now;
+      course.aiMindMaps.push(card);
+    });
+    if (course.aiMindMaps.length && db.courseId === courseId) {
+      db.aiMindMaps = course.aiMindMaps;
+    }
+    changed = true;
+  });
+  if (changed) saveDb();
+  return changed;
 }
 
 /* ---------------- 题目编辑与发布 ---------------- */
@@ -13886,7 +13864,7 @@ function aiMindmapPanel() {
       <span>${visibleCards.length} 张导图卡片</span>
     </div>
     ${cardsHtml ? `<div class="aimm-card-grid">${cardsHtml}</div>` : `<div class="empty aimm-empty">${isTeacher ? '还没有章节导图卡片，请在上方选择章节并上传 PPT 生成。' : '暂时没有已复核的章节导图，请等待教师完成复核。'}</div>`}
-    ${activeCard ? aiMindmapDetail(activeCard) : (visibleCards.length ? '<div class="aimm-detail-empty">选择上方卡片，查看该章节的完整思维导图</div>' : '')}
+    ${activeCard ? aiMindmapDetail(activeCard) : (visibleCards.length ? '<div class="aimm-detail-empty">选择上方卡片，查看该章节的思维导图卡片</div>' : '')}
   </section>`;
 }
 
@@ -13906,10 +13884,41 @@ function aiMindmapDetail(card) {
       </div>` : ''}
     </div>
     ${reviewed ? `<div class="aimm-review-note success">已由 ${esc(card.reviewedBy || '教师')} 复核${card.reviewedAt ? ` · ${esc(formatReleaseTime(card.reviewedAt))}` : ''}</div>` : '<div class="aimm-review-note">AI 内容待教师复核，复核通过后才会在学生端展示；修改后需重新复核。</div>'}
-    <div class="aimm-map-hint">点击小节展开或收起知识点，点击知识点查看公式与课件溯源</div>
-    <div class="aimm-map-scroll">${aiMindmapCanvas(card)}</div>
+    <div class="aimm-map-hint">点击小节卡片展开或收起知识点，点击知识点卡片查看公式与课件溯源</div>
+    <div class="aimm-map-scroll aimm-cardview-scroll">${aiMindmapCardView(card)}</div>
     ${editing ? aiMindmapEditor(card) : ''}
   </div>`;
+}
+
+/* 卡片式章节导图详情：小节为卡片、知识点为子卡片网格，不绘制完整思维导图树 */
+function aiMindmapCardView(card) {
+  const collapsed = ui.aiMapCollapsed || {};
+  const sections = card.sections || [];
+  if (!sections.length) {
+    return `<div class="aimm-cardview-empty">该章节还没有小节内容</div>`;
+  }
+  const html = sections.map(section => {
+    const points = section.points || [];
+    const isCollapsed = collapsed[section.id] !== false;
+    const pointCards = isCollapsed ? '' : (points.length
+      ? `<div class="aimm-point-grid">${points.map(point => `<button type="button" class="aimm-point-card" data-act="open-ai-point" data-map="${esc(card.id)}" data-id="${esc(point.id)}">
+          <span class="aimm-point-card-head">
+            <span class="aimm-point-title">${esc(point.title)}</span>
+            <span class="aimm-point-page">第 ${Number(point.page) || 1} 页</span>
+          </span>
+          ${point.formulas && point.formulas[0] ? `<span class="aimm-point-formula" title="${esc(point.formulas[0])}">${esc(point.formulas[0])}</span>` : ''}
+          <span class="aimm-point-more">查看公式与溯源 →</span>
+        </button>`).join('')}</div>`
+      : `<div class="aimm-sec-empty">暂无知识点</div>`);
+    return `<div class="aimm-sec-card">
+      <button type="button" class="aimm-sec-head" data-act="toggle-ai-map-node" data-id="${esc(section.id)}" aria-expanded="${!isCollapsed}">
+        <span class="aimm-sec-title"><span class="aimm-sec-toggle">${isCollapsed ? '▸' : '▾'}</span>${esc(section.title)}</span>
+        <span class="aimm-sec-count">${points.length} 个知识点</span>
+      </button>
+      ${pointCards}
+    </div>`;
+  }).join('');
+  return `<div class="aimm-cardview">${html}</div>`;
 }
 
 function aiMindmapCanvas(card) {
@@ -17120,13 +17129,8 @@ function classesView() {
 function analyticsData() {
   const objectiveIds = db.questions.filter(q => q.type === 'single').map(q => q.id);
   const relevantObjectives = objectiveIds.filter(id => db.assignments.some(a => a.questionIds.includes(id)));
-  /* 学情仅统计真人提交；ID 前缀用于排除旧浏览器中未标记的种子提交。 */
-  const subs = db.submissions.filter(s =>
-    s.courseId === db.courseId &&
-    s.classId === teacherClassId() &&
-    s.isDemo !== true &&
-    !/^(?:math|physics)-sub-/.test(String(s.id || ''))
-  );
+  /* 加载时已统一剔除种子提交，此处与其他页面共用同一批真实记录。 */
+  const subs = db.submissions.filter(s => s.courseId === db.courseId && s.classId === teacherClassId());
   const students = new Set(subs.map(s => s.studentId));
 
   const classSize = Math.max(1, (currentClass() ? currentClass().studentCount : db.course.studentCount) || 0);
@@ -17380,7 +17384,7 @@ function learnView() {
         <span class="course-card-teacher">${esc(c.teacher)}</span>
       </div>
       <b>${esc(c.name)}</b>
-      <span class="course-card-meta">${esc(c.className)}</span>
+      <span class="course-card-meta">${esc(c.className)} · 全部任务类型</span>
       <div class="course-card-stats">
         <span><b>${pending}</b> 待完成</span>
         <span><b>${done}</b> 已完成</span>
@@ -18389,7 +18393,7 @@ function practiceView() {
     <span class="badge warning">待完成 ${pending.length}</span>
     <span class="badge success">已完成 ${done.length}</span>
     ${expiredItems.length ? `<span class="badge danger">${mode === 'exam' ? '已结束' : '已截止'} ${expiredItems.length}</span>` : ''}
-    <span class="practice-summary-hint">${mode === 'homework' ? `共 ${items.length} 项` : `共 ${items.length} 场`} · 覆盖 ${courses.length} 门课程</span>
+    <span class="practice-summary-hint">${mode === 'homework' ? `共 ${items.length} 项` : `共 ${items.length} 场`} · 当前类型 / ${courses.length} 门已加入课程</span>
   </div>
 
   <div class="practice-board">
@@ -19839,7 +19843,7 @@ document.addEventListener('click', async event => {
       switchClass(id);
       break;
     case 'reset-demo':
-      resetDemo();
+      if (confirm('确定重置所有本地数据吗？作答记录、班级修改和上传课件都会被删除，且无法撤销。')) resetDemo();
       break;
     case 'open-scan':
       openScan();
@@ -20889,6 +20893,8 @@ if (restoredRole) {
   saveDb();
   history.replaceState(null, '', '#/login');
 }
+/* 首次进入补 2 张章节导图示例卡片，保证卡片罗列不为空 */
+ensureSeedAiMindMaps();
 render();
 
 </script>

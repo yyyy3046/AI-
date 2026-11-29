@@ -549,7 +549,7 @@ function aiMindmapPanel() {
       <span>${visibleCards.length} 张导图卡片</span>
     </div>
     ${cardsHtml ? `<div class="aimm-card-grid">${cardsHtml}</div>` : `<div class="empty aimm-empty">${isTeacher ? '还没有章节导图卡片，请在上方选择章节并上传 PPT 生成。' : '暂时没有已复核的章节导图，请等待教师完成复核。'}</div>`}
-    ${activeCard ? aiMindmapDetail(activeCard) : (visibleCards.length ? '<div class="aimm-detail-empty">选择上方卡片，查看该章节的完整思维导图</div>' : '')}
+    ${activeCard ? aiMindmapDetail(activeCard) : (visibleCards.length ? '<div class="aimm-detail-empty">选择上方卡片，查看该章节的思维导图卡片</div>' : '')}
   </section>`;
 }
 
@@ -569,10 +569,41 @@ function aiMindmapDetail(card) {
       </div>` : ''}
     </div>
     ${reviewed ? `<div class="aimm-review-note success">已由 ${esc(card.reviewedBy || '教师')} 复核${card.reviewedAt ? ` · ${esc(formatReleaseTime(card.reviewedAt))}` : ''}</div>` : '<div class="aimm-review-note">AI 内容待教师复核，复核通过后才会在学生端展示；修改后需重新复核。</div>'}
-    <div class="aimm-map-hint">点击小节展开或收起知识点，点击知识点查看公式与课件溯源</div>
-    <div class="aimm-map-scroll">${aiMindmapCanvas(card)}</div>
+    <div class="aimm-map-hint">点击小节卡片展开或收起知识点，点击知识点卡片查看公式与课件溯源</div>
+    <div class="aimm-map-scroll aimm-cardview-scroll">${aiMindmapCardView(card)}</div>
     ${editing ? aiMindmapEditor(card) : ''}
   </div>`;
+}
+
+/* 卡片式章节导图详情：小节为卡片、知识点为子卡片网格，不绘制完整思维导图树 */
+function aiMindmapCardView(card) {
+  const collapsed = ui.aiMapCollapsed || {};
+  const sections = card.sections || [];
+  if (!sections.length) {
+    return `<div class="aimm-cardview-empty">该章节还没有小节内容</div>`;
+  }
+  const html = sections.map(section => {
+    const points = section.points || [];
+    const isCollapsed = collapsed[section.id] !== false;
+    const pointCards = isCollapsed ? '' : (points.length
+      ? `<div class="aimm-point-grid">${points.map(point => `<button type="button" class="aimm-point-card" data-act="open-ai-point" data-map="${esc(card.id)}" data-id="${esc(point.id)}">
+          <span class="aimm-point-card-head">
+            <span class="aimm-point-title">${esc(point.title)}</span>
+            <span class="aimm-point-page">第 ${Number(point.page) || 1} 页</span>
+          </span>
+          ${point.formulas && point.formulas[0] ? `<span class="aimm-point-formula" title="${esc(point.formulas[0])}">${esc(point.formulas[0])}</span>` : ''}
+          <span class="aimm-point-more">查看公式与溯源 →</span>
+        </button>`).join('')}</div>`
+      : `<div class="aimm-sec-empty">暂无知识点</div>`);
+    return `<div class="aimm-sec-card">
+      <button type="button" class="aimm-sec-head" data-act="toggle-ai-map-node" data-id="${esc(section.id)}" aria-expanded="${!isCollapsed}">
+        <span class="aimm-sec-title"><span class="aimm-sec-toggle">${isCollapsed ? '▸' : '▾'}</span>${esc(section.title)}</span>
+        <span class="aimm-sec-count">${points.length} 个知识点</span>
+      </button>
+      ${pointCards}
+    </div>`;
+  }).join('');
+  return `<div class="aimm-cardview">${html}</div>`;
 }
 
 function aiMindmapCanvas(card) {
