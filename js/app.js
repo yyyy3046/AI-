@@ -442,11 +442,6 @@ document.addEventListener('click', async event => {
     case 'select-ai-map': {
       const card = aiMindmapCard(id);
       if (!card || (db.session.role === 'student' && card.reviewStatus !== 'reviewed')) break;
-      if (db.session.role === 'student') {
-        ui.aiMapModalId = id;
-        render();
-        break;
-      }
       ui.activeAiMapId = id;
       ui.aiMapEditId = null;
       ui.editingAiNode = null;
@@ -454,10 +449,6 @@ document.addEventListener('click', async event => {
       render();
       break;
     }
-    case 'close-ai-map-modal':
-      ui.aiMapModalId = null;
-      render();
-      break;
     case 'export-ai-map-pdf':
       exportAiMindmapPdf(id);
       break;

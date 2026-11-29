@@ -485,7 +485,6 @@ function shellView(pageKey, content) {
     ${llmSettingsModal()}
     ${accountSettingsModal()}
     ${studentActionModal()}
-    ${aiMapModal()}
     ${resetConfirmModal()}
     ${mindmapModal()}
     ${aiMindmapModal()}
@@ -618,8 +617,8 @@ function aiMindmapPointCount(card) {
 function aiMindmapPanel() {
   const isTeacher = db.session.role === 'teacher';
   const cards = availableAiMindMaps();
-  /* 学生端：只在知识导图里保留一排小卡片，点开弹窗查看章节导图 */
-  if (!isTeacher) return aiMindmapCompact(cards);
+  /* 学生端：每个章节单独一块，直接在块内展开树形导图 */
+  if (!isTeacher) return aiMindmapChapters(cards);
   const chapters = [];
   cards.forEach(card => {
     if (!chapters.some(chapter => chapter.id === card.chapterId)) {
@@ -673,89 +672,61 @@ function aiMindmapPanel() {
   </section>`;
 }
 
-function aiMindmapCompact(cards) {
-  const cardsHtml = cards.map(card => {
+function aiMindmapChapters(cards) {
+  if (!cards.length) {
+    return `<section class="aimm-panel aimm-panel-compact">
+      <div class="aimm-compact-head">
+        <div><h2>PPT 章节思维导图</h2><div class="sub">按章节分开展示</div></div>
+        <span class="badge ai">0 章</span>
+      </div>
+      <div class="empty aimm-empty">暂时没有已复核的章节导图，请等待教师完成复核。</div>
+    </section>`;
+  }
+  /* 章节选择：默认全部，也可只看某一章生成的导图 */
+  const chapters = [];
+  cards.forEach(card => {
+    if (!chapters.some(chapter => chapter.id === card.chapterId)) {
+      chapters.push({ id: card.chapterId, title: card.title });
+    }
+  });
+  let filter = ui.aiMapFilter || 'all';
+  if (filter !== 'all' && !chapters.some(chapter => chapter.id === filter)) filter = 'all';
+  ui.aiMapFilter = filter;
+  const visibleCards = filter === 'all' ? cards : cards.filter(card => card.chapterId === filter);
+  const blocks = visibleCards.map(card => {
     const reviewed = card.reviewStatus === 'reviewed';
-    return `<button type="button" class="aimm-mini-card" data-act="select-ai-map" data-id="${esc(card.id)}" title="${esc(card.title)}">
-      <span class="aimm-mini-top">
-        <span class="aimm-mini-icon">AI</span>
-        <span class="aimm-mini-state ${reviewed ? 'ok' : ''}">${reviewed ? '已复核' : '待复核'}</span>
-      </span>
-      <span class="aimm-mini-title">${esc(card.title)}</span>
-      <span class="aimm-mini-meta">${(card.sections || []).length} 小节 · ${aiMindmapPointCount(card)} 知识点</span>
-    </button>`;
+    return `<section class="aimm-chapter-block">
+      <div class="aimm-chapter-head">
+        <div class="aimm-chapter-head-main">
+          <span class="aimm-chapter-icon">AI</span>
+          <div>
+            <div class="aimm-chapter-source">${esc(card.fileName)}</div>
+            <div class="sub">${(card.sections || []).length} 个小节 · ${aiMindmapPointCount(card)} 个知识点 · 点击小节结点展开或收起</div>
+          </div>
+        </div>
+        <span class="badge ${reviewed ? 'success' : 'warning'}">${reviewed ? '已复核' : '待复核'}</span>
+      </div>
+      <div class="aimm-canvas-hint">左右滑动查看完整导图</div>
+      <div class="aimm-canvas-scroll">${aiMindmapCanvas(card)}</div>
+    </section>`;
   }).join('');
   return `<section class="aimm-panel aimm-panel-compact">
     <div class="aimm-compact-head">
-      <div><h2>PPT 章节思维导图</h2><div class="sub">按章节生成的小卡片 · 点击打开该章节导图</div></div>
-      <span class="badge ai">${cards.length} 张</span>
+      <div><h2>PPT 章节思维导图</h2><div class="sub">每个章节独立展示，点击小节可收起或展开</div></div>
+      <span class="badge ai">${cards.length} 章</span>
     </div>
-    ${cardsHtml ? `<div class="aimm-mini-row">${cardsHtml}</div>` : '<div class="empty aimm-empty">暂时没有已复核的章节导图，请等待教师完成复核。</div>'}
+    <div class="aimm-chapter-filter">
+      <label for="ai-map-filter">选择章节</label>
+      <select class="input" id="ai-map-filter">
+        <option value="all" ${filter === 'all' ? 'selected' : ''}>全部章节（${cards.length}）</option>
+        ${chapters.map(chapter => `<option value="${esc(chapter.id)}" ${filter === chapter.id ? 'selected' : ''}>${esc(chapter.title)}</option>`).join('')}
+      </select>
+    </div>
+    <div class="aimm-chapters">${blocks}</div>
   </section>`;
 }
 
-/* 弹窗内：带连接线的思维导图树（默认展开，可逐节收起） */
-function aiMindmapTreeView(card) {
-  const sections = card.sections || [];
-  const collapsed = ui.aiTreeCollapsed || {};
-  const pointTotal = aiMindmapPointCount(card);
-  const branches = sections.map(section => {
-    const points = section.points || [];
-    const isCollapsed = collapsed[section.id] === true;
-    const leaves = points.length
-      ? `<div class="aimm-tree-leaves">${points.map(point => `<button type="button" class="aimm-tree-leaf" data-act="open-ai-point" data-map="${esc(card.id)}" data-id="${esc(point.id)}">
-          <span class="aimm-tree-leaf-top">
-            <span class="aimm-tree-leaf-title">${esc(point.title)}</span>
-            <span class="aimm-tree-page">第 ${Number(point.page) || 1} 页</span>
-          </span>
-          ${point.formulas && point.formulas[0] ? `<span class="aimm-tree-formula">${esc(point.formulas[0])}</span>` : ''}
-          <span class="aimm-tree-leaf-more">查看公式与溯源 →</span>
-        </button>`).join('')}</div>`
-      : '<div class="aimm-tree-leaves"><div class="aimm-tree-empty">暂无知识点</div></div>';
-    return `<div class="aimm-tree-branch ${isCollapsed ? 'is-collapsed' : ''}">
-      <button type="button" class="aimm-tree-section" data-act="toggle-ai-tree-node" data-id="${esc(section.id)}" aria-expanded="${!isCollapsed}">
-        <span class="aimm-tree-section-main">
-          <span class="aimm-tree-section-title">${esc(section.title)}</span>
-          <span class="aimm-tree-section-meta">${points.length} 个知识点</span>
-        </span>
-        <span class="aimm-tree-chevron">${isCollapsed ? '▸' : '▾'}</span>
-      </button>
-      ${isCollapsed ? '' : leaves}
-    </div>`;
-  }).join('');
-  return `<div class="aimm-tree">
-    <div class="aimm-tree-root">
-      <span class="aimm-tree-root-icon">AI</span>
-      <span class="aimm-tree-root-main">
-        <span class="aimm-tree-root-title">${esc(card.title)}</span>
-        <span class="aimm-tree-root-meta">${sections.length} 个小节 · ${pointTotal} 个知识点</span>
-      </span>
-    </div>
-    ${sections.length ? `<div class="aimm-tree-branches">${branches}</div>` : '<div class="empty" style="margin-top:12px">该章节还没有小节内容</div>'}
-  </div>`;
-}
-
-/* 学生端：点击小卡片后弹窗查看导图，不占页面大块面积 */
-function aiMapModal() {
-  if (!ui.aiMapModalId) return '';
-  const card = aiMindmapCard(ui.aiMapModalId);
-  if (!card || (db.session.role === 'student' && card.reviewStatus !== 'reviewed')) {
-    ui.aiMapModalId = null;
-    return '';
-  }
-  return `<div class="modal-mask" data-act="close-ai-map-modal">
-    <div class="modal ai-map-modal" data-act="ai-map-modal-body">
-      <div class="drawer-head">
-        <div><h3>${esc(card.title)}</h3><div class="sub">${esc(card.fileName)} · 点击小节可收起或展开，点击知识点查看公式与溯源</div></div>
-        <button class="close-btn" data-act="close-ai-map-modal">×</button>
-      </div>
-      <div class="modal-body">
-        ${aiMindmapTreeView(card)}
-      </div>
-    </div>
-  </div>`;
-}
-
+/* 教师端：章节导图详情（卡片列表 + 编辑复核） */
 function aiMindmapDetail(card) {
   const isTeacher = db.session.role === 'teacher';
   const reviewed = card.reviewStatus === 'reviewed';
@@ -810,12 +781,13 @@ function aiMindmapCardView(card) {
   return `<div class="aimm-cardview">${html}</div>`;
 }
 
+/* 横向思维导图：章节在左，小节与知识点逐层向右延伸（可逐节展开/收起） */
 function aiMindmapCanvas(card) {
   const rowH = 94;
   const padTop = 30;
   const colX = [0, 220, 472];
   const colW = [180, 190, 260];
-  const collapsed = ui.aiMapCollapsed || {};
+  const collapsed = ui.aiTreeCollapsed || {};
   const nodes = [];
   const links = [];
   let cursor = 0;
@@ -832,7 +804,7 @@ function aiMindmapCanvas(card) {
       w: colW[1],
       children: []
     };
-    if (collapsed[section.id] === false && section.points?.length) {
+    if (collapsed[section.id] !== true && section.points?.length) {
       node.children = section.points.map(point => ({
         id: point.id,
         type: 'point',
@@ -886,8 +858,8 @@ function aiMindmapCanvas(card) {
         ${node.formula ? `<span class="tn-formula">${esc(node.formula)}</span>` : ''}
       </button>`;
     }
-    const isCollapsed = collapsed[node.id] !== false;
-    return `<button type="button" class="tree-node section" style="${style}" data-act="toggle-ai-map-node" data-id="${esc(node.id)}" aria-expanded="${!isCollapsed}">
+    const isCollapsed = collapsed[node.id] === true;
+    return `<button type="button" class="tree-node section" style="${style}" data-act="toggle-ai-tree-node" data-id="${esc(node.id)}" aria-expanded="${!isCollapsed}">
       <div class="tn-title">${esc(node.title)}<span class="tree-toggle">${isCollapsed ? '＋' : '－'}</span></div>
       <div class="tn-meta">${esc(node.meta)}</div>
     </button>`;
