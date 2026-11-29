@@ -58,10 +58,10 @@
 <table>
   <tr><th style="width:150px">项目</th><th>内容</th></tr>
   <tr><td>开发周期</td><td>2026-11-26 — 2026-11-29（48 小时赛期主开发 + 赛前方案/调研）</td></tr>
-  <tr><td>整理需求条数</td><td>56 条（覆盖产品立项、双端功能、AI 能力、数据建设、验收与提交）</td></tr>
-  <tr><td>TRAE 会话</td><td>12 个会话（产品方案、主体开发、功能深化、数据重建、验收发布等）</td></tr>
-  <tr><td>代码提交</td><td>30+ 次提交，逐条可在仓库 <code>git log --oneline</code> 核查</td></tr>
-  <tr><td>过程截图</td><td><code>docs/开发留痕/截图/</code> 共 5 张（含 TRAE 会话、应用首页迭代、线上运行版本）</td></tr>
+  <tr><td>整理需求条数</td><td>68 条（覆盖产品立项、双端功能、AI 能力、数据建设、验收与部署提交）</td></tr>
+  <tr><td>TRAE 会话</td><td>多轮 TRAE 会话（产品方案、主体开发、功能深化、数据重建、验收发布、部署准备）</td></tr>
+  <tr><td>代码提交</td><td>78 次提交（截至 11/29 11:48 的 main 分支），逐条可在仓库 <code>git log --oneline</code> 核查</td></tr>
+  <tr><td>过程截图</td><td><code>docs/开发留痕/截图/</code> 共 7 张（含 3 张 TRAE 开发会话、应用首页迭代、线上运行版本）</td></tr>
   <tr><td>配套记录</td><td><code>docs/开发留痕/开发过程记录.pdf</code>（时间线与功能对应提交）、<code>附件/</code>（需求规格与开发计划原文）</td></tr>
 </table>
 
@@ -116,7 +116,7 @@
   <tr><td class="t">22:12</td><td class="q">优化思维导图知识点模块；清理仓库重复内容；整体优化仓库。</td><td>统计卡优化；.gitignore 排除本地 PPT 与工作目录；README 补全结构与构建说明。</td></tr>
 </table>
 
-<h2>五、11/29 · 收尾、验收与提交</h2>
+<h2>五、11/29 · 收尾、验收、部署准备与提交</h2>
 <table>
   <tr><th style="width:52px">时间</th><th>提示词（需求）</th><th>产出与验证</th></tr>
   <tr><td class="t">00:00</td><td class="q">自我检测不要逐个罗列，改成带连接线的树状结构。</td><td>课程→章节→小节→知识点连续树，筛选后保留祖先路径与各级连接线。</td></tr>
@@ -134,6 +134,23 @@
   <tr><td class="t">01:30</td><td class="q">课堂问答发布端支持选择题、判断题、填空题、大题四种题型，整场限时与每题限时。</td><td>按题型渲染、逐题倒计时、超时锁定、到点交卷；客观题自动判分，大题走视觉识别。</td></tr>
   <tr><td class="t">01:56</td><td class="q">新增章节小测（组卷、OCR 上传、定时发布、统一收卷）；「自主练习」升级为「举一反三」并合并出题方式。</td><td>章节小测全链路完成；举一反三页改为「1 选出题方式 → 2 设置范围 → 开始」三步；重建单文件版。</td></tr>
   <tr><td class="t">02:05</td><td class="q">阅读飞书《选手手册》，按 06 节提交要求核对工作区，整理全部成果并推送 GitHub。</td><td>补齐开发提示词 PDF、项目说明与提交清单；重建 dist 并推送 main。</td></tr>
+  <tr><td class="t">02:53</td><td class="q">把“每日课件”改成按上课安排课前发放；上传 PPTX 后要真实解析页数、文本与图片，而不是只存文件名。</td><td>独立课件场次与真实解析完成，支持页内文字与 PNG/JPEG 图片；旧版 PPT、动画与复杂特效明确不支持。</td></tr>
+  <tr><td class="t">03:08</td><td class="q">去掉“每日课件”这类容易误解的表述；AI 提问汇总增加“一键标记已讲评”。</td><td>文案统一为按上课安排发放；教师端讲评状态可批量更新。</td></tr>
+  <tr><td class="t">03:24</td><td class="q">学情看板要汇总提问与高错误率知识点，提问和错题分区展示，方便下节课直接讲。</td><td>汇总提问、错题分区与“建议下节课先提”标记完成。</td></tr>
+  <tr><td class="t">03:34</td><td class="q">补充现场新建题与物理公式可视化；组卷弹窗、导航和结果卡片做移动端适配。</td><td>物理可视化场景与数值细节完成，组卷与结果卡片在窄屏下可用。</td></tr>
+  <tr><td class="t">07:53</td><td class="q">「AI 出新题」禁用态卡片只有一句说明，用户不知道去哪配置模型，点了也没有引导。</td><td>在禁用态卡片底部新增「去配置模型」按钮，直接打开模型设置且不切换当前出题方式；保留“先用往年真题”入口，浏览器点击验证通过。</td></tr>
+  <tr><td class="t">07:59</td><td class="q">课件工坊的课程任务信息太杂，精简到当前任务与关键状态即可。</td><td>课程任务卡信息收敛，窄屏换行问题一并修复。</td></tr>
+  <tr><td class="t">08:00</td><td class="q">学生扫码入班后按 F5 刷新会掉回登录页，重开浏览器也会掉线，与“数据保存在本机浏览器”的说明矛盾。</td><td>URL 带 <code>?join=</code> 时也优先恢复已有有效会话，仅在无会话时进入登录页；首次扫码入班、登录后刷新均回归通过。</td></tr>
+  <tr><td class="t">08:17</td><td class="q">按飞书选手手册补齐参赛材料：项目说明要有 AI 声明、已知限制和操作路径，开发留痕要有能看出 TRAE 对话/改代码的截图。</td><td>项目说明补齐三部分；新增 06/07 两张 TRAE 会话截图（合计 3 张），README 与留痕索引同步。</td></tr>
+  <tr><td class="t">08:25</td><td class="q">新增 AI 章节导图卡片与教材上下文出题；清理预置的模拟学生提交，重置数据要二次确认。</td><td>导图卡片支持教师编辑复核、学生仅见已复核内容；答疑/出题/判分注入教材原文、公式、例题与真题风格样本；模拟提交移除。</td></tr>
+  <tr><td class="t">09:53</td><td class="q">批改复核的范围和时间戳要准确，支持多学生账号与导图导出；演示口令不要以明文出现在仓库。</td><td>复核范围与时间戳修复；独立账号配置、SHA-256 口令校验；演示文档口令脱敏并重建单文件版。</td></tr>
+  <tr><td class="t">10:11</td><td class="q">补齐基础管理能力：修改密码、学生管理（重置密码/移出班级）、整库导出与恢复；重置数据不能一点就清库。</td><td>账号与数据管理完成；纯客观题提交也能进入复核页与学情详情；重置数据增加页面内二次确认。</td></tr>
+  <tr><td class="t">10:32</td><td class="q">学生端 PPT 思维导图改成独立小卡片，默认收起，点击后弹出带连接线的树形结构；390px 宽度不能横向溢出。</td><td>章节→小节→知识点三层树形弹窗完成，支持逐节收起、公式与课件溯源；窄屏适配通过。</td></tr>
+  <tr><td class="t">10:33</td><td class="q">答题照片不要用 dataURL 直接塞进本地键值存储，统一改用 IndexedDB，避免撑爆 localStorage。</td><td>新增 <code>zhike-ai-answer-images</code> 库存图片 Blob，答案只保留引用；历史 dataURL 幂等迁移并清理，回退分支加 1MB 单图上限。</td></tr>
+  <tr><td class="t">10:50</td><td class="q">PPT 章节导图要和高等数学全书知识框架分开维护；导图默认收起，同一章节不要重复生成多张卡片。</td><td>PPT 导图按课件讲次与页码范围组织，全书框架保留教材 10 章；默认收起可展开；显示层按章节去重，生成前先移除旧卡片。</td></tr>
+  <tr><td class="t">11:04</td><td class="q">导图卡片再去掉装饰、缩小尺寸，知识点卡片不要被拉伸等高，展开后不要留大片空白。</td><td>卡片紧凑化完成，390px 下无横向溢出；删除“与上方课件导图分开维护”副标题并重建单文件版。</td></tr>
+  <tr><td class="t">11:37</td><td class="q">模型密钥不能进仓库，也不能让访客在前端自己配 Key；改为服务端固定模型、前端同源调用。</td><td>新增 <code>server.js</code>（Node 20 内置模块，无第三方依赖），前端改调 <code>/api/llm</code>，固定 <code>agnes-3.0-flash</code>，移除访客模型配置入口；密钥只从环境变量或 <code>server/llm-secret.json</code> 读取，重建单文件版。</td></tr>
+  <tr><td class="t">11:48</td><td class="q">模型配置入口已经移除，AI 出题失败时不要再提示“去配置模型”，改为明确的服务暂不可用。</td><td>失败提示统一改为“服务暂不可用”，避免把用户引向已不存在的入口。</td></tr>
 </table>
 
 <h2>六、典型提示词与实现对应</h2>
@@ -144,22 +161,23 @@
   <tr><td>「错题要能举一反三。」</td><td>AI 生成同知识点变式题，重做卷含原题，结果区分标注</td><td>错题本实测</td></tr>
   <tr><td>「手写解题照片要能判分。」</td><td>视觉模型转 LaTeX → 逐步比对给分，失败链式降级</td><td>照片作答实测</td></tr>
   <tr><td>「倒计时刷新不能重置。」</td><td>开始时刻持久化 + 草稿库 + 全局看门狗 + 提交互斥</td><td>刷新/切页实测</td></tr>
+  <tr><td>「模型密钥不能进仓库，也不能让访客自己配 Key。」</td><td><code>server.js</code> 同源 <code>/api/llm</code> 中转，密钥只在服务端，前端固定 <code>agnes-3.0-flash</code></td><td>代码核对与回退路径检查</td></tr>
 </table>
 
 <h2>七、与提交材料的对应关系</h2>
 <table>
   <tr><th style="width:60px">手册项</th><th>材料</th><th>位置</th></tr>
-  <tr><td>06-1</td><td>可运行 Demo / 访问链接</td><td>在线演示 <code>https://37mj8hrg4jlkf43h7df.traesite.cn</code>；离线 <code>dist/知课AI-单文件版.html</code></td></tr>
+  <tr><td>06-1</td><td>可运行 Demo / 访问链接</td><td>在线演示 <code>https://37mm2aov7f1fc96uido.traesite.cn</code>；离线 <code>dist/知课AI-单文件版.html</code></td></tr>
   <tr><td>06-2</td><td>GitHub 仓库（含完整提交记录）</td><td><code>https://github.com/yyyy3046/AI-</code>（main）</td></tr>
   <tr><td>06-3</td><td>演示文稿 PPT</td><td>暂未提交</td></tr>
   <tr><td>06-4</td><td>项目说明</td><td><code>docs/参赛材料/项目说明.md</code> + README「参赛信息」</td></tr>
-  <tr><td>06-5①</td><td>开发过程截图（≥3 张）</td><td><code>docs/开发留痕/截图/</code>（5 张）</td></tr>
+  <tr><td>06-5①</td><td>开发过程截图（≥3 张）</td><td><code>docs/开发留痕/截图/</code>（7 张）</td></tr>
   <tr><td>06-5②</td><td>开发提示词 PDF</td><td>本文件 <code>docs/开发留痕/开发提示词记录.pdf</code></td></tr>
 </table>
 
 <div class="footer">
   知课 AI · 基于课件的教学一体化平台 ｜ AI+教育赛道 ｜ 团队：杨敬雯、崔天晴、徐浩铭<br>
-  仓库：https://github.com/yyyy3046/AI- ｜ 在线演示：https://37mj8hrg4jlkf43h7df.traesite.cn
+  仓库：https://github.com/yyyy3046/AI- ｜ 在线演示：https://37mm2aov7f1fc96uido.traesite.cn
 </div>
 
 </body>

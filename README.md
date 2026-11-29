@@ -14,7 +14,7 @@
 | 团队成员 | 杨敬雯、崔天晴、徐浩铭 |
 | 开发平台 | TRAE（统一开发平台，AI 能力调用在 TRAE 内完成） |
 | 仓库地址 | <https://github.com/yyyy3046/AI-> |
-| 在线演示 | <https://37mj8hrg4jlkf43h7df.traesite.cn> |
+| 在线演示 | <https://37mm2aov7f1fc96uido.traesite.cn> |
 | 单文件版 | `dist/知课AI-单文件版.html`（可直接双击打开，无需服务器） |
 | 参赛材料 | [`docs/参赛材料/`](docs/参赛材料/)（项目说明、Demo 基本操作路径） |
 | 开发过程留痕 | [`docs/开发留痕/`](docs/开发留痕/README.md)（开发过程记录 PDF、开发提示词 PDF、截图、需求与计划附件） |
@@ -23,7 +23,7 @@
 
 | 手册项 | 材料 | 位置 |
 | --- | --- | --- |
-| 1 可运行 Demo | 在线演示 + 离线单文件版 | <https://37mj8hrg4jlkf43h7df.traesite.cn>；`dist/知课AI-单文件版.html` |
+| 1 可运行 Demo | 在线演示 + 离线单文件版 | <https://37mm2aov7f1fc96uido.traesite.cn>；`dist/知课AI-单文件版.html` |
 | 2 仓库链接 | 代码与完整提交记录 | <https://github.com/yyyy3046/AI->（main） |
 | 4 项目说明 | 名称、简介、赛道、成员、第三方与模型清单、AI 使用声明、3 条已知限制、数据隐私处理方式 | [`docs/参赛材料/项目说明.md`](docs/参赛材料/项目说明.md) + 本文「参赛信息」 |
 | 辅助导览 | Demo 基本操作路径 | [`docs/参赛材料/Demo基本操作路径.md`](docs/参赛材料/Demo基本操作路径.md) |
@@ -83,24 +83,21 @@
 
 除上述两项外，前端全部为原生 HTML / CSS / JavaScript，无 npm、无构建依赖。
 
-### 大模型接口（OpenAI 兼容协议，前端浏览器直连）
-AI 问答、AI 出题、错题变式、简答题批改与手写公式识别调用真实大模型，默认使用 Agnes AI：
+### 大模型接口（服务端固定模型，前端同源调用）
+AI 问答、AI 出题、错题变式、简答题批改与手写公式识别调用真实大模型，统一经服务端 `server.js` 转发：
 
 | 项目 | 内容 |
 | --- | --- |
-| 默认提供商 | Agnes AI |
-| 模型名称 | `agnes-3.0-flash` |
-| Base URL | `https://api.agnes-ai.cn/v1` |
+| 前端调用 | 同源 `POST /api/llm`，浏览器不持有密钥 |
+| 服务端中转 | `server.js`（Node 20 内置模块，无第三方依赖） |
+| 上游地址 | `https://api.agnes-ai.cn/v1/chat/completions` |
+| 模型名称 | Agnes AI `agnes-3.0-flash`（固定模型） |
 | 接口协议 | OpenAI Chat Completions 兼容协议 |
+| 密钥来源 | 环境变量 `LLM_API_KEY`，或本机 `server/llm-secret.json`（已 `.gitignore`） |
 
-顶栏「模型」按钮可切换其他服务商（以下均为 OpenAI 兼容接口），模型不限：
-- DeepSeek：`deepseek-chat`（`https://api.deepseek.com/v1`）
-- 硅基流动：`Qwen/Qwen2.5-7B-Instruct`（`https://api.siliconflow.cn/v1`）
-- OpenRouter：`openai/gpt-4o-mini`（`https://openrouter.ai/api/v1`）
-- 通义千问：`qwen-plus`（`https://dashscope.aliyuncs.com/compatible-mode/v1`）
-- 自定义：任意 OpenAI 兼容 Base URL + 模型名
+前端不提供访客模型配置入口，仓库中不含任何密钥。
 
-> API Key 仅保存在浏览器本机 `localStorage`（独立键 `zhike_llm_config`），不写入代码、不上传仓库。仓库中不含任何密钥。
+> 本地运行 AI：在仓库根目录执行 `node server.js`，密钥写入 `server/llm-secret.json` 或设置 `LLM_API_KEY`。服务端未就绪时，AI 环节自动回退本地演示答案。
 
 ## 代码来源声明（赛前已有 / 赛期新增）
 
