@@ -3318,23 +3318,88 @@ function deepDecodeEscapes(value) {
   return value;
 }
 
-/** 从模型返回中提取题目 JSON 数组（兼容 [...] 与 {"questions":[...]}） */
+/** 从模型返回中提取题目 JSON 数组（兼容 [...]、{"questions":[...]}、代码块包裹与多个对象换行拼接） */
 function parseQuestionArray(text) {
   if (typeof text !== 'string') return [];
-  const obj = extractJsonObject(text);
-  if (obj && Array.isArray(obj.questions)) return obj.questions;
-  const i = text.indexOf('[');
-  const j = text.lastIndexOf(']');
+  const s = text.replace(/```[a-zA-Z]*\s*/g, '').replace(/```/g, '').trim();
+  const tryParse = str => { try { return JSON.parse(str); } catch (e) { return null; } };
+  const asList = v => (Array.isArray(v) ? v : (v && Array.isArray(v.questions) ? v.questions : null));
+
+  const direct = asList(tryParse(s));
+  if (direct) return direct;
+
+  const i = s.indexOf('[');
+  const j = s.lastIndexOf(']');
   if (i >= 0 && j > i) {
-    try { const a = JSON.parse(text.slice(i, j + 1)); return Array.isArray(a) ? a : []; } catch (e) { /* ignore */ }
+    const arr = asList(tryParse(s.slice(i, j + 1)));
+    if (arr) return arr;
   }
-  return [];
+
+  /* 兜底：逐个提取顶层 JSON 对象，兼容模型把多道题按对象逐行输出（NDJSON）的情况 */
+  const objects = [];
+  let depth = 0, start = -1, inStr = false, escapedChar = false;
+  for (let k = 0; k < s.length; k++) {
+    const c = s[k];
+    if (inStr) {
+      if (escapedChar) escapedChar = false;
+      else if (c === '\\') escapedChar = true;
+      else if (c === '"') inStr = false;
+      continue;
+    }
+    if (c === '"') { inStr = true; continue; }
+    if (c === '{') { if (depth === 0) start = k; depth++; }
+    else if (c === '}') {
+      depth--;
+      if (depth === 0 && start >= 0) {
+        const one = tryParse(s.slice(start, k + 1));
+        if (one) objects.push(one);
+        start = -1;
+      }
+    }
+  }
+  if (!objects.length) return [];
+  const list = [];
+  objects.forEach(o => { if (Array.isArray(o.questions)) list.push(...o.questions); else list.push(o); });
+  return list;
+}
+
+/** 把模型偶尔输出的 LaTeX 公式转成课堂可读的纯文本（前端没有公式渲染器，直接显示会像乱码）。
+ *  仅做展示层兜底，命题提示词已要求模型直接输出纯文本记号。 */
+function latexToPlainMath(value) {
+  if (typeof value !== 'string' || !value) return value;
+  let s = value.replace(/\$\$?/g, '').replace(/\\\[|\\\]|\\\(|\\\)/g, '');
+  for (let i = 0; i < 3; i++) {
+    s = s.replace(/\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, '($1)/($2)');
+  }
+  s = s
+    .replace(/\\sqrt\s*\{([^{}]*)\}/g, '√($1)')
+    .replace(/\\lim\s*_\s*\{([^{}]*)\}/g, 'lim($1)')
+    .replace(/\\lim\s*_\s*([A-Za-z0-9])/g, 'lim($1)');
+  const SYMBOLS = {
+    '\\rightarrow': '→', '\\Rightarrow': '⇒', '\\leqslant': '≤', '\\geqslant': '≥',
+    '\\varepsilon': 'ε', '\\varphi': 'φ', '\\Delta': 'Δ', '\\delta': 'δ', '\\theta': 'θ',
+    '\\lambda': 'λ', '\\alpha': 'α', '\\beta': 'β', '\\gamma': 'γ', '\\sigma': 'σ',
+    '\\omega': 'ω', '\\infty': '∞', '\\approx': '≈', '\\partial': '∂', '\\times': '×',
+    '\\cdot': '·', '\\equiv': '≡', '\\angle': '∠', '\\circ': '°', '\\leq': '≤',
+    '\\geq': '≥', '\\neq': '≠', '\\div': '÷', '\\pm': '±', '\\sum': 'Σ',
+    '\\prod': 'Π', '\\int': '∫', '\\sin': 'sin', '\\cos': 'cos', '\\tan': 'tan',
+    '\\cot': 'cot', '\\ln': 'ln', '\\log': 'log', '\\exp': 'exp', '\\lim': 'lim',
+    '\\to': '→', '\\pi': 'π', '\\mu': 'μ', '\\rho': 'ρ', '\\eta': 'η', '\\xi': 'ξ',
+    '\\le': '≤', '\\ge': '≥', '\\ne': '≠'
+  };
+  Object.keys(SYMBOLS).sort((a, b) => b.length - a.length).forEach(k => { s = s.split(k).join(SYMBOLS[k]); });
+  s = s.replace(/\^\{([^{}]*)\}/g, '^($1)').replace(/_\{([^{}]*)\}/g, '_($1)');
+  s = s.replace(/\^([0-9])/g, (m, d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[Number(d)]);
+  s = s.replace(/_([0-9])/g, (m, d) => '₀₁₂₃₄₅₆₇₈₉'[Number(d)]);
+  s = s.replace(/\\[,;:!]/g, '').replace(/\\quad|\\qquad|\\ /g, ' ');
+  s = s.replace(/\\([a-zA-Z]+)/g, '$1');
+  return s.replace(/[ \t]{2,}/g, ' ').replace(/\s+([，。；：、）])/g, '$1').trim();
 }
 
 function normalizeAiQuestion(raw, idx, courseId, pointId, difficulty) {
   if (!raw || typeof raw !== 'object') return null;
   const type = raw.type === 'short' ? 'short' : 'single';
-  const stem = String(raw.stem || '').trim();
+  const stem = latexToPlainMath(String(raw.stem || '').trim());
   if (!stem) return null;
   const q = {
     id: `ai-${Date.now()}-${idx}`,
@@ -3344,7 +3409,7 @@ function normalizeAiQuestion(raw, idx, courseId, pointId, difficulty) {
     knowledgeId: pointId || firstPracticePoint(courseId)
   };
   if (type === 'single') {
-    const options = Array.isArray(raw.options) ? raw.options.map(o => String(o).trim()).filter(Boolean) : [];
+    const options = Array.isArray(raw.options) ? raw.options.map(o => latexToPlainMath(String(o).trim())).filter(Boolean) : [];
     if (options.length < 2) return null;
     let ans = Number(raw.answer);
     if (!Number.isInteger(ans) || ans < 0 || ans >= options.length) return null;
@@ -3354,12 +3419,12 @@ function normalizeAiQuestion(raw, idx, courseId, pointId, difficulty) {
     q.reference = '';
     q.keywords = [];
   } else {
-    const ref = String(raw.reference != null ? raw.reference : raw.answer).trim();
+    const ref = latexToPlainMath(String(raw.reference != null ? raw.reference : raw.answer).trim());
     if (!ref) return null;
     q.options = [];
     q.answer = null;
     q.reference = ref;
-    q.keywords = Array.isArray(raw.keywords) ? raw.keywords.map(k => String(k).trim()).filter(Boolean).slice(0, 8) : [];
+    q.keywords = Array.isArray(raw.keywords) ? raw.keywords.map(k => latexToPlainMath(String(k).trim())).filter(Boolean).slice(0, 8) : [];
     q.score = Math.max(1, Math.min(30, Math.round(Number(raw.score) || 10)));
   }
   return q;
@@ -3392,14 +3457,14 @@ async function generateAiQuestions(courseId, pointId, difficulty, count, focusPo
     knowledgeBlock || '（未取到该知识点的教材片段，请仅依据课程名与知识点标题命题，不要编造教材未涉及的内容）',
     '',
     exemplarBlock
-      ? `【本课程真题风格样本】请模仿这些题目的题干表述、公式记号（数学/物理公式用 LaTeX，如 e^{x}、\\frac{}{}、\\sqrt{}、\\int、\\lim_{x\\to 0}）、难度分层与解析写法。以上仅为风格参考，禁止在输出中复述或照抄这些题干：\n${exemplarBlock}`
+      ? `【本课程真题风格样本】请模仿这些题目的题干表述、公式写法（统一用可读的纯文本/Unicode 记号，如 x²、x³、√x、x′、f′(x₀)、Δx、lim(x→0)、∫、Σ、eˣ、a/b）、难度分层与解析写法。以上仅为风格参考，禁止在输出中复述或照抄这些题干：\n${exemplarBlock}`
       : '',
     '',
     '【命题要求】',
     '1. 以上述教材片段为主要依据；可以出同类常规考法，但不得与教材中的定义、公式、结论冲突，且应落在对应知识点范围内。',
     `2. 难度对标所选档位（${diff}）：基础题直接考定义/公式的简单应用，提高题需要多步变形或综合。`,
     '3. 单选题 4 个选项且只有 1 个正确；简答题给出标准答案要点（reference）与得分关键词（keywords），便于后续判分。',
-    '4. 公式一律用 LaTeX 写法（如 \\frac{}{}、\\sqrt{}、\\int、\\lim、e^{x}），不要用纯文本歧义写法。',
+    '4. 公式统一用可读的纯文本/Unicode 记号（如 x²、√x、x′、Δx、lim(x→0)、f′(x₀)、∫、Σ、eˣ、a/b）；严禁使用 LaTeX 命令与 $ 符号，不要出现 \\frac、\\lim、\\sqrt、\\int 以及 ^ 和 _ 标记。',
     '5. 题干清晰、可判分，不要出现开放性无标准答案的设问。',
     '【输出】严格只输出一个 JSON 数组，不要任何解释、代码块标记或多余文字。每个元素结构：',
     '{"type":"single 或 short","stem":"题干文本","options":["选项A","选项B","选项C","选项D"],"answer":单选填正确选项索引整数(从0开始)，简答填空字符串或留空,"score":单选5或简答10,"keywords":["得分关键词"],"reference":"简答题标准答案与要点，单选填空字符串"}'
@@ -3479,37 +3544,6 @@ async function buildPracticeAi() {
   if (!res.ok) { toast('AI 出题失败：AI 服务暂不可用，请稍后再试'); render(); return; }
   if (!res.questions.length) { toast('AI 未返回有效题目，请重试'); render(); return; }
   startPracticePaper(res.questions, courseId);
-}
-
-async function buildPracticeMixed() {
-  if (!llmReady()) { toast('混合组卷需要先配置可用的大模型'); render(); return; }
-  const total = Math.max(1, Math.min(10, Number(ui.practiceCount) || 5));
-  if (total < 2) { toast('混合组卷至少需要 2 道题，请增加题目数量'); return; }
-  const courseId = ui.practiceCourse || db.courseId || 'math';
-  const pointId = ui.practicePoint || '';
-  const difficulty = ui.practiceDifficulty || '';
-  const focusPointIds = ui.practiceWrongOnly ? practiceWrongPointIds(courseId) : null;
-  const examCount = Math.floor(total / 2);
-  const examQuestions = sampleExamQuestions(courseId, {
-    pointId, pointIds: focusPointIds, difficulty, count: examCount
-  });
-  if (!examQuestions.length) { toast('当前筛选条件下没有往年真题，请调整后再混合组卷'); return; }
-  ui.practiceGenLoading = true;
-  render();
-  const res = await generateAiQuestions(courseId, pointId, difficulty, total - examQuestions.length, focusPointIds);
-  ui.practiceGenLoading = false;
-  if (!res.ok || !res.questions.length) {
-    toast('AI 出题失败，混合组卷未开始：AI 服务暂不可用，请稍后再试');
-    render();
-    return;
-  }
-  const questions = [];
-  const size = Math.max(examQuestions.length, res.questions.length);
-  for (let i = 0; i < size; i++) {
-    if (examQuestions[i]) questions.push(examQuestions[i]);
-    if (res.questions[i]) questions.push(res.questions[i]);
-  }
-  startPracticePaper(questions, courseId);
 }
 
 function setPracticeOption(qid, index) {

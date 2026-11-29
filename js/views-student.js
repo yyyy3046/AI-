@@ -660,13 +660,12 @@ function practiceSelfView() {
   const ready = llmReady();
   const wrongPointIds = practiceWrongPointIds(courseId);
   const wrongCount = studentWrongQuestions(courseId).length;
-  const source = ['exam', 'ai', 'mixed'].includes(ui.practiceSource) ? ui.practiceSource : 'exam';
+  const source = ['exam', 'ai'].includes(ui.practiceSource) ? ui.practiceSource : 'exam';
   const records = (db.practiceRecords || []).filter(r => r.studentId === currentStudentId());
 
   const sourceOptions = [
     { id: 'exam', icon: '真', title: '往年真题', desc: '从课程历年试卷中抽题，保留标准答案与解析。', tag: '无需大模型' },
-    { id: 'ai', icon: 'AI', title: 'AI 出新题', desc: '围绕薄弱知识点变化考法，现场生成练习。', tag: ready ? '模型已就绪' : '需配置模型' },
-    { id: 'mixed', icon: '混', title: '真题 + AI 混合', desc: '两类题穿插组卷，既熟悉考法又强化迁移。', tag: ready ? '各约一半' : '需配置模型' }
+    { id: 'ai', icon: 'AI', title: 'AI 出新题', desc: '围绕薄弱知识点变化考法，现场生成练习。', tag: ready ? '模型已就绪' : '需配置模型' }
   ];
   const sourceCards = sourceOptions.map(item => {
     const needsModel = !ready && item.id !== 'exam';
@@ -686,7 +685,7 @@ function practiceSelfView() {
   const sourceTitle = sourceOptions.find(item => item.id === source).title;
   const startLabel = ui.practiceGenLoading && source !== 'exam'
     ? 'AI 正在出题…'
-    : source === 'exam' ? '开始真题练习' : source === 'ai' ? '开始 AI 举一反三' : '开始混合练习';
+    : source === 'exam' ? '开始真题练习' : '开始 AI 举一反三';
 
   const courseChips = Object.keys(db.courses).map(id => `
     <button class="chip-btn ${courseId === id ? 'active' : ''}" data-act="practice-course" data-id="${id}">${esc(db.courses[id].course.name)}</button>
@@ -716,7 +715,7 @@ function practiceSelfView() {
     <div>
       <span class="badge ai">错题举一反三</span>
       <h2>不只弄懂一道题，更能做对一类题</h2>
-      <p>当前课程 ${wrongCount} 道错题、${wrongPointIds.length} 个薄弱知识点。选择真题、AI 新题或混合练习，针对性巩固。</p>
+      <p>当前课程 ${wrongCount} 道错题、${wrongPointIds.length} 个薄弱知识点。选择真题或 AI 新题，针对性巩固。</p>
     </div>
     <div class="redo-entry-actions"><a class="btn" href="#/student/wrong">查看错题本</a></div>
   </div>
@@ -1189,10 +1188,10 @@ function wrongBookView() {
     <div>
       <span class="badge ai">举一反三 · 错题强化</span>
       <h2>把错题变成会做的题</h2>
-      <p>当前课程 ${wrongs.length} 道错题，可一键生成同知识点变式，也可选择真题、AI 或混合组卷。</p>
+      <p>当前课程 ${wrongs.length} 道错题，可一键生成同知识点变式，也可选择真题或 AI 组卷。</p>
     </div>
     <div class="redo-entry-actions">
-      <button class="btn btn-primary" data-act="wrong-to-practice">举一反三：真题 / AI / 混合</button>
+      <button class="btn btn-primary" data-act="wrong-to-practice">举一反三：真题 / AI</button>
       <button class="btn" data-act="start-redo-all" ${wrongs.length ? '' : 'disabled'}>仅做全部错题的 AI 变式</button>
     </div>
   </div>

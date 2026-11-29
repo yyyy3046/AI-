@@ -1136,7 +1136,6 @@ document.addEventListener('click', async event => {
       ui.practiceSource = id; render(); break;
     case 'practice-start':
       if (ui.practiceSource === 'ai') buildPracticeAi();
-      else if (ui.practiceSource === 'mixed') buildPracticeMixed();
       else buildPracticeExam();
       break;
     case 'practice-option':
