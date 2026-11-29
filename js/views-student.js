@@ -4,7 +4,7 @@
 
 function learnView() {
   const testedPoints = new Set(db.questions.filter(q => assignmentOfQuestion(q.id)).map(q => q.knowledgeId));
-  const ownSubs = db.submissions.filter(s => s.studentId === 's1' && s.courseId === db.courseId);
+  const ownSubs = db.submissions.filter(s => s.studentId === currentStudentId() && s.courseId === db.courseId);
   const mastered = new Set();
   ownSubs.forEach(sub => {
     Object.entries(sub.scores).forEach(([qid, score]) => {
@@ -21,12 +21,12 @@ function learnView() {
     let pending = 0;
     let done = 0;
     data.assignments.forEach(a => {
-      const sub = db.submissions.find(s => s.assignmentId === a.id && s.studentId === 's1');
+      const sub = db.submissions.find(s => s.assignmentId === a.id && s.studentId === currentStudentId());
       if (sub) done++;
       else if (a.mode === 'exam' ? !isExamClosed(a) : !isExpired(a)) pending++;
     });
     (data.distributed || []).filter(d => d.classId === c.classId).forEach(d => {
-      const sub = (db.exerciseSubmissions || []).find(s => s.distId === d.id && s.studentId === 's1');
+      const sub = (db.exerciseSubmissions || []).find(s => s.distId === d.id && s.studentId === currentStudentId());
       if (sub) done++;
       else if (d.dueAt > now) pending++;
     });
@@ -661,7 +661,7 @@ function practiceSelfView() {
   const wrongPointIds = practiceWrongPointIds(courseId);
   const wrongCount = studentWrongQuestions(courseId).length;
   const source = ['exam', 'ai', 'mixed'].includes(ui.practiceSource) ? ui.practiceSource : 'exam';
-  const records = (db.practiceRecords || []).filter(r => r.studentId === (db.session.userId || 's1'));
+  const records = (db.practiceRecords || []).filter(r => r.studentId === currentStudentId());
 
   const sourceOptions = [
     { id: 'exam', icon: '真', title: '往年真题', desc: '从课程历年试卷中抽题，保留标准答案与解析。', tag: '无需大模型' },
@@ -913,7 +913,7 @@ function practiceView() {
     const data = db.courses[c.courseId];
     if (!data) return;
     data.assignments.filter(a => a.mode === mode).slice().reverse().forEach(a => {
-      const sub = db.submissions.find(s => s.assignmentId === a.id && s.studentId === 's1');
+      const sub = db.submissions.find(s => s.assignmentId === a.id && s.studentId === currentStudentId());
       const max = a.questionIds.reduce((sum, qid) => sum + ((data.questions.find(q => q.id === qid) || {}).score || 0), 0);
       const examState = a.mode === 'exam' ? examStatus(a) : '';
       const timeLeft = !sub && (a.mode === 'quiz'
@@ -930,7 +930,7 @@ function practiceView() {
     });
     if (mode === 'homework') {
       (data.distributed || []).filter(d => d.classId === c.classId).forEach(d => {
-        const sub = (db.exerciseSubmissions || []).find(s => s.distId === d.id && s.studentId === 's1');
+        const sub = (db.exerciseSubmissions || []).find(s => s.distId === d.id && s.studentId === currentStudentId());
         items.push({
           kind: 'exercise', id: d.id, title: d.title, course: c, sub,
           expired: !sub && d.dueAt <= now,
@@ -1082,7 +1082,7 @@ function practiceDetailPanel(doneItems) {
     const cls = classOfCourseForStudent(current.course.courseId);
     if (cls) {
       useCourse(db, current.course.courseId);
-      db.studentClassId = cls.id;
+      setStudentClass(cls.id);
     }
   }
 
@@ -1781,7 +1781,7 @@ function diagnosisHtml(q) {
 
 function messagesView() {
   const courseMessages = db.messages.filter(m => m.courseId === db.courseId && m.classId === db.studentClassId);
-  const myMessages = courseMessages.filter(m => m.authorId === 's1');
+  const myMessages = courseMessages.filter(m => m.authorId === currentStudentId());
   const publicMessages = courseMessages.filter(m => m.visibility === 'public');
   const questionOptions = db.questions.map((q, i) =>
     `<option value="${q.id}">Q${i + 1} · ${esc(q.stem.slice(0, 22))}…</option>`).join('');

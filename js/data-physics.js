@@ -5,7 +5,7 @@ window.SUBJECTS.physics = {
   id: 'physics',
   course: {
     name: '大学物理', code: 'PHYS-101', teacher: '刘老师',
-    className: '人工智能 2401 班', studentCount: 24
+    className: '人工智能 2401 班'
   },
   courseware: {
     fileName: '大学物理·第六章 静电场（P133-173）.pdf', size: '6.2 MB', pages: 173,

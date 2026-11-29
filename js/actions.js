@@ -17,13 +17,14 @@ function doLogin(username, password) {
     return;
   }
 
-  if (user === STUDENT_ACCOUNT.username) {
-    if (pass !== STUDENT_ACCOUNT.password) {
+  const student = STUDENTS.find(s => s.username === user);
+  if (student) {
+    if (pass !== student.password) {
       showLoginError('密码错误，请重新输入');
       return;
     }
     showLoginError('');
-    loginAs('student');
+    loginAs('student', student.id);
     return;
   }
 
@@ -243,10 +244,10 @@ function reviewAiMindmap(id) {
   toast(`「${card.title}」已完成复核，学生端现在可以查看`);
 }
 
-function loginAs(role, teacherId) {
+function loginAs(role, accountId) {
   db.session.role = role;
   if (role === 'teacher') {
-    const teacher = TEACHERS.find(t => t.id === teacherId) || TEACHERS[0];
+    const teacher = TEACHERS.find(t => t.id === accountId) || TEACHERS[0];
     db.session.teacherId = teacher.id;
     db.session.userId = teacher.id;
     /* 优先回到上次使用的本人课程（含自建课程） */
@@ -256,7 +257,10 @@ function loginAs(role, teacherId) {
     const first = classesOfCourse()[0];
     db.session.classId = first ? first.id : null;
   } else {
-    db.session.userId = 's1';
+    const student = STUDENTS.find(s => s.id === accountId) || STUDENTS[0];
+    db.session.userId = student.id;
+    /* 恢复该学生自己的入班状态，而不是沿用上一个账号的班级 */
+    db.studentClassId = (db.studentClasses || {})[student.id] || null;
     const lastCourseId = db.courseId;
     useCourse(db, 'math');
     ui.learnTab = 'map';
@@ -341,7 +345,6 @@ function createClass() {
     name,
     major,
     code,
-    studentCount: 0,
     createdAt: '今天'
   });
   /* 行政班创建后自动开设到当前课程 */
@@ -418,7 +421,6 @@ function createCourse() {
       name: classInput,
       major: majorInput || '未分专业',
       code: newCode,
-      studentCount: 0,
       createdAt: '今天'
     });
     targetIds.push(newClassId);
@@ -432,8 +434,7 @@ function createCourse() {
       code,
       className: firstClass ? firstClass.name : `${name} 2401 班`,
       teacher: currentTeacher().name,
-      teacherId: db.session.teacherId,
-      studentCount: firstClass ? firstClass.studentCount : 30
+      teacherId: db.session.teacherId
     },
     classIds: targetIds,
     courseware: { ...clone(template.courseware), fileName: `${name}课件.pptx` },
@@ -512,7 +513,7 @@ function joinClass(code) {
   const cls = (db.classes || []).find(c => c.code.toUpperCase() === value);
   if (!cls) return false;
   /* 一个班级号对应一个行政班，入班后自动获得该班开设的全部课程 */
-  db.studentClassId = cls.id;
+  setStudentClass(cls.id);
   const offered = studentCourses();
   const active = offered.find(c => c.courseId === db.courseId) || offered[0];
   if (active) useCourse(db, active.courseId);
@@ -529,7 +530,7 @@ function switchStudentCourse(courseId, silent) {
   }
   if (db.courseId === courseId && db.studentClassId === cls.id) return;
   useCourse(db, courseId);
-  db.studentClassId = cls.id;
+  setStudentClass(cls.id);
   ui.chapterId = db.mindMap[0]?.id || null;
   ui.sectionId = db.mindMap[0]?.sections[0]?.id || null;
   ui.mmCollapsed = {};
@@ -775,7 +776,7 @@ function openPracticeItem(kind, id, courseId) {
     const cls = classOfCourseForStudent(courseId);
     if (cls) {
       useCourse(db, courseId);
-      db.studentClassId = cls.id;
+      setStudentClass(cls.id);
     }
   }
   ui.practiceItem = { kind, id };
@@ -789,7 +790,7 @@ function startPracticeItem(kind, id, courseId) {
     const cls = classOfCourseForStudent(courseId);
     if (cls) {
       useCourse(db, courseId);
-      db.studentClassId = cls.id;
+      setStudentClass(cls.id);
       ui.practiceItem = null;
       saveDb();
     }
@@ -870,7 +871,7 @@ async function startWrongRedo() {
     return;
   }
   useCourse(db, courseId);
-  db.studentClassId = cls.id;
+  setStudentClass(cls.id);
   const originals = (db.questions || [])
     .filter(q => ids.includes(q.id))
     .map(q => ({ ...q, variantOf: null, isOriginal: true }));
@@ -2224,8 +2225,8 @@ function submitExercise(distId) {
     courseId: db.courseId,
     classId: db.studentClassId,
     distId,
-    studentId: 's1',
-    studentName: '李同学',
+    studentId: currentStudentId(),
+    studentName: currentStudent().name,
     answers,
     submittedAt: '今天 10:45',
     status: 'submitted'
@@ -2742,13 +2743,13 @@ async function askAiHome(text) {
     id: `aiq-${Date.now()}`,
     courseId: db.courseId,
     classId: db.studentClassId,
-    studentId: 's1',
-    studentName: '李同学',
+    studentId: currentStudentId(),
+    studentName: currentStudent().name,
     question,
     answer: answerText,
     answerSource: usedLLM ? 'llm' : 'local',
     knowledgeId: reply.pointId,
-    createdAt: '今天 10:5' + (new Date().getMinutes() % 10),
+    createdAt: nowStamp(),
     reviewed: false
   });
   saveDb();
@@ -3458,8 +3459,8 @@ async function submitPractice() {
   db.practiceRecords.unshift({
     id: `pr-${Date.now()}`,
     courseId: paper.courseId,
-    studentId: db.session.userId || 's1',
-    studentName: STUDENT_ACCOUNT.name,
+    studentId: currentStudentId(),
+    studentName: currentStudent().name,
     at: nowStamp(),
     total, max,
     questions: JSON.parse(JSON.stringify(paper.questions)),
@@ -3579,8 +3580,8 @@ async function submitAssignment(assignmentId, opts) {
       courseId: db.courseId,
       classId: db.studentClassId,
       assignmentId,
-      studentId: 's1',
-      studentName: '李同学',
+      studentId: currentStudentId(),
+      studentName: currentStudent().name,
       answers,
       scores,
       aiReviews,
@@ -3606,8 +3607,15 @@ async function submitAssignment(assignmentId, opts) {
 
 /* ---------------- 教师复核 ---------------- */
 
+/** 取该次提交所属作业中的简答题（支持同一课程存在多份作业） */
+function reviewShortQuestion(sub) {
+  const assignment = sub ? A(sub.assignmentId) : null;
+  if (!assignment) return null;
+  return assignment.questionIds.map(id => Q(id)).find(q => q && q.type === 'short') || null;
+}
+
 function prepareReviewDraft(sub) {
-  const shortQ = db.questions.find(q => q.type === 'short');
+  const shortQ = reviewShortQuestion(sub);
   const shortId = shortQ ? shortQ.id : null;
   const pointScore = shortId && sub.scores[shortId] !== undefined ? sub.scores[shortId] : 0;
   ui.reviewDraft = {
@@ -3626,7 +3634,7 @@ function openReview(subId) {
 
 function quickScore(kind) {
   const sub = submissionOf(ui.activeSubmissionId);
-  const shortQ = db.questions.find(q => q.type === 'short');
+  const shortQ = reviewShortQuestion(sub);
   if (!sub || !shortQ || !ui.reviewDraft) return;
 
   const scoreInput = document.getElementById('review-score');
@@ -3654,30 +3662,29 @@ function quickComment(text) {
 }
 
 function batchAdoptReviews() {
-  const homework = db.assignments.find(a => a.mode === 'homework');
-  if (!homework) return;
-  const shortQ = db.questions.find(q => q.type === 'short');
-  const pending = db.submissions.filter(s => s.assignmentId === homework.id && s.status !== 'reviewed');
+  const homeworkIds = new Set((db.assignments || []).filter(a => a.mode === 'homework').map(a => a.id));
+  const pending = db.submissions.filter(s => homeworkIds.has(s.assignmentId) && s.classId === teacherClassId() && s.status !== 'reviewed');
   if (!pending.length) {
     toast('没有待复核的提交');
     return;
   }
 
   pending.forEach(sub => {
+    const shortQ = reviewShortQuestion(sub);
     const review = shortQ ? sub.aiReviews?.[shortQ.id] : null;
     if (shortQ && review) {
       sub.scores[shortQ.id] = review.score;
       sub.teacherReview = {
         score: review.score,
         comment: review.comment,
-        reviewedAt: '今天 10:22',
+        reviewedAt: nowStamp(),
         reviewedBy: db.course.teacher
       };
     } else {
       sub.teacherReview = {
         score: sub.total,
         comment: '已复核，无补充说明。',
-        reviewedAt: '今天 10:22',
+        reviewedAt: nowStamp(),
         reviewedBy: db.course.teacher
       };
     }
@@ -3697,17 +3704,25 @@ function batchAdoptReviews() {
 function saveReview() {
   const sub = submissionOf(ui.activeSubmissionId);
   if (!sub || !ui.reviewDraft) return;
-  const shortQ = db.questions.find(q => q.type === 'short');
+  const shortQ = reviewShortQuestion(sub);
   if (!shortQ) return;
   const max = shortQ.score;
-  let score = Number(ui.reviewDraft.score);
-  if (Number.isNaN(score)) score = 0;
+  const rawScore = String(ui.reviewDraft.score ?? '').trim();
+  if (!rawScore) {
+    toast('请先填写简答题得分再完成复核');
+    return;
+  }
+  let score = Number(rawScore);
+  if (Number.isNaN(score)) {
+    toast('请输入有效的得分');
+    return;
+  }
   score = Math.max(0, Math.min(max, score));
 
   sub.teacherReview = {
     score,
     comment: ui.reviewDraft.comment.trim() || '已复核，无补充说明。',
-    reviewedAt: '11-29 10:15',
+    reviewedAt: nowStamp(),
     reviewedBy: db.course.teacher
   };
   sub.scores[shortQ.id] = score;
@@ -3743,8 +3758,8 @@ function sendMessage(form) {
     id: 'm' + Date.now(),
     courseId: db.courseId,
     classId: db.studentClassId,
-    authorId: 's1',
-    authorName: '李同学',
+    authorId: currentStudentId(),
+    authorName: currentStudent().name,
     anonymous: form.anonymous,
     visibility: form.anonymous ? 'public' : 'private',
     body,
@@ -3794,8 +3809,8 @@ function sendReply(id, text) {
   const reply = {
     id: `a-${Date.now()}`,
     body,
-    authorId: teacher ? teacher.id : STUDENT_ACCOUNT.id,
-    authorName: teacher ? teacher.name : STUDENT_ACCOUNT.name,
+    authorId: teacher ? teacher.id : currentStudentId(),
+    authorName: teacher ? teacher.name : currentStudent().name,
     authorRole: teacher ? 'teacher' : 'student',
     anonymous: !teacher,
     createdAt: at

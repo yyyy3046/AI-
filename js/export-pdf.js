@@ -275,3 +275,123 @@ async function exportWrongPdf() {
     toast('PDF 生成失败，请重试');
   }
 }
+
+/* ============================================================
+ * 章节思维导图导出 PDF
+ * 复用上方 Canvas → JPEG → 手写 PDF 的零依赖设施，
+ * 将 AI 章节导图卡片（小节 → 知识点）按层级排版成 A4 文档。
+ * ============================================================ */
+
+/** Canvas 排版章节导图；返回每页 canvas 数组 */
+function buildAiMindmapSheets(card) {
+  const pages = [];
+  let sheet = pdfCreateSheet();
+  pages.push(sheet);
+
+  const contentW = PDF_SHEET.w - PDF_SHEET.margin * 2;
+
+  const ensure = need => {
+    if (sheet.y + need > PDF_SHEET.h - PDF_SHEET.margin) {
+      sheet = pdfCreateSheet();
+      pages.push(sheet);
+    }
+  };
+
+  /** 写一段（可自动折行）文本 */
+  const draw = (text, opts) => {
+    const o = opts || {};
+    const size = o.size || 14;
+    const weight = o.weight || 'normal';
+    const indent = o.indent || 0;
+    const lineH = Math.round(size * (o.lineH || 1.55));
+    const ctx = sheet.ctx;
+    ctx.font = pdfFont(size, weight);
+    const lines = pdfWrapLines(ctx, text, contentW - indent);
+    lines.forEach(line => {
+      ensure(lineH);
+      const c = sheet.ctx;
+      c.font = pdfFont(size, weight);
+      c.fillStyle = o.color || '#111827';
+      c.fillText(line, PDF_SHEET.margin + indent, sheet.y);
+      sheet.y += lineH;
+    });
+  };
+
+  /* ---------- 卷头 ---------- */
+  const reviewed = card.reviewStatus === 'reviewed';
+  const sections = card.sections || [];
+  draw(`章节思维导图 · ${card.title}`, { size: 22, weight: '700' });
+  draw(`来源课件：${card.fileName} · ${sections.length} 个小节 · 导出日期 ${pdfDateStamp()}`, { size: 10.5, color: '#6b7280' });
+  draw(reviewed
+    ? `教师已复核${card.reviewedBy ? ' · ' + card.reviewedBy : ''} · 知课 AI`
+    : '待教师复核 · 知课 AI', { size: 10.5, color: '#6b7280' });
+  sheet.y += 6;
+
+  const hc = sheet.ctx;
+  hc.strokeStyle = '#d1d5db';
+  hc.lineWidth = 1;
+  hc.beginPath();
+  hc.moveTo(PDF_SHEET.margin, sheet.y);
+  hc.lineTo(PDF_SHEET.w - PDF_SHEET.margin, sheet.y);
+  hc.stroke();
+  sheet.y += 18;
+
+  /* ---------- 小节与知识点 ---------- */
+  sections.forEach((section, si) => {
+    const points = section.points || [];
+    ensure(70);
+    draw(`${si + 1}. ${section.title}`, { size: 17, weight: '700', color: '#1d4ed8' });
+    draw(`${points.length} 个知识点`, { size: 10.5, color: '#6b7280', indent: 2 });
+    sheet.y += 4;
+
+    points.forEach((point, pi) => {
+      ensure(56);
+      draw(`${si + 1}.${pi + 1}  ${point.title}`, { size: 14, weight: '600', indent: 10 });
+      draw(`课件第 ${Number(point.page) || 1} 页`, { size: 10.5, color: '#6b7280', indent: 26 });
+      (point.formulas || []).forEach(formula => {
+        draw(formula, { size: 12, indent: 26, color: '#111827' });
+      });
+      (point.params || []).forEach(param => {
+        draw(`${param.sym}（${param.name}）：${param.desc}`, { size: 10.5, indent: 26, color: '#4b5563' });
+      });
+      if (point.summary) draw(`讲解摘要：${point.summary}`, { size: 11.5, indent: 26, color: '#374151' });
+      if (point.example) draw(`生活化示例：${point.example}`, { size: 11.5, indent: 26, color: '#374151' });
+      if (point.excerpt) draw(`课件原文：${point.excerpt}`, { size: 10.5, indent: 26, color: '#6b7280' });
+      sheet.y += 10;
+    });
+    sheet.y += 8;
+  });
+
+  return pages;
+}
+
+/** 章节思维导图：导出当前选中卡片为 PDF 文档 */
+async function exportAiMindmapPdf(mapId) {
+  const card = aiMindmapCard(mapId);
+  if (!card) {
+    toast('未找到该章节导图');
+    return;
+  }
+  if (db.session.role === 'student' && card.reviewStatus !== 'reviewed') {
+    toast('该导图尚未通过教师复核，暂不能导出');
+    return;
+  }
+
+  toast('正在生成思维导图 PDF…');
+  await new Promise(r => setTimeout(r, 30));
+
+  try {
+    const canvases = buildAiMindmapSheets(card);
+    const images = [];
+    for (const sheet of canvases) {
+      images.push(canvasToJpegBytes(sheet.canvas));
+      await new Promise(r => setTimeout(r, 0));
+    }
+    const blob = buildPdfFromJpegs(images, PDF_A4.w, PDF_A4.h);
+    const name = `思维导图-${card.title}-${pdfDateStamp()}.pdf`;
+    downloadBlobFile(blob, name);
+    toast(`已导出「${card.title}」思维导图 PDF`);
+  } catch (e) {
+    toast('PDF 生成失败，请重试');
+  }
+}

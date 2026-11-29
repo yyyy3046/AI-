@@ -2504,7 +2504,7 @@ window.SUBJECTS.math = {
   id: 'math',
   course: {
     name: '高等数学', code: 'MATH-101', teacher: '张老师',
-    className: '人工智能 2401 班', studentCount: 24
+    className: '人工智能 2401 班'
   },
   courseware: {
     fileName: '高等数学·全书教学课件（10章）.pdf', size: '7.2 MB', pages: 40,
@@ -6340,7 +6340,7 @@ window.SUBJECTS.physics = {
   id: 'physics',
   course: {
     name: '大学物理', code: 'PHYS-101', teacher: '刘老师',
-    className: '人工智能 2401 班', studentCount: 24
+    className: '人工智能 2401 班'
   },
   courseware: {
     fileName: '大学物理·第六章 静电场（P133-173）.pdf', size: '6.2 MB', pages: 173,
@@ -7138,7 +7138,25 @@ const TEACHERS = [
   { id: 't-physics2', name: '赵老师', username: 'wuli2', password: '123456', courseId: 'physics', courseName: '大学物理' }
 ];
 
-const STUDENT_ACCOUNT = { id: 's1', name: '李同学', username: 'student', password: '123456' };
+/* 学生账号：同一班级多名学生可分别登录，答题、错题、提问按账号隔离 */
+const STUDENTS = [
+  { id: 's1', name: '李同学', username: 'student', password: '123456' },
+  { id: 's2', name: '王一', username: 'wangyi', password: '123456' },
+  { id: 's3', name: '苏晴', username: 'suqing', password: '123456' },
+  { id: 's4', name: '邓超', username: 'dengchao', password: '123456' },
+  { id: 's5', name: '赵敏', username: 'zhaomin', password: '123456' },
+  { id: 's6', name: '周航', username: 'zhouhang', password: '123456' }
+];
+const STUDENT_ACCOUNT = STUDENTS[0];
+
+/** 当前登录的学生账号 */
+function currentStudent() {
+  return STUDENTS.find(s => s.id === db.session.userId) || STUDENTS[0];
+}
+
+function currentStudentId() {
+  return currentStudent().id;
+}
 
 function currentTeacher() {
   return TEACHERS.find(t => t.id === db.session.teacherId) || TEACHERS[0];
@@ -7358,11 +7376,15 @@ function buildSeed() {  const seed = {
     courseId: 'math',
     courses: {},
     classes: [
-      { id: 'c-ai-2401', name: '人工智能 2401 班', code: 'AI-2401', major: '人工智能', studentCount: 30, createdAt: '09-02' },
-      { id: 'c-ai-2402', name: '人工智能 2402 班', code: 'AI-2402', major: '人工智能', studentCount: 30, createdAt: '09-02' },
-      { id: 'c-ei-2401', name: '电子信息 2401 班', code: 'EI-2401', major: '电子信息', studentCount: 32, createdAt: '09-02' }
+      { id: 'c-ai-2401', name: '人工智能 2401 班', code: 'AI-2401', major: '人工智能', createdAt: '09-02' },
+      { id: 'c-ai-2402', name: '人工智能 2402 班', code: 'AI-2402', major: '人工智能', createdAt: '09-02' },
+      { id: 'c-ei-2401', name: '电子信息 2401 班', code: 'EI-2401', major: '电子信息', createdAt: '09-02' }
     ],
     studentClassId: null,
+    /* 每个学生账号各自的行政班：{ 学生id: 班级id }；s1 默认未加入，用于演示入班流程 */
+    studentClasses: {
+      s2: 'c-ai-2401', s3: 'c-ai-2401', s4: 'c-ai-2401', s5: 'c-ai-2401', s6: 'c-ai-2401'
+    },
     redoRecords: [],
     reviewList: [],
     submissions: [],
@@ -7427,9 +7449,9 @@ function buildSeed() {  const seed = {
     });
 
     const aiSeeds = [
-      { name: '王一', point: subject.points[0], q: `「${subject.points[0].title}」到底怎么理解？书上这一段没看懂。` },
-      { name: '苏晴', point: subject.points[2], q: `能不能用一句话讲清「${subject.points[2].title}」的适用条件？` },
-      { name: '邓超', point: subject.points[4], q: `考试里遇到「${subject.points[4].title}」一般先写哪一步？` }
+      { studentId: 's2', name: '王一', point: subject.points[0], q: `「${subject.points[0].title}」到底怎么理解？书上这一段没看懂。` },
+      { studentId: 's3', name: '苏晴', point: subject.points[2], q: `能不能用一句话讲清「${subject.points[2].title}」的适用条件？` },
+      { studentId: 's4', name: '邓超', point: subject.points[4], q: `考试里遇到「${subject.points[4].title}」一般先写哪一步？` }
     ];
     aiSeeds.forEach((item, index) => {
       const point = item.point;
@@ -7437,7 +7459,7 @@ function buildSeed() {  const seed = {
         id: `${id}-aiq-${index + 1}`,
         courseId: id,
         classId: DEFAULT_CLASS,
-        studentId: `ai-s${index + 1}`,
+        studentId: item.studentId,
         studentName: item.name,
         question: item.q,
         answer: `${point.summary}\n核心公式：${point.formulas[0]}\n课件依据：《${subject.courseware.fileName}》第 ${point.page} 页。`,
@@ -8267,6 +8289,9 @@ function loadDb() {
         if (!parsed.quizStart || typeof parsed.quizStart !== 'object') parsed.quizStart = {};
         if (!parsed.quizDrafts || typeof parsed.quizDrafts !== 'object') parsed.quizDrafts = {};
         if (!parsed.selfCheck || typeof parsed.selfCheck !== 'object') parsed.selfCheck = {};
+        /* 多学生账号：旧数据没有入班映射时补一个空表，并把原有班级归给 s1 */
+        if (!parsed.studentClasses || typeof parsed.studentClasses !== 'object') parsed.studentClasses = {};
+        if (!parsed.studentClasses.s1 && parsed.studentClassId) parsed.studentClasses.s1 = parsed.studentClassId;
         /* 旧版本预置的模拟提交不参与任何真实学习流程，仅保留学生本人实际产生的记录。 */
         const storedSubmissions = Array.isArray(parsed.submissions) ? parsed.submissions : [];
         parsed.submissions = storedSubmissions.filter(s =>
@@ -8480,7 +8505,7 @@ function resetAiMindmapUi() {
 }
 
 function mySubmission(assignmentId) {
-  return db.submissions.find(s => s.assignmentId === assignmentId && s.studentId === 's1');
+  return db.submissions.find(s => s.assignmentId === assignmentId && s.studentId === currentStudentId());
 }
 
 function assignmentOfQuestion(qid) {
@@ -8766,6 +8791,26 @@ function myClass() {
   return (db.classes || []).find(c => c.id === db.studentClassId) || null;
 }
 
+/** 设置当前学生所属班级（同时写入该学生自己的入班记录） */
+function setStudentClass(classId) {
+  if (!db.studentClasses || typeof db.studentClasses !== 'object') db.studentClasses = {};
+  db.studentClassId = classId || null;
+  const studentId = currentStudentId();
+  if (classId) db.studentClasses[studentId] = classId;
+  else delete db.studentClasses[studentId];
+}
+
+/** 真正加入了某个行政班的学生账号 id 列表（不是写死的班级人数） */
+function classRoster(classId) {
+  const map = db.studentClasses || {};
+  return STUDENTS.filter(s => map[s.id] === classId).map(s => s.id);
+}
+
+/** 班级实际已加入的学生人数 */
+function classStudentCount(cls) {
+  return cls ? classRoster(cls.id).length : 0;
+}
+
 /* 问答回答：新数据使用 answers，旧单条教师回答动态转换，保证本地记录继续可见 */
 function messageAnswers(message) {
   if (Array.isArray(message.answers)) return message.answers;
@@ -8835,7 +8880,7 @@ function selfCheckOf(courseId) {
 function studentWrongQuestions(courseId) {
   const data = db.courses ? db.courses[courseId] : null;
   if (!data) return [];
-  const subs = db.submissions.filter(s => s.studentId === 's1' && s.courseId === courseId);
+  const subs = db.submissions.filter(s => s.studentId === currentStudentId() && s.courseId === courseId);
   const map = {};
   subs.forEach(sub => {
     Object.entries(sub.scores || {}).forEach(([qid, score]) => {
@@ -8875,7 +8920,7 @@ function distributedOf(id) {
 }
 
 function myExerciseSubmission(distId) {
-  return (db.exerciseSubmissions || []).find(s => s.distId === distId && s.studentId === 's1');
+  return (db.exerciseSubmissions || []).find(s => s.distId === distId && s.studentId === currentStudentId());
 }
 
 /* ---------------- 作答答案统一解析（兼容 string | {text, images}） ---------------- */
@@ -9330,13 +9375,14 @@ function doLogin(username, password) {
     return;
   }
 
-  if (user === STUDENT_ACCOUNT.username) {
-    if (pass !== STUDENT_ACCOUNT.password) {
+  const student = STUDENTS.find(s => s.username === user);
+  if (student) {
+    if (pass !== student.password) {
       showLoginError('密码错误，请重新输入');
       return;
     }
     showLoginError('');
-    loginAs('student');
+    loginAs('student', student.id);
     return;
   }
 
@@ -9556,10 +9602,10 @@ function reviewAiMindmap(id) {
   toast(`「${card.title}」已完成复核，学生端现在可以查看`);
 }
 
-function loginAs(role, teacherId) {
+function loginAs(role, accountId) {
   db.session.role = role;
   if (role === 'teacher') {
-    const teacher = TEACHERS.find(t => t.id === teacherId) || TEACHERS[0];
+    const teacher = TEACHERS.find(t => t.id === accountId) || TEACHERS[0];
     db.session.teacherId = teacher.id;
     db.session.userId = teacher.id;
     /* 优先回到上次使用的本人课程（含自建课程） */
@@ -9569,7 +9615,10 @@ function loginAs(role, teacherId) {
     const first = classesOfCourse()[0];
     db.session.classId = first ? first.id : null;
   } else {
-    db.session.userId = 's1';
+    const student = STUDENTS.find(s => s.id === accountId) || STUDENTS[0];
+    db.session.userId = student.id;
+    /* 恢复该学生自己的入班状态，而不是沿用上一个账号的班级 */
+    db.studentClassId = (db.studentClasses || {})[student.id] || null;
     const lastCourseId = db.courseId;
     useCourse(db, 'math');
     ui.learnTab = 'map';
@@ -9654,7 +9703,6 @@ function createClass() {
     name,
     major,
     code,
-    studentCount: 0,
     createdAt: '今天'
   });
   /* 行政班创建后自动开设到当前课程 */
@@ -9731,7 +9779,6 @@ function createCourse() {
       name: classInput,
       major: majorInput || '未分专业',
       code: newCode,
-      studentCount: 0,
       createdAt: '今天'
     });
     targetIds.push(newClassId);
@@ -9745,8 +9792,7 @@ function createCourse() {
       code,
       className: firstClass ? firstClass.name : `${name} 2401 班`,
       teacher: currentTeacher().name,
-      teacherId: db.session.teacherId,
-      studentCount: firstClass ? firstClass.studentCount : 30
+      teacherId: db.session.teacherId
     },
     classIds: targetIds,
     courseware: { ...clone(template.courseware), fileName: `${name}课件.pptx` },
@@ -9825,7 +9871,7 @@ function joinClass(code) {
   const cls = (db.classes || []).find(c => c.code.toUpperCase() === value);
   if (!cls) return false;
   /* 一个班级号对应一个行政班，入班后自动获得该班开设的全部课程 */
-  db.studentClassId = cls.id;
+  setStudentClass(cls.id);
   const offered = studentCourses();
   const active = offered.find(c => c.courseId === db.courseId) || offered[0];
   if (active) useCourse(db, active.courseId);
@@ -9842,7 +9888,7 @@ function switchStudentCourse(courseId, silent) {
   }
   if (db.courseId === courseId && db.studentClassId === cls.id) return;
   useCourse(db, courseId);
-  db.studentClassId = cls.id;
+  setStudentClass(cls.id);
   ui.chapterId = db.mindMap[0]?.id || null;
   ui.sectionId = db.mindMap[0]?.sections[0]?.id || null;
   ui.mmCollapsed = {};
@@ -10088,7 +10134,7 @@ function openPracticeItem(kind, id, courseId) {
     const cls = classOfCourseForStudent(courseId);
     if (cls) {
       useCourse(db, courseId);
-      db.studentClassId = cls.id;
+      setStudentClass(cls.id);
     }
   }
   ui.practiceItem = { kind, id };
@@ -10102,7 +10148,7 @@ function startPracticeItem(kind, id, courseId) {
     const cls = classOfCourseForStudent(courseId);
     if (cls) {
       useCourse(db, courseId);
-      db.studentClassId = cls.id;
+      setStudentClass(cls.id);
       ui.practiceItem = null;
       saveDb();
     }
@@ -10183,7 +10229,7 @@ async function startWrongRedo() {
     return;
   }
   useCourse(db, courseId);
-  db.studentClassId = cls.id;
+  setStudentClass(cls.id);
   const originals = (db.questions || [])
     .filter(q => ids.includes(q.id))
     .map(q => ({ ...q, variantOf: null, isOriginal: true }));
@@ -11537,8 +11583,8 @@ function submitExercise(distId) {
     courseId: db.courseId,
     classId: db.studentClassId,
     distId,
-    studentId: 's1',
-    studentName: '李同学',
+    studentId: currentStudentId(),
+    studentName: currentStudent().name,
     answers,
     submittedAt: '今天 10:45',
     status: 'submitted'
@@ -12055,13 +12101,13 @@ async function askAiHome(text) {
     id: `aiq-${Date.now()}`,
     courseId: db.courseId,
     classId: db.studentClassId,
-    studentId: 's1',
-    studentName: '李同学',
+    studentId: currentStudentId(),
+    studentName: currentStudent().name,
     question,
     answer: answerText,
     answerSource: usedLLM ? 'llm' : 'local',
     knowledgeId: reply.pointId,
-    createdAt: '今天 10:5' + (new Date().getMinutes() % 10),
+    createdAt: nowStamp(),
     reviewed: false
   });
   saveDb();
@@ -12771,8 +12817,8 @@ async function submitPractice() {
   db.practiceRecords.unshift({
     id: `pr-${Date.now()}`,
     courseId: paper.courseId,
-    studentId: db.session.userId || 's1',
-    studentName: STUDENT_ACCOUNT.name,
+    studentId: currentStudentId(),
+    studentName: currentStudent().name,
     at: nowStamp(),
     total, max,
     questions: JSON.parse(JSON.stringify(paper.questions)),
@@ -12892,8 +12938,8 @@ async function submitAssignment(assignmentId, opts) {
       courseId: db.courseId,
       classId: db.studentClassId,
       assignmentId,
-      studentId: 's1',
-      studentName: '李同学',
+      studentId: currentStudentId(),
+      studentName: currentStudent().name,
       answers,
       scores,
       aiReviews,
@@ -12919,8 +12965,15 @@ async function submitAssignment(assignmentId, opts) {
 
 /* ---------------- 教师复核 ---------------- */
 
+/** 取该次提交所属作业中的简答题（支持同一课程存在多份作业） */
+function reviewShortQuestion(sub) {
+  const assignment = sub ? A(sub.assignmentId) : null;
+  if (!assignment) return null;
+  return assignment.questionIds.map(id => Q(id)).find(q => q && q.type === 'short') || null;
+}
+
 function prepareReviewDraft(sub) {
-  const shortQ = db.questions.find(q => q.type === 'short');
+  const shortQ = reviewShortQuestion(sub);
   const shortId = shortQ ? shortQ.id : null;
   const pointScore = shortId && sub.scores[shortId] !== undefined ? sub.scores[shortId] : 0;
   ui.reviewDraft = {
@@ -12939,7 +12992,7 @@ function openReview(subId) {
 
 function quickScore(kind) {
   const sub = submissionOf(ui.activeSubmissionId);
-  const shortQ = db.questions.find(q => q.type === 'short');
+  const shortQ = reviewShortQuestion(sub);
   if (!sub || !shortQ || !ui.reviewDraft) return;
 
   const scoreInput = document.getElementById('review-score');
@@ -12967,30 +13020,29 @@ function quickComment(text) {
 }
 
 function batchAdoptReviews() {
-  const homework = db.assignments.find(a => a.mode === 'homework');
-  if (!homework) return;
-  const shortQ = db.questions.find(q => q.type === 'short');
-  const pending = db.submissions.filter(s => s.assignmentId === homework.id && s.status !== 'reviewed');
+  const homeworkIds = new Set((db.assignments || []).filter(a => a.mode === 'homework').map(a => a.id));
+  const pending = db.submissions.filter(s => homeworkIds.has(s.assignmentId) && s.classId === teacherClassId() && s.status !== 'reviewed');
   if (!pending.length) {
     toast('没有待复核的提交');
     return;
   }
 
   pending.forEach(sub => {
+    const shortQ = reviewShortQuestion(sub);
     const review = shortQ ? sub.aiReviews?.[shortQ.id] : null;
     if (shortQ && review) {
       sub.scores[shortQ.id] = review.score;
       sub.teacherReview = {
         score: review.score,
         comment: review.comment,
-        reviewedAt: '今天 10:22',
+        reviewedAt: nowStamp(),
         reviewedBy: db.course.teacher
       };
     } else {
       sub.teacherReview = {
         score: sub.total,
         comment: '已复核，无补充说明。',
-        reviewedAt: '今天 10:22',
+        reviewedAt: nowStamp(),
         reviewedBy: db.course.teacher
       };
     }
@@ -13010,17 +13062,25 @@ function batchAdoptReviews() {
 function saveReview() {
   const sub = submissionOf(ui.activeSubmissionId);
   if (!sub || !ui.reviewDraft) return;
-  const shortQ = db.questions.find(q => q.type === 'short');
+  const shortQ = reviewShortQuestion(sub);
   if (!shortQ) return;
   const max = shortQ.score;
-  let score = Number(ui.reviewDraft.score);
-  if (Number.isNaN(score)) score = 0;
+  const rawScore = String(ui.reviewDraft.score ?? '').trim();
+  if (!rawScore) {
+    toast('请先填写简答题得分再完成复核');
+    return;
+  }
+  let score = Number(rawScore);
+  if (Number.isNaN(score)) {
+    toast('请输入有效的得分');
+    return;
+  }
   score = Math.max(0, Math.min(max, score));
 
   sub.teacherReview = {
     score,
     comment: ui.reviewDraft.comment.trim() || '已复核，无补充说明。',
-    reviewedAt: '11-29 10:15',
+    reviewedAt: nowStamp(),
     reviewedBy: db.course.teacher
   };
   sub.scores[shortQ.id] = score;
@@ -13056,8 +13116,8 @@ function sendMessage(form) {
     id: 'm' + Date.now(),
     courseId: db.courseId,
     classId: db.studentClassId,
-    authorId: 's1',
-    authorName: '李同学',
+    authorId: currentStudentId(),
+    authorName: currentStudent().name,
     anonymous: form.anonymous,
     visibility: form.anonymous ? 'public' : 'private',
     body,
@@ -13107,8 +13167,8 @@ function sendReply(id, text) {
   const reply = {
     id: `a-${Date.now()}`,
     body,
-    authorId: teacher ? teacher.id : STUDENT_ACCOUNT.id,
-    authorName: teacher ? teacher.name : STUDENT_ACCOUNT.name,
+    authorId: teacher ? teacher.id : currentStudentId(),
+    authorName: teacher ? teacher.name : currentStudent().name,
     authorRole: teacher ? 'teacher' : 'student',
     anonymous: !teacher,
     createdAt: at
@@ -13374,7 +13434,9 @@ function loginView() {
             <button class="btn btn-primary btn-block" type="submit">登录</button>
           </form>
           <div class="login-accounts">
-            <span>演示账号请参阅路演讲义 · 登录后仅可见本人课程与班级数据</span>
+            <span><b>学生</b> student / wangyi / suqing</span>
+            <span><b>教师</b> gaoshu / wuli</span>
+            <span>密码均为 123456 · 不同学生登录后数据各自独立</span>
           </div>
         </div>
         <p class="login-foot">登录后只显示本人课程与班级的数据<br>AI 内容均标注课件来源页码，可回溯课本原文</p>
@@ -13640,7 +13702,7 @@ function shellView(pageKey, content) {
       </nav>
       <div class="sidebar-foot">
         <b>AI 生成 · 内容对齐课件</b><br>
-        ${isTeacher ? esc(currentTeacher().name) + ' · ' : ''}${classLine} · ${activeClass ? activeClass.studentCount : db.course.studentCount} 人
+        ${isTeacher ? esc(currentTeacher().name) + ' · ' : ''}${classLine} · ${activeClass ? classStudentCount(activeClass) : 0} 人已加入
       </div>
     </aside>
 
@@ -13667,7 +13729,7 @@ function shellView(pageKey, content) {
         </div>
         <div class="topbar-right">
           <span class="role-chip ${isTeacher ? '' : 'student'}">
-            <i>${isTeacher ? '师' : '学'}</i>${isTeacher ? esc(currentTeacher().name) : '李同学'}
+            <i>${isTeacher ? '师' : '学'}</i>${isTeacher ? esc(currentTeacher().name) : esc(currentStudent().name)}
           </span>
           <button class="btn btn-sm btn-ghost llm-entry" data-act="open-llm-settings" title="配置 AI 大模型">
             <span class="llm-dot ${llmReady() ? 'on' : ''}"></span>模型
@@ -13888,10 +13950,11 @@ function aiMindmapDetail(card) {
         <div class="aimm-detail-title"><h3>${esc(card.title)}</h3><span class="badge ${reviewed ? 'success' : 'warning'}">${reviewed ? '已复核' : '待复核'}</span></div>
         <div class="sub">来源：${esc(card.fileName)} · ${aiMindmapPointCount(card)} 个知识点</div>
       </div>
-      ${isTeacher ? `<div class="aimm-detail-actions">
-        <button class="btn btn-sm ${editing ? 'btn-primary' : ''}" data-act="toggle-ai-map-edit" data-id="${esc(card.id)}">${editing ? '完成编辑' : '编辑导图'}</button>
-        ${reviewed ? '' : `<button class="btn btn-sm btn-primary" data-act="review-ai-map" data-id="${esc(card.id)}">完成复核</button>`}
-      </div>` : ''}
+      <div class="aimm-detail-actions">
+        ${isTeacher ? `<button class="btn btn-sm ${editing ? 'btn-primary' : ''}" data-act="toggle-ai-map-edit" data-id="${esc(card.id)}">${editing ? '完成编辑' : '编辑导图'}</button>
+        ${reviewed ? '' : `<button class="btn btn-sm btn-primary" data-act="review-ai-map" data-id="${esc(card.id)}">完成复核</button>`}` : ''}
+        <button class="btn btn-sm" data-act="export-ai-map-pdf" data-id="${esc(card.id)}">导出 PDF</button>
+      </div>
     </div>
     ${reviewed ? `<div class="aimm-review-note success">已由 ${esc(card.reviewedBy || '教师')} 复核${card.reviewedAt ? ` · ${esc(formatReleaseTime(card.reviewedAt))}` : ''}</div>` : '<div class="aimm-review-note">AI 内容待教师复核，复核通过后才会在学生端展示；修改后需重新复核。</div>'}
     <div class="aimm-map-hint">点击小节卡片展开或收起知识点，点击知识点卡片查看公式与课件溯源</div>
@@ -15914,11 +15977,14 @@ function teacherPptModal(activePage) {
 }
 
 function reviewView() {
-  const homework = db.assignments.find(a => a.mode === 'homework');
-  const submissions = homework ? db.submissions.filter(s => s.assignmentId === homework.id && s.classId === teacherClassId()) : [];
+  /* 覆盖当前课程的全部作业，避免只有第一份作业能被复核；纯客观题作业已自动判分，无需人工复核 */
+  const submissions = db.submissions.filter(s => {
+    if (s.classId !== teacherClassId()) return false;
+    const assignment = A(s.assignmentId);
+    if (!assignment || assignment.mode !== 'homework') return false;
+    return assignment.questionIds.some(qid => { const q = Q(qid); return q && q.type === 'short'; });
+  });
   const active = ui.activeSubmissionId ? submissionOf(ui.activeSubmissionId) : null;
-  const shortQ = db.questions.find(q => q.type === 'short');
-  const shortId = shortQ ? shortQ.id : null;
 
   const filter = ui.reviewFilter || 'pending';
   const pendingCount = submissions.filter(s => s.status !== 'reviewed').length;
@@ -15949,15 +16015,18 @@ function reviewView() {
   if (!active) {
     detailHtml = `<div class="empty"><b>选择一名学生的提交</b>查看答案、AI 评分依据并进行复核</div>`;
   } else {
+    const activeHomework = active.assignmentId ? A(active.assignmentId) : null;
+    const shortQ = reviewShortQuestion(active);
+    const shortId = shortQ ? shortQ.id : null;
     const generated = shortId ? active.aiReviews?.[shortId] : null;
-    const objId = homework.questionIds.find(id => Q(id).type === 'single');
+    const objId = activeHomework ? activeHomework.questionIds.find(id => Q(id) && Q(id).type === 'single') : null;
     const objQ = objId ? Q(objId) : null;
     const objScore = objId ? active.scores[objId] : 0;
 
     detailHtml = `
       <div class="card-head">
         <div>
-          <h2>${esc(active.studentName)} · 课后作业</h2>
+          <h2>${esc(active.studentName)} · ${esc((activeHomework && activeHomework.title) || '课后作业')}</h2>
           <div class="sub">提交于 ${esc(active.submittedAt)} · 总分 ${active.total} / ${active.max}</div>
         </div>
         <span class="badge ${active.status === 'reviewed' ? 'success' : 'ai'}">${active.status === 'reviewed' ? '教师已复核' : '待复核'}</span>
@@ -16546,7 +16615,7 @@ function analyticsView() {
     <div class="metric">
       <div class="label">班级提交率</div>
       <div class="value">${data.submitRate}<small>%</small></div>
-      <div class="delta">${data.submitted} / ${currentClass() ? currentClass().studentCount : db.course.studentCount} 人已提交</div>
+      <div class="delta">${data.submitted} / ${data.classSize} 人已提交</div>
     </div>
     <div class="metric">
       <div class="label">平均得分率</div>
@@ -17108,7 +17177,7 @@ function classesView() {
         <div class="card-head">
           <div>
             <h2>${esc(cls.name)}</h2>
-            <div class="sub">${esc(cls.major || '未分专业')} · ${cls.studentCount} 人 · 创建于 ${esc(cls.createdAt)}</div>
+            <div class="sub">${esc(cls.major || '未分专业')} · 已加入 ${classStudentCount(cls)} 人 · 创建于 ${esc(cls.createdAt)}</div>
           </div>
           ${cls.id === teacherClassId()
             ? '<span class="badge success">当前班级</span>'
@@ -17142,8 +17211,9 @@ function analyticsData() {
   const subs = db.submissions.filter(s => s.courseId === db.courseId && s.classId === teacherClassId());
   const students = new Set(subs.map(s => s.studentId));
 
-  const classSize = Math.max(1, (currentClass() ? currentClass().studentCount : db.course.studentCount) || 0);
-  const submitRate = Math.round((students.size / classSize) * 100);
+  /* 班级人数取真实已加入的学生账号，而不是写死的 30 人 */
+  const classSize = classStudentCount(currentClass());
+  const submitRate = classSize ? Math.round((students.size / classSize) * 100) : 0;
 
   const rates = subs.map(s => s.total / s.max);
   const avgRate = rates.length ? Math.round((rates.reduce((a, b) => a + b, 0) / rates.length) * 100) : 0;
@@ -17245,6 +17315,7 @@ function analyticsData() {
   return {
     submitRate,
     submitted: students.size,
+    classSize,
     avgRate,
     correctRate: objectiveCount ? Math.round((correctCount / objectiveCount) * 100) : 0,
     correctCount,
@@ -17359,7 +17430,7 @@ function qaSummaryData() {
 
 function learnView() {
   const testedPoints = new Set(db.questions.filter(q => assignmentOfQuestion(q.id)).map(q => q.knowledgeId));
-  const ownSubs = db.submissions.filter(s => s.studentId === 's1' && s.courseId === db.courseId);
+  const ownSubs = db.submissions.filter(s => s.studentId === currentStudentId() && s.courseId === db.courseId);
   const mastered = new Set();
   ownSubs.forEach(sub => {
     Object.entries(sub.scores).forEach(([qid, score]) => {
@@ -17376,12 +17447,12 @@ function learnView() {
     let pending = 0;
     let done = 0;
     data.assignments.forEach(a => {
-      const sub = db.submissions.find(s => s.assignmentId === a.id && s.studentId === 's1');
+      const sub = db.submissions.find(s => s.assignmentId === a.id && s.studentId === currentStudentId());
       if (sub) done++;
       else if (a.mode === 'exam' ? !isExamClosed(a) : !isExpired(a)) pending++;
     });
     (data.distributed || []).filter(d => d.classId === c.classId).forEach(d => {
-      const sub = (db.exerciseSubmissions || []).find(s => s.distId === d.id && s.studentId === 's1');
+      const sub = (db.exerciseSubmissions || []).find(s => s.distId === d.id && s.studentId === currentStudentId());
       if (sub) done++;
       else if (d.dueAt > now) pending++;
     });
@@ -18016,7 +18087,7 @@ function practiceSelfView() {
   const wrongPointIds = practiceWrongPointIds(courseId);
   const wrongCount = studentWrongQuestions(courseId).length;
   const source = ['exam', 'ai', 'mixed'].includes(ui.practiceSource) ? ui.practiceSource : 'exam';
-  const records = (db.practiceRecords || []).filter(r => r.studentId === (db.session.userId || 's1'));
+  const records = (db.practiceRecords || []).filter(r => r.studentId === currentStudentId());
 
   const sourceOptions = [
     { id: 'exam', icon: '真', title: '往年真题', desc: '从课程历年试卷中抽题，保留标准答案与解析。', tag: '无需大模型' },
@@ -18268,7 +18339,7 @@ function practiceView() {
     const data = db.courses[c.courseId];
     if (!data) return;
     data.assignments.filter(a => a.mode === mode).slice().reverse().forEach(a => {
-      const sub = db.submissions.find(s => s.assignmentId === a.id && s.studentId === 's1');
+      const sub = db.submissions.find(s => s.assignmentId === a.id && s.studentId === currentStudentId());
       const max = a.questionIds.reduce((sum, qid) => sum + ((data.questions.find(q => q.id === qid) || {}).score || 0), 0);
       const examState = a.mode === 'exam' ? examStatus(a) : '';
       const timeLeft = !sub && (a.mode === 'quiz'
@@ -18285,7 +18356,7 @@ function practiceView() {
     });
     if (mode === 'homework') {
       (data.distributed || []).filter(d => d.classId === c.classId).forEach(d => {
-        const sub = (db.exerciseSubmissions || []).find(s => s.distId === d.id && s.studentId === 's1');
+        const sub = (db.exerciseSubmissions || []).find(s => s.distId === d.id && s.studentId === currentStudentId());
         items.push({
           kind: 'exercise', id: d.id, title: d.title, course: c, sub,
           expired: !sub && d.dueAt <= now,
@@ -18437,7 +18508,7 @@ function practiceDetailPanel(doneItems) {
     const cls = classOfCourseForStudent(current.course.courseId);
     if (cls) {
       useCourse(db, current.course.courseId);
-      db.studentClassId = cls.id;
+      setStudentClass(cls.id);
     }
   }
 
@@ -19136,7 +19207,7 @@ function diagnosisHtml(q) {
 
 function messagesView() {
   const courseMessages = db.messages.filter(m => m.courseId === db.courseId && m.classId === db.studentClassId);
-  const myMessages = courseMessages.filter(m => m.authorId === 's1');
+  const myMessages = courseMessages.filter(m => m.authorId === currentStudentId());
   const publicMessages = courseMessages.filter(m => m.visibility === 'public');
   const questionOptions = db.questions.map((q, i) =>
     `<option value="${q.id}">Q${i + 1} · ${esc(q.stem.slice(0, 22))}…</option>`).join('');
@@ -19517,6 +19588,126 @@ async function exportWrongPdf() {
   }
 }
 
+/* ============================================================
+ * 章节思维导图导出 PDF
+ * 复用上方 Canvas → JPEG → 手写 PDF 的零依赖设施，
+ * 将 AI 章节导图卡片（小节 → 知识点）按层级排版成 A4 文档。
+ * ============================================================ */
+
+/** Canvas 排版章节导图；返回每页 canvas 数组 */
+function buildAiMindmapSheets(card) {
+  const pages = [];
+  let sheet = pdfCreateSheet();
+  pages.push(sheet);
+
+  const contentW = PDF_SHEET.w - PDF_SHEET.margin * 2;
+
+  const ensure = need => {
+    if (sheet.y + need > PDF_SHEET.h - PDF_SHEET.margin) {
+      sheet = pdfCreateSheet();
+      pages.push(sheet);
+    }
+  };
+
+  /** 写一段（可自动折行）文本 */
+  const draw = (text, opts) => {
+    const o = opts || {};
+    const size = o.size || 14;
+    const weight = o.weight || 'normal';
+    const indent = o.indent || 0;
+    const lineH = Math.round(size * (o.lineH || 1.55));
+    const ctx = sheet.ctx;
+    ctx.font = pdfFont(size, weight);
+    const lines = pdfWrapLines(ctx, text, contentW - indent);
+    lines.forEach(line => {
+      ensure(lineH);
+      const c = sheet.ctx;
+      c.font = pdfFont(size, weight);
+      c.fillStyle = o.color || '#111827';
+      c.fillText(line, PDF_SHEET.margin + indent, sheet.y);
+      sheet.y += lineH;
+    });
+  };
+
+  /* ---------- 卷头 ---------- */
+  const reviewed = card.reviewStatus === 'reviewed';
+  const sections = card.sections || [];
+  draw(`章节思维导图 · ${card.title}`, { size: 22, weight: '700' });
+  draw(`来源课件：${card.fileName} · ${sections.length} 个小节 · 导出日期 ${pdfDateStamp()}`, { size: 10.5, color: '#6b7280' });
+  draw(reviewed
+    ? `教师已复核${card.reviewedBy ? ' · ' + card.reviewedBy : ''} · 知课 AI`
+    : '待教师复核 · 知课 AI', { size: 10.5, color: '#6b7280' });
+  sheet.y += 6;
+
+  const hc = sheet.ctx;
+  hc.strokeStyle = '#d1d5db';
+  hc.lineWidth = 1;
+  hc.beginPath();
+  hc.moveTo(PDF_SHEET.margin, sheet.y);
+  hc.lineTo(PDF_SHEET.w - PDF_SHEET.margin, sheet.y);
+  hc.stroke();
+  sheet.y += 18;
+
+  /* ---------- 小节与知识点 ---------- */
+  sections.forEach((section, si) => {
+    const points = section.points || [];
+    ensure(70);
+    draw(`${si + 1}. ${section.title}`, { size: 17, weight: '700', color: '#1d4ed8' });
+    draw(`${points.length} 个知识点`, { size: 10.5, color: '#6b7280', indent: 2 });
+    sheet.y += 4;
+
+    points.forEach((point, pi) => {
+      ensure(56);
+      draw(`${si + 1}.${pi + 1}  ${point.title}`, { size: 14, weight: '600', indent: 10 });
+      draw(`课件第 ${Number(point.page) || 1} 页`, { size: 10.5, color: '#6b7280', indent: 26 });
+      (point.formulas || []).forEach(formula => {
+        draw(formula, { size: 12, indent: 26, color: '#111827' });
+      });
+      (point.params || []).forEach(param => {
+        draw(`${param.sym}（${param.name}）：${param.desc}`, { size: 10.5, indent: 26, color: '#4b5563' });
+      });
+      if (point.summary) draw(`讲解摘要：${point.summary}`, { size: 11.5, indent: 26, color: '#374151' });
+      if (point.example) draw(`生活化示例：${point.example}`, { size: 11.5, indent: 26, color: '#374151' });
+      if (point.excerpt) draw(`课件原文：${point.excerpt}`, { size: 10.5, indent: 26, color: '#6b7280' });
+      sheet.y += 10;
+    });
+    sheet.y += 8;
+  });
+
+  return pages;
+}
+
+/** 章节思维导图：导出当前选中卡片为 PDF 文档 */
+async function exportAiMindmapPdf(mapId) {
+  const card = aiMindmapCard(mapId);
+  if (!card) {
+    toast('未找到该章节导图');
+    return;
+  }
+  if (db.session.role === 'student' && card.reviewStatus !== 'reviewed') {
+    toast('该导图尚未通过教师复核，暂不能导出');
+    return;
+  }
+
+  toast('正在生成思维导图 PDF…');
+  await new Promise(r => setTimeout(r, 30));
+
+  try {
+    const canvases = buildAiMindmapSheets(card);
+    const images = [];
+    for (const sheet of canvases) {
+      images.push(canvasToJpegBytes(sheet.canvas));
+      await new Promise(r => setTimeout(r, 0));
+    }
+    const blob = buildPdfFromJpegs(images, PDF_A4.w, PDF_A4.h);
+    const name = `思维导图-${card.title}-${pdfDateStamp()}.pdf`;
+    downloadBlobFile(blob, name);
+    toast(`已导出「${card.title}」思维导图 PDF`);
+  } catch (e) {
+    toast('PDF 生成失败，请重试');
+  }
+}
+
 </script>
 <script>
 /* ============================================================
@@ -19586,7 +19777,7 @@ function quizWatchdogTick() {
       /* 到点：切到对应课程后自动交卷判分 */
       if (c.courseId !== db.courseId) {
         const cls = classOfCourseForStudent(c.courseId);
-        if (cls) { useCourse(db, c.courseId); db.studentClassId = cls.id; }
+        if (cls) { useCourse(db, c.courseId); setStudentClass(cls.id); }
       }
       submitAssignment(a.id, { auto: true });
       return;
@@ -19969,6 +20160,9 @@ document.addEventListener('click', async event => {
       render();
       break;
     }
+    case 'export-ai-map-pdf':
+      exportAiMindmapPdf(id);
+      break;
     case 'toggle-ai-map-node': {
       ui.aiMapCollapsed = ui.aiMapCollapsed || {};
       const isCollapsed = ui.aiMapCollapsed[id] !== false;

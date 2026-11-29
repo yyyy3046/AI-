@@ -65,7 +65,7 @@ function quizWatchdogTick() {
       /* 到点：切到对应课程后自动交卷判分 */
       if (c.courseId !== db.courseId) {
         const cls = classOfCourseForStudent(c.courseId);
-        if (cls) { useCourse(db, c.courseId); db.studentClassId = cls.id; }
+        if (cls) { useCourse(db, c.courseId); setStudentClass(cls.id); }
       }
       submitAssignment(a.id, { auto: true });
       return;
@@ -448,6 +448,9 @@ document.addEventListener('click', async event => {
       render();
       break;
     }
+    case 'export-ai-map-pdf':
+      exportAiMindmapPdf(id);
+      break;
     case 'toggle-ai-map-node': {
       ui.aiMapCollapsed = ui.aiMapCollapsed || {};
       const isCollapsed = ui.aiMapCollapsed[id] !== false;

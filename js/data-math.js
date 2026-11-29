@@ -5,7 +5,7 @@ window.SUBJECTS.math = {
   id: 'math',
   course: {
     name: '高等数学', code: 'MATH-101', teacher: '张老师',
-    className: '人工智能 2401 班', studentCount: 24
+    className: '人工智能 2401 班'
   },
   courseware: {
     fileName: '高等数学·全书教学课件（10章）.pdf', size: '7.2 MB', pages: 40,

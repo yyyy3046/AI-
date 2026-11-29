@@ -18,7 +18,25 @@ const TEACHERS = [
   { id: 't-physics2', name: '赵老师', username: 'wuli2', password: '123456', courseId: 'physics', courseName: '大学物理' }
 ];
 
-const STUDENT_ACCOUNT = { id: 's1', name: '李同学', username: 'student', password: '123456' };
+/* 学生账号：同一班级多名学生可分别登录，答题、错题、提问按账号隔离 */
+const STUDENTS = [
+  { id: 's1', name: '李同学', username: 'student', password: '123456' },
+  { id: 's2', name: '王一', username: 'wangyi', password: '123456' },
+  { id: 's3', name: '苏晴', username: 'suqing', password: '123456' },
+  { id: 's4', name: '邓超', username: 'dengchao', password: '123456' },
+  { id: 's5', name: '赵敏', username: 'zhaomin', password: '123456' },
+  { id: 's6', name: '周航', username: 'zhouhang', password: '123456' }
+];
+const STUDENT_ACCOUNT = STUDENTS[0];
+
+/** 当前登录的学生账号 */
+function currentStudent() {
+  return STUDENTS.find(s => s.id === db.session.userId) || STUDENTS[0];
+}
+
+function currentStudentId() {
+  return currentStudent().id;
+}
 
 function currentTeacher() {
   return TEACHERS.find(t => t.id === db.session.teacherId) || TEACHERS[0];
@@ -238,11 +256,15 @@ function buildSeed() {  const seed = {
     courseId: 'math',
     courses: {},
     classes: [
-      { id: 'c-ai-2401', name: '人工智能 2401 班', code: 'AI-2401', major: '人工智能', studentCount: 30, createdAt: '09-02' },
-      { id: 'c-ai-2402', name: '人工智能 2402 班', code: 'AI-2402', major: '人工智能', studentCount: 30, createdAt: '09-02' },
-      { id: 'c-ei-2401', name: '电子信息 2401 班', code: 'EI-2401', major: '电子信息', studentCount: 32, createdAt: '09-02' }
+      { id: 'c-ai-2401', name: '人工智能 2401 班', code: 'AI-2401', major: '人工智能', createdAt: '09-02' },
+      { id: 'c-ai-2402', name: '人工智能 2402 班', code: 'AI-2402', major: '人工智能', createdAt: '09-02' },
+      { id: 'c-ei-2401', name: '电子信息 2401 班', code: 'EI-2401', major: '电子信息', createdAt: '09-02' }
     ],
     studentClassId: null,
+    /* 每个学生账号各自的行政班：{ 学生id: 班级id }；s1 默认未加入，用于演示入班流程 */
+    studentClasses: {
+      s2: 'c-ai-2401', s3: 'c-ai-2401', s4: 'c-ai-2401', s5: 'c-ai-2401', s6: 'c-ai-2401'
+    },
     redoRecords: [],
     reviewList: [],
     submissions: [],
@@ -307,9 +329,9 @@ function buildSeed() {  const seed = {
     });
 
     const aiSeeds = [
-      { name: '王一', point: subject.points[0], q: `「${subject.points[0].title}」到底怎么理解？书上这一段没看懂。` },
-      { name: '苏晴', point: subject.points[2], q: `能不能用一句话讲清「${subject.points[2].title}」的适用条件？` },
-      { name: '邓超', point: subject.points[4], q: `考试里遇到「${subject.points[4].title}」一般先写哪一步？` }
+      { studentId: 's2', name: '王一', point: subject.points[0], q: `「${subject.points[0].title}」到底怎么理解？书上这一段没看懂。` },
+      { studentId: 's3', name: '苏晴', point: subject.points[2], q: `能不能用一句话讲清「${subject.points[2].title}」的适用条件？` },
+      { studentId: 's4', name: '邓超', point: subject.points[4], q: `考试里遇到「${subject.points[4].title}」一般先写哪一步？` }
     ];
     aiSeeds.forEach((item, index) => {
       const point = item.point;
@@ -317,7 +339,7 @@ function buildSeed() {  const seed = {
         id: `${id}-aiq-${index + 1}`,
         courseId: id,
         classId: DEFAULT_CLASS,
-        studentId: `ai-s${index + 1}`,
+        studentId: item.studentId,
         studentName: item.name,
         question: item.q,
         answer: `${point.summary}\n核心公式：${point.formulas[0]}\n课件依据：《${subject.courseware.fileName}》第 ${point.page} 页。`,

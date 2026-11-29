@@ -297,11 +297,14 @@ function teacherPptModal(activePage) {
 }
 
 function reviewView() {
-  const homework = db.assignments.find(a => a.mode === 'homework');
-  const submissions = homework ? db.submissions.filter(s => s.assignmentId === homework.id && s.classId === teacherClassId()) : [];
+  /* 覆盖当前课程的全部作业，避免只有第一份作业能被复核；纯客观题作业已自动判分，无需人工复核 */
+  const submissions = db.submissions.filter(s => {
+    if (s.classId !== teacherClassId()) return false;
+    const assignment = A(s.assignmentId);
+    if (!assignment || assignment.mode !== 'homework') return false;
+    return assignment.questionIds.some(qid => { const q = Q(qid); return q && q.type === 'short'; });
+  });
   const active = ui.activeSubmissionId ? submissionOf(ui.activeSubmissionId) : null;
-  const shortQ = db.questions.find(q => q.type === 'short');
-  const shortId = shortQ ? shortQ.id : null;
 
   const filter = ui.reviewFilter || 'pending';
   const pendingCount = submissions.filter(s => s.status !== 'reviewed').length;
@@ -332,15 +335,18 @@ function reviewView() {
   if (!active) {
     detailHtml = `<div class="empty"><b>选择一名学生的提交</b>查看答案、AI 评分依据并进行复核</div>`;
   } else {
+    const activeHomework = active.assignmentId ? A(active.assignmentId) : null;
+    const shortQ = reviewShortQuestion(active);
+    const shortId = shortQ ? shortQ.id : null;
     const generated = shortId ? active.aiReviews?.[shortId] : null;
-    const objId = homework.questionIds.find(id => Q(id).type === 'single');
+    const objId = activeHomework ? activeHomework.questionIds.find(id => Q(id) && Q(id).type === 'single') : null;
     const objQ = objId ? Q(objId) : null;
     const objScore = objId ? active.scores[objId] : 0;
 
     detailHtml = `
       <div class="card-head">
         <div>
-          <h2>${esc(active.studentName)} · 课后作业</h2>
+          <h2>${esc(active.studentName)} · ${esc((activeHomework && activeHomework.title) || '课后作业')}</h2>
           <div class="sub">提交于 ${esc(active.submittedAt)} · 总分 ${active.total} / ${active.max}</div>
         </div>
         <span class="badge ${active.status === 'reviewed' ? 'success' : 'ai'}">${active.status === 'reviewed' ? '教师已复核' : '待复核'}</span>
@@ -929,7 +935,7 @@ function analyticsView() {
     <div class="metric">
       <div class="label">班级提交率</div>
       <div class="value">${data.submitRate}<small>%</small></div>
-      <div class="delta">${data.submitted} / ${currentClass() ? currentClass().studentCount : db.course.studentCount} 人已提交</div>
+      <div class="delta">${data.submitted} / ${data.classSize} 人已提交</div>
     </div>
     <div class="metric">
       <div class="label">平均得分率</div>
@@ -1491,7 +1497,7 @@ function classesView() {
         <div class="card-head">
           <div>
             <h2>${esc(cls.name)}</h2>
-            <div class="sub">${esc(cls.major || '未分专业')} · ${cls.studentCount} 人 · 创建于 ${esc(cls.createdAt)}</div>
+            <div class="sub">${esc(cls.major || '未分专业')} · 已加入 ${classStudentCount(cls)} 人 · 创建于 ${esc(cls.createdAt)}</div>
           </div>
           ${cls.id === teacherClassId()
             ? '<span class="badge success">当前班级</span>'
@@ -1525,8 +1531,9 @@ function analyticsData() {
   const subs = db.submissions.filter(s => s.courseId === db.courseId && s.classId === teacherClassId());
   const students = new Set(subs.map(s => s.studentId));
 
-  const classSize = Math.max(1, (currentClass() ? currentClass().studentCount : db.course.studentCount) || 0);
-  const submitRate = Math.round((students.size / classSize) * 100);
+  /* 班级人数取真实已加入的学生账号，而不是写死的 30 人 */
+  const classSize = classStudentCount(currentClass());
+  const submitRate = classSize ? Math.round((students.size / classSize) * 100) : 0;
 
   const rates = subs.map(s => s.total / s.max);
   const avgRate = rates.length ? Math.round((rates.reduce((a, b) => a + b, 0) / rates.length) * 100) : 0;
@@ -1628,6 +1635,7 @@ function analyticsData() {
   return {
     submitRate,
     submitted: students.size,
+    classSize,
     avgRate,
     correctRate: objectiveCount ? Math.round((correctCount / objectiveCount) * 100) : 0,
     correctCount,

@@ -67,7 +67,9 @@ function loginView() {
             <button class="btn btn-primary btn-block" type="submit">登录</button>
           </form>
           <div class="login-accounts">
-            <span>演示账号请参阅路演讲义 · 登录后仅可见本人课程与班级数据</span>
+            <span><b>学生</b> student / wangyi / suqing</span>
+            <span><b>教师</b> gaoshu / wuli</span>
+            <span>密码均为 123456 · 不同学生登录后数据各自独立</span>
           </div>
         </div>
         <p class="login-foot">登录后只显示本人课程与班级的数据<br>AI 内容均标注课件来源页码，可回溯课本原文</p>
@@ -333,7 +335,7 @@ function shellView(pageKey, content) {
       </nav>
       <div class="sidebar-foot">
         <b>AI 生成 · 内容对齐课件</b><br>
-        ${isTeacher ? esc(currentTeacher().name) + ' · ' : ''}${classLine} · ${activeClass ? activeClass.studentCount : db.course.studentCount} 人
+        ${isTeacher ? esc(currentTeacher().name) + ' · ' : ''}${classLine} · ${activeClass ? classStudentCount(activeClass) : 0} 人已加入
       </div>
     </aside>
 
@@ -360,7 +362,7 @@ function shellView(pageKey, content) {
         </div>
         <div class="topbar-right">
           <span class="role-chip ${isTeacher ? '' : 'student'}">
-            <i>${isTeacher ? '师' : '学'}</i>${isTeacher ? esc(currentTeacher().name) : '李同学'}
+            <i>${isTeacher ? '师' : '学'}</i>${isTeacher ? esc(currentTeacher().name) : esc(currentStudent().name)}
           </span>
           <button class="btn btn-sm btn-ghost llm-entry" data-act="open-llm-settings" title="配置 AI 大模型">
             <span class="llm-dot ${llmReady() ? 'on' : ''}"></span>模型
@@ -581,10 +583,11 @@ function aiMindmapDetail(card) {
         <div class="aimm-detail-title"><h3>${esc(card.title)}</h3><span class="badge ${reviewed ? 'success' : 'warning'}">${reviewed ? '已复核' : '待复核'}</span></div>
         <div class="sub">来源：${esc(card.fileName)} · ${aiMindmapPointCount(card)} 个知识点</div>
       </div>
-      ${isTeacher ? `<div class="aimm-detail-actions">
-        <button class="btn btn-sm ${editing ? 'btn-primary' : ''}" data-act="toggle-ai-map-edit" data-id="${esc(card.id)}">${editing ? '完成编辑' : '编辑导图'}</button>
-        ${reviewed ? '' : `<button class="btn btn-sm btn-primary" data-act="review-ai-map" data-id="${esc(card.id)}">完成复核</button>`}
-      </div>` : ''}
+      <div class="aimm-detail-actions">
+        ${isTeacher ? `<button class="btn btn-sm ${editing ? 'btn-primary' : ''}" data-act="toggle-ai-map-edit" data-id="${esc(card.id)}">${editing ? '完成编辑' : '编辑导图'}</button>
+        ${reviewed ? '' : `<button class="btn btn-sm btn-primary" data-act="review-ai-map" data-id="${esc(card.id)}">完成复核</button>`}` : ''}
+        <button class="btn btn-sm" data-act="export-ai-map-pdf" data-id="${esc(card.id)}">导出 PDF</button>
+      </div>
     </div>
     ${reviewed ? `<div class="aimm-review-note success">已由 ${esc(card.reviewedBy || '教师')} 复核${card.reviewedAt ? ` · ${esc(formatReleaseTime(card.reviewedAt))}` : ''}</div>` : '<div class="aimm-review-note">AI 内容待教师复核，复核通过后才会在学生端展示；修改后需重新复核。</div>'}
     <div class="aimm-map-hint">点击小节卡片展开或收起知识点，点击知识点卡片查看公式与课件溯源</div>

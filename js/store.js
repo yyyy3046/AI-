@@ -102,6 +102,9 @@ function loadDb() {
         if (!parsed.quizStart || typeof parsed.quizStart !== 'object') parsed.quizStart = {};
         if (!parsed.quizDrafts || typeof parsed.quizDrafts !== 'object') parsed.quizDrafts = {};
         if (!parsed.selfCheck || typeof parsed.selfCheck !== 'object') parsed.selfCheck = {};
+        /* 多学生账号：旧数据没有入班映射时补一个空表，并把原有班级归给 s1 */
+        if (!parsed.studentClasses || typeof parsed.studentClasses !== 'object') parsed.studentClasses = {};
+        if (!parsed.studentClasses.s1 && parsed.studentClassId) parsed.studentClasses.s1 = parsed.studentClassId;
         /* 旧版本预置的模拟提交不参与任何真实学习流程，仅保留学生本人实际产生的记录。 */
         const storedSubmissions = Array.isArray(parsed.submissions) ? parsed.submissions : [];
         parsed.submissions = storedSubmissions.filter(s =>
@@ -315,7 +318,7 @@ function resetAiMindmapUi() {
 }
 
 function mySubmission(assignmentId) {
-  return db.submissions.find(s => s.assignmentId === assignmentId && s.studentId === 's1');
+  return db.submissions.find(s => s.assignmentId === assignmentId && s.studentId === currentStudentId());
 }
 
 function assignmentOfQuestion(qid) {
@@ -601,6 +604,26 @@ function myClass() {
   return (db.classes || []).find(c => c.id === db.studentClassId) || null;
 }
 
+/** 设置当前学生所属班级（同时写入该学生自己的入班记录） */
+function setStudentClass(classId) {
+  if (!db.studentClasses || typeof db.studentClasses !== 'object') db.studentClasses = {};
+  db.studentClassId = classId || null;
+  const studentId = currentStudentId();
+  if (classId) db.studentClasses[studentId] = classId;
+  else delete db.studentClasses[studentId];
+}
+
+/** 真正加入了某个行政班的学生账号 id 列表（不是写死的班级人数） */
+function classRoster(classId) {
+  const map = db.studentClasses || {};
+  return STUDENTS.filter(s => map[s.id] === classId).map(s => s.id);
+}
+
+/** 班级实际已加入的学生人数 */
+function classStudentCount(cls) {
+  return cls ? classRoster(cls.id).length : 0;
+}
+
 /* 问答回答：新数据使用 answers，旧单条教师回答动态转换，保证本地记录继续可见 */
 function messageAnswers(message) {
   if (Array.isArray(message.answers)) return message.answers;
@@ -670,7 +693,7 @@ function selfCheckOf(courseId) {
 function studentWrongQuestions(courseId) {
   const data = db.courses ? db.courses[courseId] : null;
   if (!data) return [];
-  const subs = db.submissions.filter(s => s.studentId === 's1' && s.courseId === courseId);
+  const subs = db.submissions.filter(s => s.studentId === currentStudentId() && s.courseId === courseId);
   const map = {};
   subs.forEach(sub => {
     Object.entries(sub.scores || {}).forEach(([qid, score]) => {
@@ -710,7 +733,7 @@ function distributedOf(id) {
 }
 
 function myExerciseSubmission(distId) {
-  return (db.exerciseSubmissions || []).find(s => s.distId === distId && s.studentId === 's1');
+  return (db.exerciseSubmissions || []).find(s => s.distId === distId && s.studentId === currentStudentId());
 }
 
 /* ---------------- 作答答案统一解析（兼容 string | {text, images}） ---------------- */
