@@ -1063,31 +1063,6 @@ document.addEventListener('click', async event => {
       sendAiHomeTutor();
       break;
 
-    /* AI 模型设置 */
-    case 'open-llm-settings':
-      openLlmSettings();
-      break;
-    case 'close-llm-settings':
-      closeLlmSettings();
-      break;
-    case 'llm-preset':
-      applyLlmPreset(target.dataset.key);
-      break;
-    case 'llm-toggle-key':
-      toggleLlmKeyVisibility();
-      break;
-    case 'llm-save':
-      saveLlmSettings();
-      break;
-    case 'llm-clear':
-      clearLlmSettingsAction();
-      break;
-    case 'llm-test':
-      testLlmConnection();
-      break;
-    case 'llm-vision-test':
-      testLlmVisionConnection();
-      break;
 
     /* 账号与数据管理 */
     case 'open-account-settings':

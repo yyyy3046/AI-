@@ -904,126 +904,36 @@ const mockAi = {
  * 大模型接入（OpenAI 兼容接口，前端直连，Key 仅存本机）
  * ============================================================ */
 
-const LLM_STORAGE_KEY = 'zhike_llm_config';
+/* ---------------- 大模型（服务端中转：前端不持有密钥、固定模型，访客无配置入口） ---------------- */
 
-/* 预设：均已验证支持浏览器 CORS 直连 */
-const LLM_PRESETS = {
-  agnes:       { label: 'Agnes AI（免费）', baseUrl: 'https://api.agnes-ai.cn/v1', model: 'agnes-3.0-flash' },
-  deepseek:    { label: 'DeepSeek',          baseUrl: 'https://api.deepseek.com/v1',    model: 'deepseek-chat' },
-  siliconflow: { label: '硅基流动',           baseUrl: 'https://api.siliconflow.cn/v1',  model: 'Qwen/Qwen2.5-7B-Instruct' },
-  openrouter:  { label: 'OpenRouter',         baseUrl: 'https://openrouter.ai/api/v1',   model: 'openai/gpt-4o-mini' },
-  dashscope:   { label: '通义千问',           baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus' },
-  custom:      { label: '自定义',             baseUrl: '', model: '' }
-};
+/** 固定模型名（仅用于界面展示）；真实密钥与转发逻辑在服务端 server.js */
+const llmConfig = { model: 'agnes-3.0-flash' };
 
-let llmConfig = loadLlmConfig();
-
-function loadLlmConfig() {
-  const base = {
-    enabled: true, baseUrl: LLM_PRESETS.agnes.baseUrl, model: LLM_PRESETS.agnes.model, apiKey: '',
-    visionModel: '', visionBaseUrl: '', visionApiKey: ''
-  };
-  try {
-    const raw = localStorage.getItem(LLM_STORAGE_KEY);
-    if (raw) {
-      const c = JSON.parse(raw);
-      if (c && typeof c === 'object') {
-        // 迁移：旧版误用了 apihub 域名，Agnes 官方正确域名为 api.agnes-ai.cn
-        let url = (c.baseUrl || base.baseUrl).replace(/\/+$/, '');
-        url = url.replace(/apihub\.agnes-ai\.(com|cn)/, 'api.agnes-ai.cn');
-        return {
-          enabled: c.enabled !== false,
-          baseUrl: url,
-          model: c.model || base.model,
-          apiKey: c.apiKey || '',
-          visionModel: c.visionModel || '',
-          visionBaseUrl: (c.visionBaseUrl || '').replace(/\/+$/, ''),
-          visionApiKey: c.visionApiKey || ''
-        };
-      }
-    }
-  } catch (e) { /* ignore */ }
-  return base;
-}
-
-function saveLlmConfig(cfg) {
-  llmConfig = {
-    enabled: cfg.enabled !== false,
-    baseUrl: String(cfg.baseUrl || '').trim().replace(/\/+$/, ''),
-    model: String(cfg.model || '').trim(),
-    apiKey: cfg.apiKey || '',
-    visionModel: String(cfg.visionModel || '').trim(),
-    visionBaseUrl: String(cfg.visionBaseUrl || '').trim().replace(/\/+$/, ''),
-    visionApiKey: cfg.visionApiKey || ''
-  };
-  try { localStorage.setItem(LLM_STORAGE_KEY, JSON.stringify(llmConfig)); } catch (e) { /* ignore */ }
-}
-
-/** 视觉模型生效配置：未单独配置时回退到文本模型配置 */
-function visionConfig() {
-  return {
-    baseUrl: (llmConfig.visionBaseUrl || llmConfig.baseUrl || '').replace(/\/+$/, ''),
-    model: llmConfig.visionModel || llmConfig.model || '',
-    apiKey: llmConfig.visionApiKey || llmConfig.apiKey || ''
-  };
-}
-
-/** 视觉模型是否可用（启用 + 有 Key + 有地址和模型；视觉字段空时回退文本配置） */
-function llmVisionReady() {
-  if (llmConfig.enabled === false) return false;
-  const v = visionConfig();
-  return !!(v.baseUrl && v.model && v.apiKey);
-}
-
-function clearLlmConfig() {
-  try { localStorage.removeItem(LLM_STORAGE_KEY); } catch (e) { /* ignore */ }
-  llmConfig = loadLlmConfig();
-}
-
-/** 是否已配置可用（启用 + 有 Key + 有地址和模型） */
-function llmReady() {
-  return !!(llmConfig.enabled && llmConfig.apiKey && llmConfig.baseUrl && llmConfig.model);
-}
+/** 密钥在服务端，前端始终视为可调用；调用失败时各功能走既有降级 */
+function llmReady() { return true; }
+function llmVisionReady() { return true; }
 
 /**
- * 调用大模型（OpenAI 兼容 /chat/completions）。
+ * 调用大模型：POST 同源 /api/llm，由服务端固定模型并持有密钥转发到上游。
  * @returns {Promise<{ok:boolean,text?:string,reason?:string,error?:string}>}
  */
 async function callLLM(opts) {
-  const useVision = !!(opts && opts.useVision);
-  const cfg = useVision ? visionConfig() : llmConfig;
-  const ready = useVision ? llmVisionReady() : llmReady();
-  if (!ready) return { ok: false, reason: 'not-configured' };
   const { messages, temperature = 0.5, maxTokens = 900, signal } = opts || {};
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 40000);
+  const timer = setTimeout(() => controller.abort(), 60000);
   if (signal) signal.addEventListener('abort', () => controller.abort(), { once: true });
   try {
-    const resp = await fetch(`${cfg.baseUrl}/chat/completions`, {
+    const resp = await fetch('/api/llm', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${cfg.apiKey}`
-      },
-      body: JSON.stringify({
-        model: cfg.model,
-        messages,
-        temperature,
-        max_tokens: maxTokens,
-        stream: false
-      }),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages, temperature, maxTokens, useVision: !!(opts && opts.useVision) }),
       signal: controller.signal
     });
     clearTimeout(timer);
-    if (!resp.ok) {
-      let detail = '';
-      try { detail = (await resp.text()).slice(0, 220); } catch (e) { /* ignore */ }
-      return { ok: false, reason: `http-${resp.status}`, error: detail || resp.statusText };
-    }
+    if (!resp.ok) return { ok: false, reason: `http-${resp.status}`, error: resp.statusText };
     const data = await resp.json();
-    const text = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
-    if (text == null) return { ok: false, reason: 'empty', error: JSON.stringify(data).slice(0, 220) };
-    return { ok: true, text: String(text) };
+    if (data && data.ok && data.text != null) return { ok: true, text: String(data.text) };
+    return { ok: false, reason: 'upstream', error: (data && data.error) || '模型返回为空' };
   } catch (e) {
     clearTimeout(timer);
     const aborted = e && (e.name === 'AbortError' || (e.message && /abort/i.test(e.message)));

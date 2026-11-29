@@ -11,3 +11,7 @@
 *.pptx
 /ppt_site/
 /ppt_work/
+
+# Server-side LLM secret (never commit) and deploy artifacts
+server/llm-secret.json
+node_modules/

@@ -902,7 +902,7 @@ async function startWrongRedo() {
     const results = await Promise.all(originals.map(q => generateVariantsFor(courseId, q, 2)));
     variants = results.flat();
   } else {
-    toast('未配置大模型，本次仅重做原题（在右上角「模型」配置后可获得举一反三变式题）');
+    toast('AI 服务暂不可用，本次仅重做原题');
   }
   variants.forEach(vq => { answers[vq.id] = { text: '', images: [] }; });
   ui.redo.questions = originals.concat(variants);
@@ -2727,13 +2727,11 @@ function setAiChapter(chapterId) {
 
 function describeLlmFailure(res) {
   const reason = String(res && res.reason || 'unknown');
-  if (reason === 'not-configured') return '未配置可用的大模型，请从右上角「模型」完成配置';
-  if (reason === 'timeout') return '模型请求超时（40 秒），请稍后重试';
-  if (reason === 'network') return '无法连接模型服务，请检查网络、接口地址或 CORS 设置';
-  if (reason === 'empty') return '模型返回了空内容';
-  const http = reason.match(/^http-(\d+)$/);
-  if (http) return `模型接口返回 HTTP ${http[1]}，请检查 Key、额度与模型名称`;
-  return '模型调用失败，请检查模型配置';
+  if (reason === 'timeout') return 'AI 响应超时，请稍后重试';
+  if (reason === 'network') return '无法连接 AI 服务，请检查网络后重试';
+  if (reason === 'empty') return 'AI 返回了空内容，请重试';
+  if (res && res.error) return String(res.error).slice(0, 80);
+  return 'AI 服务暂时不可用，请稍后再试';
 }
 
 async function askAiHome(text) {
@@ -2757,7 +2755,7 @@ async function askAiHome(text) {
 
   let answerText = reply.answer;
   let usedLLM = false;
-  let fallbackReason = '未配置可用的大模型，请从右上角「模型」完成配置';
+  let fallbackReason = 'AI 服务暂时不可用，请稍后再试';
   if (llmReady()) {
     const point = reply.pointId ? P(reply.pointId) : null;
     const relatedPoints = (reply.relatedPointIds || []).map(P).filter(Boolean);
@@ -3977,7 +3975,7 @@ async function askTutor(text, qid) {
 
   let answer = mockAi.reply(q, text);
   let usedLLM = false;
-  let fallbackReason = '未配置可用的大模型，请从右上角「模型」完成配置';
+  let fallbackReason = 'AI 服务暂时不可用，请稍后再试';
   if (llmReady()) {
     const messages = buildTutorMessages(chats, q);
     const res = await callLLM({ messages, temperature: 0.6, maxTokens: 700 });
@@ -4016,18 +4014,6 @@ function sendAiHomeTutor() {
   const text = input.value.trim();
   if (!text) return;
   askTutor(text, ui.aiHomeQuestionId);
-}
-
-/* ---------------- AI 模型设置 ---------------- */
-
-function openLlmSettings() {
-  ui.llmSettingsOpen = true;
-  render();
-}
-
-function closeLlmSettings() {
-  ui.llmSettingsOpen = false;
-  render();
 }
 
 /* ---------------- 账号设置与数据备份 ---------------- */
@@ -4131,77 +4117,4 @@ function confirmStudentAction() {
   toast(`已将${student.name}的密码重置为初始密码`);
 }
 
-function applyLlmPreset(key) {
-  const p = LLM_PRESETS[key];
-  if (!p) return;
-  const f = document.getElementById('llm-settings-form');
-  if (!f) return;
-  if (p.baseUrl) f.baseUrl.value = p.baseUrl;
-  if (p.model) f.model.value = p.model;
-  toast(`已填入「${p.label}」预设，确认 Key 后点保存`);
-}
 
-function toggleLlmKeyVisibility() {
-  const input = document.getElementById('llm-key-input');
-  const btn = document.getElementById('llm-key-toggle');
-  if (!input) return;
-  const show = input.type === 'password';
-  input.type = show ? 'text' : 'password';
-  if (btn) btn.textContent = show ? '隐藏' : '显示';
-}
-
-function saveLlmSettings() {
-  const f = document.getElementById('llm-settings-form');
-  if (!f) return;
-  const data = {};
-  new FormData(f).forEach((v, k) => { data[k] = v; });
-  const baseUrl = String(data.baseUrl || '').trim();
-  const model = String(data.model || '').trim();
-  const visionBaseUrl = String(data.visionBaseUrl || '').trim();
-  const visionModel = String(data.visionModel || '').trim();
-  if (!/^https?:\/\//i.test(baseUrl)) { toast('Base URL 需以 http(s):// 开头'); return; }
-  if (!model) { toast('模型名称不能为空'); return; }
-  if (visionBaseUrl && !/^https?:\/\//i.test(visionBaseUrl)) { toast('视觉 Base URL 需以 http(s):// 开头'); return; }
-  saveLlmConfig({
-    enabled: data.enabled === 'on',
-    baseUrl,
-    model,
-    apiKey: String(data.apiKey || ''),
-    visionBaseUrl,
-    visionModel
-  });
-  toast('已保存 AI 模型配置');
-  ui.llmSettingsOpen = false;
-  render();
-}
-
-async function testLlmVisionConnection() {
-  if (!llmReady()) { toast('请先填写文本模型的 Base URL、模型名称和 API Key'); return; }
-  toast('正在测试视觉连接…');
-  const res = await callLLM({
-    useVision: true,
-    messages: [{ role: 'user', content: '只回复四个字：视觉就绪' }],
-    temperature: 0,
-    maxTokens: 20
-  });
-  if (res.ok) toast(`视觉连接成功：${(res.text || '').trim().slice(0, 30)}`);
-  else toast(`视觉连接失败（${res.reason}）：${(res.error || '').slice(0, 60)}`);
-}
-
-function clearLlmSettingsAction() {
-  clearLlmConfig();
-  toast('已清除配置，恢复默认 Agnes 预设（需重新填写 Key）');
-  render();
-}
-
-async function testLlmConnection() {
-  if (!llmReady()) { toast('请先填写 Base URL、模型名称和 API Key'); return; }
-  toast('正在测试连接…');
-  const res = await callLLM({
-    messages: [{ role: 'user', content: '只回复四个字：连接成功' }],
-    temperature: 0,
-    maxTokens: 20
-  });
-  if (res.ok) toast(`连接成功：${(res.text || '').trim().slice(0, 30)}`);
-  else toast(`连接失败（${res.reason}）：${(res.error || '').slice(0, 60)}`);
-}

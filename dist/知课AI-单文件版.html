@@ -9415,126 +9415,36 @@ const mockAi = {
  * 大模型接入（OpenAI 兼容接口，前端直连，Key 仅存本机）
  * ============================================================ */
 
-const LLM_STORAGE_KEY = 'zhike_llm_config';
+/* ---------------- 大模型（服务端中转：前端不持有密钥、固定模型，访客无配置入口） ---------------- */
 
-/* 预设：均已验证支持浏览器 CORS 直连 */
-const LLM_PRESETS = {
-  agnes:       { label: 'Agnes AI（免费）', baseUrl: 'https://api.agnes-ai.cn/v1', model: 'agnes-3.0-flash' },
-  deepseek:    { label: 'DeepSeek',          baseUrl: 'https://api.deepseek.com/v1',    model: 'deepseek-chat' },
-  siliconflow: { label: '硅基流动',           baseUrl: 'https://api.siliconflow.cn/v1',  model: 'Qwen/Qwen2.5-7B-Instruct' },
-  openrouter:  { label: 'OpenRouter',         baseUrl: 'https://openrouter.ai/api/v1',   model: 'openai/gpt-4o-mini' },
-  dashscope:   { label: '通义千问',           baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus' },
-  custom:      { label: '自定义',             baseUrl: '', model: '' }
-};
+/** 固定模型名（仅用于界面展示）；真实密钥与转发逻辑在服务端 server.js */
+const llmConfig = { model: 'agnes-3.0-flash' };
 
-let llmConfig = loadLlmConfig();
-
-function loadLlmConfig() {
-  const base = {
-    enabled: true, baseUrl: LLM_PRESETS.agnes.baseUrl, model: LLM_PRESETS.agnes.model, apiKey: '',
-    visionModel: '', visionBaseUrl: '', visionApiKey: ''
-  };
-  try {
-    const raw = localStorage.getItem(LLM_STORAGE_KEY);
-    if (raw) {
-      const c = JSON.parse(raw);
-      if (c && typeof c === 'object') {
-        // 迁移：旧版误用了 apihub 域名，Agnes 官方正确域名为 api.agnes-ai.cn
-        let url = (c.baseUrl || base.baseUrl).replace(/\/+$/, '');
-        url = url.replace(/apihub\.agnes-ai\.(com|cn)/, 'api.agnes-ai.cn');
-        return {
-          enabled: c.enabled !== false,
-          baseUrl: url,
-          model: c.model || base.model,
-          apiKey: c.apiKey || '',
-          visionModel: c.visionModel || '',
-          visionBaseUrl: (c.visionBaseUrl || '').replace(/\/+$/, ''),
-          visionApiKey: c.visionApiKey || ''
-        };
-      }
-    }
-  } catch (e) { /* ignore */ }
-  return base;
-}
-
-function saveLlmConfig(cfg) {
-  llmConfig = {
-    enabled: cfg.enabled !== false,
-    baseUrl: String(cfg.baseUrl || '').trim().replace(/\/+$/, ''),
-    model: String(cfg.model || '').trim(),
-    apiKey: cfg.apiKey || '',
-    visionModel: String(cfg.visionModel || '').trim(),
-    visionBaseUrl: String(cfg.visionBaseUrl || '').trim().replace(/\/+$/, ''),
-    visionApiKey: cfg.visionApiKey || ''
-  };
-  try { localStorage.setItem(LLM_STORAGE_KEY, JSON.stringify(llmConfig)); } catch (e) { /* ignore */ }
-}
-
-/** 视觉模型生效配置：未单独配置时回退到文本模型配置 */
-function visionConfig() {
-  return {
-    baseUrl: (llmConfig.visionBaseUrl || llmConfig.baseUrl || '').replace(/\/+$/, ''),
-    model: llmConfig.visionModel || llmConfig.model || '',
-    apiKey: llmConfig.visionApiKey || llmConfig.apiKey || ''
-  };
-}
-
-/** 视觉模型是否可用（启用 + 有 Key + 有地址和模型；视觉字段空时回退文本配置） */
-function llmVisionReady() {
-  if (llmConfig.enabled === false) return false;
-  const v = visionConfig();
-  return !!(v.baseUrl && v.model && v.apiKey);
-}
-
-function clearLlmConfig() {
-  try { localStorage.removeItem(LLM_STORAGE_KEY); } catch (e) { /* ignore */ }
-  llmConfig = loadLlmConfig();
-}
-
-/** 是否已配置可用（启用 + 有 Key + 有地址和模型） */
-function llmReady() {
-  return !!(llmConfig.enabled && llmConfig.apiKey && llmConfig.baseUrl && llmConfig.model);
-}
+/** 密钥在服务端，前端始终视为可调用；调用失败时各功能走既有降级 */
+function llmReady() { return true; }
+function llmVisionReady() { return true; }
 
 /**
- * 调用大模型（OpenAI 兼容 /chat/completions）。
+ * 调用大模型：POST 同源 /api/llm，由服务端固定模型并持有密钥转发到上游。
  * @returns {Promise<{ok:boolean,text?:string,reason?:string,error?:string}>}
  */
 async function callLLM(opts) {
-  const useVision = !!(opts && opts.useVision);
-  const cfg = useVision ? visionConfig() : llmConfig;
-  const ready = useVision ? llmVisionReady() : llmReady();
-  if (!ready) return { ok: false, reason: 'not-configured' };
   const { messages, temperature = 0.5, maxTokens = 900, signal } = opts || {};
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 40000);
+  const timer = setTimeout(() => controller.abort(), 60000);
   if (signal) signal.addEventListener('abort', () => controller.abort(), { once: true });
   try {
-    const resp = await fetch(`${cfg.baseUrl}/chat/completions`, {
+    const resp = await fetch('/api/llm', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${cfg.apiKey}`
-      },
-      body: JSON.stringify({
-        model: cfg.model,
-        messages,
-        temperature,
-        max_tokens: maxTokens,
-        stream: false
-      }),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages, temperature, maxTokens, useVision: !!(opts && opts.useVision) }),
       signal: controller.signal
     });
     clearTimeout(timer);
-    if (!resp.ok) {
-      let detail = '';
-      try { detail = (await resp.text()).slice(0, 220); } catch (e) { /* ignore */ }
-      return { ok: false, reason: `http-${resp.status}`, error: detail || resp.statusText };
-    }
+    if (!resp.ok) return { ok: false, reason: `http-${resp.status}`, error: resp.statusText };
     const data = await resp.json();
-    const text = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
-    if (text == null) return { ok: false, reason: 'empty', error: JSON.stringify(data).slice(0, 220) };
-    return { ok: true, text: String(text) };
+    if (data && data.ok && data.text != null) return { ok: true, text: String(data.text) };
+    return { ok: false, reason: 'upstream', error: (data && data.error) || '模型返回为空' };
   } catch (e) {
     clearTimeout(timer);
     const aborted = e && (e.name === 'AbortError' || (e.message && /abort/i.test(e.message)));
@@ -10610,7 +10520,7 @@ async function startWrongRedo() {
     const results = await Promise.all(originals.map(q => generateVariantsFor(courseId, q, 2)));
     variants = results.flat();
   } else {
-    toast('未配置大模型，本次仅重做原题（在右上角「模型」配置后可获得举一反三变式题）');
+    toast('AI 服务暂不可用，本次仅重做原题');
   }
   variants.forEach(vq => { answers[vq.id] = { text: '', images: [] }; });
   ui.redo.questions = originals.concat(variants);
@@ -12435,13 +12345,11 @@ function setAiChapter(chapterId) {
 
 function describeLlmFailure(res) {
   const reason = String(res && res.reason || 'unknown');
-  if (reason === 'not-configured') return '未配置可用的大模型，请从右上角「模型」完成配置';
-  if (reason === 'timeout') return '模型请求超时（40 秒），请稍后重试';
-  if (reason === 'network') return '无法连接模型服务，请检查网络、接口地址或 CORS 设置';
-  if (reason === 'empty') return '模型返回了空内容';
-  const http = reason.match(/^http-(\d+)$/);
-  if (http) return `模型接口返回 HTTP ${http[1]}，请检查 Key、额度与模型名称`;
-  return '模型调用失败，请检查模型配置';
+  if (reason === 'timeout') return 'AI 响应超时，请稍后重试';
+  if (reason === 'network') return '无法连接 AI 服务，请检查网络后重试';
+  if (reason === 'empty') return 'AI 返回了空内容，请重试';
+  if (res && res.error) return String(res.error).slice(0, 80);
+  return 'AI 服务暂时不可用，请稍后再试';
 }
 
 async function askAiHome(text) {
@@ -12465,7 +12373,7 @@ async function askAiHome(text) {
 
   let answerText = reply.answer;
   let usedLLM = false;
-  let fallbackReason = '未配置可用的大模型，请从右上角「模型」完成配置';
+  let fallbackReason = 'AI 服务暂时不可用，请稍后再试';
   if (llmReady()) {
     const point = reply.pointId ? P(reply.pointId) : null;
     const relatedPoints = (reply.relatedPointIds || []).map(P).filter(Boolean);
@@ -13685,7 +13593,7 @@ async function askTutor(text, qid) {
 
   let answer = mockAi.reply(q, text);
   let usedLLM = false;
-  let fallbackReason = '未配置可用的大模型，请从右上角「模型」完成配置';
+  let fallbackReason = 'AI 服务暂时不可用，请稍后再试';
   if (llmReady()) {
     const messages = buildTutorMessages(chats, q);
     const res = await callLLM({ messages, temperature: 0.6, maxTokens: 700 });
@@ -13724,18 +13632,6 @@ function sendAiHomeTutor() {
   const text = input.value.trim();
   if (!text) return;
   askTutor(text, ui.aiHomeQuestionId);
-}
-
-/* ---------------- AI 模型设置 ---------------- */
-
-function openLlmSettings() {
-  ui.llmSettingsOpen = true;
-  render();
-}
-
-function closeLlmSettings() {
-  ui.llmSettingsOpen = false;
-  render();
 }
 
 /* ---------------- 账号设置与数据备份 ---------------- */
@@ -13839,80 +13735,7 @@ function confirmStudentAction() {
   toast(`已将${student.name}的密码重置为初始密码`);
 }
 
-function applyLlmPreset(key) {
-  const p = LLM_PRESETS[key];
-  if (!p) return;
-  const f = document.getElementById('llm-settings-form');
-  if (!f) return;
-  if (p.baseUrl) f.baseUrl.value = p.baseUrl;
-  if (p.model) f.model.value = p.model;
-  toast(`已填入「${p.label}」预设，确认 Key 后点保存`);
-}
 
-function toggleLlmKeyVisibility() {
-  const input = document.getElementById('llm-key-input');
-  const btn = document.getElementById('llm-key-toggle');
-  if (!input) return;
-  const show = input.type === 'password';
-  input.type = show ? 'text' : 'password';
-  if (btn) btn.textContent = show ? '隐藏' : '显示';
-}
-
-function saveLlmSettings() {
-  const f = document.getElementById('llm-settings-form');
-  if (!f) return;
-  const data = {};
-  new FormData(f).forEach((v, k) => { data[k] = v; });
-  const baseUrl = String(data.baseUrl || '').trim();
-  const model = String(data.model || '').trim();
-  const visionBaseUrl = String(data.visionBaseUrl || '').trim();
-  const visionModel = String(data.visionModel || '').trim();
-  if (!/^https?:\/\//i.test(baseUrl)) { toast('Base URL 需以 http(s):// 开头'); return; }
-  if (!model) { toast('模型名称不能为空'); return; }
-  if (visionBaseUrl && !/^https?:\/\//i.test(visionBaseUrl)) { toast('视觉 Base URL 需以 http(s):// 开头'); return; }
-  saveLlmConfig({
-    enabled: data.enabled === 'on',
-    baseUrl,
-    model,
-    apiKey: String(data.apiKey || ''),
-    visionBaseUrl,
-    visionModel
-  });
-  toast('已保存 AI 模型配置');
-  ui.llmSettingsOpen = false;
-  render();
-}
-
-async function testLlmVisionConnection() {
-  if (!llmReady()) { toast('请先填写文本模型的 Base URL、模型名称和 API Key'); return; }
-  toast('正在测试视觉连接…');
-  const res = await callLLM({
-    useVision: true,
-    messages: [{ role: 'user', content: '只回复四个字：视觉就绪' }],
-    temperature: 0,
-    maxTokens: 20
-  });
-  if (res.ok) toast(`视觉连接成功：${(res.text || '').trim().slice(0, 30)}`);
-  else toast(`视觉连接失败（${res.reason}）：${(res.error || '').slice(0, 60)}`);
-}
-
-function clearLlmSettingsAction() {
-  clearLlmConfig();
-  toast('已清除配置，恢复默认 Agnes 预设（需重新填写 Key）');
-  render();
-}
-
-async function testLlmConnection() {
-  if (!llmReady()) { toast('请先填写 Base URL、模型名称和 API Key'); return; }
-  toast('正在测试连接…');
-  const res = await callLLM({
-    messages: [{ role: 'user', content: '只回复四个字：连接成功' }],
-    temperature: 0,
-    maxTokens: 20
-  });
-  if (res.ok) toast(`连接成功：${(res.text || '').trim().slice(0, 30)}`);
-  else toast(`连接失败（${res.reason}）：${(res.error || '').slice(0, 60)}`);
-}
 
 </script>
 <script>
@@ -14371,9 +14194,6 @@ function shellView(pageKey, content) {
             <i>${isTeacher ? '师' : '学'}</i>${isTeacher ? esc(currentTeacher().name) : esc(currentStudent().name)}
           </span>
           <button class="btn btn-sm btn-ghost" data-act="open-account-settings" title="修改密码、导出整库备份">账号</button>
-          <button class="btn btn-sm btn-ghost llm-entry" data-act="open-llm-settings" title="配置 AI 大模型">
-            <span class="llm-dot ${llmReady() ? 'on' : ''}"></span>模型
-          </button>
           <button class="btn btn-sm btn-ghost" data-act="logout">退出登录</button>
           <button class="btn btn-sm btn-ghost" data-act="reset-demo">重置数据</button>
         </div>
@@ -14401,7 +14221,6 @@ function shellView(pageKey, content) {
     ${questionModal()}
     ${publishModal()}
     ${examBuilderModal()}
-    ${llmSettingsModal()}
     ${accountSettingsModal()}
     ${studentActionModal()}
     ${resetConfirmModal()}
@@ -15804,7 +15623,7 @@ function examBuilderModal() {
 
       <div class="privacy-note">
         <span>📌</span>
-        <div>考试按发放时间开放作答，收卷时间到点自动收卷并判分；客观题自动判分，大题由 AI 初评后教师复核。AI 出题和上传识别结果都必须经老师逐题确认后才入卷；上传识别依赖视觉模型（右上角「模型」配置）。</div>
+        <div>考试按发放时间开放作答，收卷时间到点自动收卷并判分；客观题自动判分，大题由 AI 初评后教师复核。AI 出题和上传识别结果都必须经老师逐题确认后才入卷；上传识别依赖服务端视觉模型。</div>
       </div>
 
       <div class="modal-foot" style="display:flex;justify-content:flex-end;gap:8px">
@@ -16113,78 +15932,6 @@ function publishBuilderHtml(draft) {
 
 function thinkingHtml(label) {
   return `<span class="ai-thinking"><span class="dot"></span><span class="dot"></span><span class="dot"></span><em>${esc(label || 'AI 正在思考')}</em></span>`;
-}
-
-/* ---------------- AI 模型设置弹窗 ---------------- */
-
-function llmSettingsModal() {
-  if (!ui.llmSettingsOpen) return '';
-  const cfg = llmConfig;
-  const ready = llmReady();
-  const chips = Object.keys(LLM_PRESETS).map(k => {
-    const p = LLM_PRESETS[k];
-    return `<button type="button" class="chip-btn" data-act="llm-preset" data-key="${k}">${esc(p.label)}</button>`;
-  }).join('');
-  return `
-  <div class="backdrop" data-act="close-llm-settings"></div>
-  <div class="modal llm-modal">
-    <div class="drawer-head">
-      <div>
-        <h3>AI 模型设置</h3>
-        <div class="sub">接入真实大模型驱动 AI 问答 · Key 仅保存在本机浏览器（localStorage），不上传服务器</div>
-      </div>
-      <button class="close-btn" data-act="close-llm-settings">×</button>
-    </div>
-    <div class="modal-body">
-      <form id="llm-settings-form">
-        <div class="field">
-          <div class="llm-row">
-            <span>启用真实大模型</span>
-            <label class="switch"><input type="checkbox" name="enabled" ${cfg.enabled ? 'checked' : ''}><span class="slider"></span></label>
-            <span class="badge ${ready ? 'success' : 'warning'}" style="margin-left:auto">${ready ? '已配置 · 可用' : '未配置 Key · 将使用本地演示回答'}</span>
-          </div>
-        </div>
-        <div class="field">
-          <label>快捷预设（点一下自动填充地址与模型）</label>
-          <div class="chip-row">${chips}</div>
-        </div>
-        <div class="field">
-          <label>API Base URL</label>
-          <input class="input" name="baseUrl" value="${esc(cfg.baseUrl)}" placeholder="https://api.agnes-ai.cn/v1">
-        </div>
-        <div class="field">
-          <label>模型名称 Model</label>
-          <input class="input" name="model" value="${esc(cfg.model)}" placeholder="agnes-3.0-flash">
-        </div>
-        <div class="field">
-          <label>API Key</label>
-          <div class="llm-key-row">
-            <input class="input" type="password" name="apiKey" id="llm-key-input" value="${esc(cfg.apiKey)}" placeholder="粘贴 Key；Agnes 请到 platform.agnes-ai.cn 生成">
-            <button type="button" class="btn btn-ghost" data-act="llm-toggle-key" id="llm-key-toggle">显示</button>
-          </div>
-        </div>
-        <div class="divider"></div>
-        <div class="field">
-          <label>视觉模型（选填 · 用于识别手写照片）</label>
-          <div class="llm-row" style="margin-bottom:8px">
-            <span>手写照片识别状态</span>
-            <span class="badge ${llmVisionReady() ? 'success' : 'warning'}" style="margin-left:auto">${llmVisionReady() ? '视觉可用 · 将识别手写照片' : '未单独配置 · 与文本模型共用'}</span>
-          </div>
-          <input class="input" name="visionBaseUrl" value="${esc(cfg.visionBaseUrl || '')}" placeholder="视觉 API Base URL，留空则使用上方地址">
-          <div style="height:8px"></div>
-          <input class="input" name="visionModel" value="${esc(cfg.visionModel || '')}" placeholder="视觉模型名，如 qwen-vl-plus、openai/gpt-4o-mini；留空则使用上方模型">
-          <div class="form-hint" style="margin-top:6px">配置后，学生上传手写解题照片时，视觉模型会把手写公式识别为 LaTeX，再与标准解答逐步比对后判分；未配置时只评阅文本框内容（照片仍保存供教师查阅）。API Key 默认与上方共用。</div>
-          <div style="margin-top:10px"><button type="button" class="btn btn-sm" data-act="llm-vision-test">测试视觉连接</button></div>
-        </div>
-      </form>
-    </div>
-    <div class="modal-foot">
-      <button class="btn" data-act="llm-clear">清除配置</button>
-      <button class="btn" data-act="close-llm-settings">取消</button>
-      <button class="btn" data-act="llm-test">测试连接</button>
-      <button class="btn btn-primary" data-act="llm-save">保存</button>
-    </div>
-  </div>`;
 }
 
 /* ---------------- AI 答疑抽屉 ---------------- */
@@ -18331,7 +18078,7 @@ function learnView() {
       </div>
     </div>
     ${tab === 'map'
-      ? `<div class="card-body" style="padding:0">${aiMindmapPanel()}<div class="aimm-legacy"><div class="aimm-legacy-head"><div><h3>${esc((db.course && db.course.name) || '本课程')} · 全书知识框架</h3><div class="sub">教材完整 ${db.mindMap.length} 章 · 与上方课件导图分开维护</div></div><div class="aimm-chapter-actions"><span class="badge">全书</span><button type="button" class="btn btn-sm aimm-chapter-toggle" data-act="toggle-mm-panel" aria-expanded="${ui.mmPanelOpen === true}">${ui.mmPanelOpen === true ? '收起' : '展开导图'}</button></div></div>${ui.mmPanelOpen === true ? mindmapView() : `<div class="aimm-chapter-preview"><span class="aimm-preview-label">章节</span>${db.mindMap.slice(0, 3).map(ch => `<span class="aimm-preview-chip">${esc(ch.title)}</span>`).join('')}${db.mindMap.length > 3 ? `<span class="aimm-preview-more">+${db.mindMap.length - 3}</span>` : ''}</div>`}</div></div>`
+      ? `<div class="card-body" style="padding:0">${aiMindmapPanel()}<div class="aimm-legacy"><div class="aimm-legacy-head"><div><h3>${esc((db.course && db.course.name) || '本课程')} · 全书知识框架</h3><div class="sub">教材完整 ${db.mindMap.length} 章</div></div><div class="aimm-chapter-actions"><span class="badge">全书</span><button type="button" class="btn btn-sm aimm-chapter-toggle" data-act="toggle-mm-panel" aria-expanded="${ui.mmPanelOpen === true}">${ui.mmPanelOpen === true ? '收起' : '展开导图'}</button></div></div>${ui.mmPanelOpen === true ? mindmapView() : `<div class="aimm-chapter-preview"><span class="aimm-preview-label">章节</span>${db.mindMap.slice(0, 3).map(ch => `<span class="aimm-preview-chip">${esc(ch.title)}</span>`).join('')}${db.mindMap.length > 3 ? `<span class="aimm-preview-more">+${db.mindMap.length - 3}</span>` : ''}</div>`}</div></div>`
       : tab === 'visual'
         ? physicsVisualizationsView()
         : tab === 'check'
@@ -21588,31 +21335,6 @@ document.addEventListener('click', async event => {
       sendAiHomeTutor();
       break;
 
-    /* AI 模型设置 */
-    case 'open-llm-settings':
-      openLlmSettings();
-      break;
-    case 'close-llm-settings':
-      closeLlmSettings();
-      break;
-    case 'llm-preset':
-      applyLlmPreset(target.dataset.key);
-      break;
-    case 'llm-toggle-key':
-      toggleLlmKeyVisibility();
-      break;
-    case 'llm-save':
-      saveLlmSettings();
-      break;
-    case 'llm-clear':
-      clearLlmSettingsAction();
-      break;
-    case 'llm-test':
-      testLlmConnection();
-      break;
-    case 'llm-vision-test':
-      testLlmVisionConnection();
-      break;
 
     /* 账号与数据管理 */
     case 'open-account-settings':
