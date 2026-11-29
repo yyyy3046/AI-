@@ -2582,7 +2582,7 @@ button.practice-item:hover { border-color: #B9C8FF; }
 }
 .aimm-tree-leaves::before {
   content: ""; position: absolute; left: 0; top: -10px; bottom: 16px; width: 2px;
-  background: linear-gradient(var(--tree-line), #DCE8FB); border-radius: 2px;
+  background: linear-gradient(var(--tree-line), #C9DCF7); border-radius: 2px;
 }
 .aimm-tree-leaf {
   position: relative; display: flex; flex-direction: column; gap: 5px; align-items: stretch;
@@ -18353,7 +18353,7 @@ function learnView() {
       </div>
     </div>
     ${tab === 'map'
-      ? `<div class="card-body" style="padding:0">${aiMindmapPanel()}<div class="aimm-legacy"><div class="aimm-legacy-head"><h3>原有思维导图</h3><div class="sub">保留完整课程知识框架与掌握状态</div></div>${mindmapView()}</div></div>`
+      ? `<div class="card-body" style="padding:0">${aiMindmapPanel()}<div class="aimm-legacy"><div class="aimm-legacy-head"><h3>原有思维导图</h3></div>${mindmapView()}</div></div>`
       : tab === 'visual'
         ? physicsVisualizationsView()
         : tab === 'check'

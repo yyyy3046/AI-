@@ -94,7 +94,7 @@ function learnView() {
       </div>
     </div>
     ${tab === 'map'
-      ? `<div class="card-body" style="padding:0">${aiMindmapPanel()}<div class="aimm-legacy"><div class="aimm-legacy-head"><h3>原有思维导图</h3><div class="sub">保留完整课程知识框架与掌握状态</div></div>${mindmapView()}</div></div>`
+      ? `<div class="card-body" style="padding:0">${aiMindmapPanel()}<div class="aimm-legacy"><div class="aimm-legacy-head"><h3>原有思维导图</h3></div>${mindmapView()}</div></div>`
       : tab === 'visual'
         ? physicsVisualizationsView()
         : tab === 'check'
