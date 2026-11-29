@@ -14,7 +14,7 @@
 | 团队成员 | 杨敬雯、崔天晴、徐浩铭 |
 | 开发平台 | TRAE（统一开发平台，AI 能力调用在 TRAE 内完成） |
 | 仓库地址 | <https://github.com/yyyy3046/AI-> |
-| 在线演示 | <https://37mm2aov7f1fc96uido.traesite.cn> |
+| 在线演示 | <https://37mms695dtc0uj0lq0t.traesite.cn> |
 | 单文件版 | `dist/知课AI-单文件版.html`（可直接双击打开，无需服务器） |
 | 参赛材料 | [`docs/参赛材料/`](docs/参赛材料/)（项目说明、Demo 基本操作路径） |
 | 开发过程留痕 | [`docs/开发留痕/`](docs/开发留痕/README.md)（开发过程记录 PDF、开发提示词 PDF、截图、需求与计划附件） |
@@ -23,7 +23,7 @@
 
 | 手册项 | 材料 | 位置 |
 | --- | --- | --- |
-| 1 可运行 Demo | 在线演示 + 离线单文件版 | <https://37mm2aov7f1fc96uido.traesite.cn>；`dist/知课AI-单文件版.html` |
+| 1 可运行 Demo | 在线演示 + 离线单文件版 | <https://37mms695dtc0uj0lq0t.traesite.cn>；`dist/知课AI-单文件版.html` |
 | 2 仓库链接 | 代码与完整提交记录 | <https://github.com/yyyy3046/AI->（main） |
 | 4 项目说明 | 名称、简介、赛道、成员、第三方与模型清单、AI 使用声明、3 条已知限制、数据隐私处理方式 | [`docs/参赛材料/项目说明.md`](docs/参赛材料/项目说明.md) + 本文「参赛信息」 |
 | 辅助导览 | Demo 基本操作路径 | [`docs/参赛材料/Demo基本操作路径.md`](docs/参赛材料/Demo基本操作路径.md) |

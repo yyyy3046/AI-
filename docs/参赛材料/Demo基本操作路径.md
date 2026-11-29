@@ -6,7 +6,7 @@
 
 ### 1. 打开 Demo
 
-- 在线版：<https://37mm2aov7f1fc96uido.traesite.cn>
+- 在线版：<https://37mms695dtc0uj0lq0t.traesite.cn>
 - 离线版：双击 `dist/知课AI-单文件版.html`，无需启动服务器。
 
 ### 2. 演示账号
